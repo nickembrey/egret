@@ -38,7 +38,7 @@ const CHANGED = [
   // The example is no program on the visitor's computer to update.
   ["document.querySelector('header').append(h('a', { class: 'about', href: '#version' }, 'Version and updates'))\n", ''],
   // The folder of the example is no place on the visitor's computer.
-  ["document.getElementById('where').textContent = data", "document.getElementById('where').textContent = 'Example'"],
+  ["document.getElementById('where').textContent = courseNow.data", "document.getElementById('where').textContent = 'Example'"],
 ]
 await writeFile(at('egret-page.js'), CHANGED.reduce((page, [said, instead]) => {
   if (page.split(said).length !== 2) throw new Error(`ui/index.html no longer has once what the example changes there: ${said.trim()}`)
@@ -48,7 +48,7 @@ await writeFile(at('index.html'), before.slice(0, -heading.length)
   .replace('<title>Egret</title>', '<title>Egret: an example</title>\n<meta name="description" content="Try Egret, which prints randomized paper quizzes, reads the scans and grades them.">')
   + `</header>
 <div style="background: var(--wash)"><p style="max-width: 960px; margin: 0 auto; padding: 12px 24px; font-size: 15px"><strong>This is an example, with a
-made-up quiz and made-up students.</strong> A class has already been scanned: go to step 3 to check it. Everything runs in this browser tab. Nothing
+made-up course, a made-up quiz and made-up students.</strong> Add to the course, or edit the quiz. A class has already been scanned: open <strong>Scans and grades</strong> to check it. Everything runs in this browser tab. Nothing
 you add is sent anywhere, and it is gone when you close or reload the page. On your own computer, Egret keeps the papers and grades in a folder of yours.</p></div>
 <main id="app"><p class="quiet">Loading…</p></main>
 <script type="module" src="/page.js"></script>

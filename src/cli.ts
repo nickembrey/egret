@@ -18,7 +18,8 @@ const HELP = `Egret: paper quizzes on your own computer
 It needs Node.js 22.13 or later from nodejs.org, which brings npm, and no developer tools or git.
 Run from the egret folder after npm ci and npm run build:
 
-  node dist/egret.mjs serve [--port N]            open Egret as a page on this computer (port 4725 unless given);
+  node dist/egret.mjs serve [--port N]            open Egret as a page on this computer (port 4725 unless given),
+                                                  to keep a course, write quizzes, make papers and check grades;
                                                   anyone using this computer can open it while it runs, no one elsewhere
   node dist/egret.mjs quizzes                     list the quizzes in the data folder
   node dist/egret.mjs print <quiz> --copies N     make N papers, each with its own code and values

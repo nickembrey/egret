@@ -1,7 +1,8 @@
 # Egret
 
 Randomized paper quizzes for an instructor: Egret prints them, reads the scans
-and grades them. It runs on the instructor's own computer, and the papers, names
+and grades them, and keeps the outline of the course and what goes with each
+class. It runs on the instructor's own computer, and the course, papers, names
 and grades stay there.
 
 ```sh

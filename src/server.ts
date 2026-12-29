@@ -3,16 +3,15 @@ import { lstat, readFile } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { basename, join } from 'node:path'
+import { input, inTurn, json, refuse, Refusal, type Answer, type Asked } from './asked'
+import { courseRoute } from './course-routes'
 import { loadRoster, nameSuggestions, namesReport, readNames, type NameReader } from './names'
-import { createPrinting, existingPrintings, listQuizSlugs, loadPrinting, loadQuiz, PRINTING_CODE } from './printing'
+import { createPrinting, existingPrintings, loadPrinting, loadQuiz, PRINTING_CODE } from './printing'
 import { SLUG } from './quiz'
 import { NAME_CROP, cropName, gradePrinting, gradesCsv, loadResults, readScan, updatePaper } from './results'
 import type { Updater } from './update'
 import { scansIn } from './zip'
 
-/** A request the page's server will not do, with the HTTP status it answers. */
-class Refusal extends Error { constructor(message: string, readonly status = 400) { super(message) } }
-const refuse = (message: string, status = 400): never => { throw new Refusal(message, status) }
 const message = (error: unknown) => error instanceof Error ? error.message : String(error)
 
 /** What a request sends, up to `limit` bytes. One that sends more is read to its end without being kept, so that its
@@ -40,16 +39,6 @@ const absent = <T>(otherwise: T) => (error: unknown): T => {
   throw error
 }
 
-/** Every quiz in the folder. One that cannot be read is listed with the reason; the others still show. */
-async function quizzes(data: string) {
-  return Promise.all((await listQuizSlugs(data)).map(async slug => {
-    try {
-      const quiz = await loadQuiz(join(data, 'quizzes', slug), slug)
-      return { slug, title: quiz.title, randomized: quiz.values !== null }
-    } catch (error) { return { slug, title: slug, error: message(error) } }
-  }))
-}
-
 /** Each printing's progress, newest first. One that cannot be read is listed with the reason. A printing's
  * folder that has no record in it is one being made at this moment, or one that was never made, and is not listed. */
 async function printings(data: string) {
@@ -66,8 +55,6 @@ async function printings(data: string) {
   }))
   return listed.flat().sort((one, other) => other.createdAt.localeCompare(one.createdAt))
 }
-
-interface Answer { status?: number; type?: string; body: string | Buffer }
 
 /** The answer `work` gives; a refusal or a failure is an answer too, which says why. */
 export async function answered(work: () => Promise<Answer>): Promise<Required<Answer>> {
@@ -109,14 +96,6 @@ async function viewOf(data: string, code: string) {
     papers: shown, state: createHash('sha256').update(JSON.stringify([shown, results])).digest('hex') }
 }
 
-/** One thing is changed at a time: a request that changes anything waits for the one before it. So a change that is
- * made only if a printing is still in the state its screen read is checked and made with nothing coming between. */
-let turns: Promise<unknown> = Promise.resolve()
-function inTurn<T>(work: () => Promise<T>): Promise<T> {
-  const turn = turns.catch(() => undefined).then(work)
-  turns = turn
-  return turn
-}
 /** Waits for the change in hand, and lets no other begin after it: this run of Egret is about to end. */
 const settled = () => new Promise<void>(done => { void inTurn(() => { done(); return new Promise<never>(() => undefined) }) })
 /** Refuses a change sent from a screen that no longer shows its printing as it is. */
@@ -132,15 +111,6 @@ async function printingAt(data: string, code: string | undefined): Promise<strin
   return code!
 }
 
-/** What is asked of the page's server: by what method, and what is sent with it, up to a number of bytes. */
-export interface Asked { method: string; body(limit: number): Promise<Buffer> }
-
-const json = (value: unknown): Answer => ({ type: 'application/json', body: JSON.stringify(value) })
-async function sentObject(request: Asked): Promise<Record<string, unknown>> {
-  const sent: unknown = JSON.parse((await request.body(5_000_000)).toString('utf8') || '{}')
-  return (typeof sent === 'object' && sent !== null && !Array.isArray(sent) ? sent : refuse('send an object')) as Record<string, unknown>
-}
-
 /** Updating, as far as the page needs it: the updater, and what puts another version in this one's place. */
 export interface Updating { updater: Updater; leave: (id: string) => void }
 
@@ -149,7 +119,7 @@ export interface Updating { updater: Updater; leave: (id: string) => void }
 async function updateRoute({ updater }: Updating, request: Asked, url: URL): Promise<Answer> {
   const asked = `${request.method} ${url.pathname.slice('/api/update'.length)}`
   const texts = async (...names: string[]) => {
-    const sent = await sentObject(request)
+    const sent = await input(request)
     if (Object.keys(sent).length !== names.length || !names.every(name => typeof sent[name] === 'string')) refuse(`send ${names.join(', ')}`)
     return names.map(name => sent[name] as string)
   }
@@ -174,7 +144,6 @@ async function updateRoute({ updater }: Updating, request: Asked, url: URL): Pro
 /** Does what the page asks for at an address. */
 export async function route(data: string, page: Buffer, run: string, load: (() => Promise<NameReader>) | undefined, request: Asked, url: URL): Promise<Answer> {
   const path = url.pathname.split('/').filter(Boolean).map(decodeURIComponent), method = request.method
-  const input = () => sentObject(request)
   if (method === 'GET' && !path.length) return { type: 'text/html; charset=utf-8', body: page }
   if (path[0] === 'files' && path[1] === 'printings' && PRINTING_CODE.test(path[2] ?? '') && path[3] === 'papers.pdf' && path.length === 4 && method === 'GET') {
     return { type: 'application/pdf', body: await readFile(join(data, 'printings', path[2]!, 'papers.pdf')) }
@@ -194,13 +163,14 @@ export async function route(data: string, page: Buffer, run: string, load: (() =
     const picture = await readFile(join(data, 'printings', code, 'crops', path[4]!, path[5]!)).catch(absent(null))
     return picture ? { type: 'image/png', body: picture } : refuse('that picture is not in the folder', 404)
   }
+  const ofCourse = await courseRoute(data, path, request, url)
+  if (ofCourse) return ofCourse
   if (path[0] !== 'api') refuse('not found', 404)
   if (path[1] === 'run' && path.length === 2 && method === 'GET') return json({ run })
-  if (path[1] === 'quizzes' && path.length === 2 && method === 'GET') return json({ data, quizzes: await quizzes(data) })
   if (path[1] === 'printings' && path.length === 2 && method === 'GET') return json(await printings(data))
   // Papers of a quiz, as the print command makes them: headed with the quiz's own title.
   if (path[1] === 'print' && path.length === 2 && method === 'POST') {
-    const { quiz, copies, duplex, ...more } = await input()
+    const { quiz, copies, duplex, ...more } = await input(request)
     if (Object.keys(more).length || typeof quiz !== 'string' || !SLUG.test(quiz)) return refuse('name the quiz to print by its folder')
     if (typeof copies !== 'number') refuse('say how many papers to make')
     if (!await lstat(join(data, 'quizzes', quiz)).then(() => true, absent(false))) refuse(`there is no quiz ${quiz} in the data folder`, 404)
@@ -226,7 +196,7 @@ export async function route(data: string, page: Buffer, run: string, load: (() =
   // Reads the name boxes of the printings named that have no name yet, as the read command does. A name read is a
   // suggestion; when the reader cannot be had, the answer says why.
   if (path[1] === 'names' && path.length === 2 && method === 'POST') {
-    const { printings: asked, state, ...more } = await input(), known = await existingPrintings(data)
+    const { printings: asked, state, ...more } = await input(request), known = await existingPrintings(data)
     if (Object.keys(more).length || !Array.isArray(asked) || !asked.length || !asked.every(code => typeof code === 'string' && known.includes(code))) refuse('name the printings whose names to read')
     // A printing's screen asks for its own names with the state it read, and is answered with the printing as it then is.
     if (state !== undefined && (asked as string[]).length !== 1) refuse('a state is of one printing')
@@ -245,7 +215,7 @@ export async function route(data: string, page: Buffer, run: string, load: (() =
   if (path[1] === 'printings' && path[3] === 'papers' && /^[1-9]\d{0,2}$/.test(path[4] ?? '') && path.length === 5 && method === 'POST') {
     const code = await printingAt(data, path[2])
     if (code === null) return refuse('not found', 404)
-    const { name, corrections, state, ...more } = await input()
+    const { name, corrections, state, ...more } = await input(request)
     if (Object.keys(more).length || (name === undefined && corrections === undefined)) refuse('say a paper\'s name, or what its boxes hold')
     if (!(name === undefined || (typeof name === 'string' && name.trim()))) refuse('a name is text with something in it')
     if (!(corrections === undefined || (typeof corrections === 'object' && corrections !== null && !Array.isArray(corrections)))) refuse('say what each box holds')

@@ -39,9 +39,9 @@ test('the page answers this computer only as itself: another site\'s request, or
     assert.equal((server.address() as { address: string }).address, '127.0.0.1')
     // The lists show every quiz, and a quiz or printing that cannot be read with the reason.
     await mkdir(join(data, 'printings', 'MADE'))
-    const [status, state] = await call('api/quizzes'), [, printings] = await call('api/printings')
+    const [status, state] = await call('api/course'), [, printings] = await call('api/printings')
     assert.deepEqual([status, state.data], [200, data])
-    assert.deepEqual(state.quizzes, [{ slug: 'empty', title: 'empty', error: 'empty: the quiz folder has no lesson.md' }, { slug: 'sample-quiz', title: 'sample-quiz', randomized: true }])
+    assert.deepEqual(state.quizzes.map((quiz: { slug: string; title: string; error?: string }) => [quiz.slug, quiz.title, quiz.error]), [['empty', 'empty', 'empty: the quiz folder has no lesson.md'], ['sample-quiz', 'sample-quiz', undefined]])
     // A printing's folder with no record in it is one being made, or never made, and is not listed.
     assert.deepEqual(printings.map((printing: { code: string; error?: string }) => [printing.code, /unreadable printing record/.test(printing.error ?? '')]), [['BRKN', true]])
     // A request that another site's page makes through the browser cannot carry the page's own header: nothing but a read is done without it.
@@ -52,31 +52,31 @@ test('the page answers this computer only as itself: another site\'s request, or
     // so it neither acts on nor shows a folder other than the one it was opened on. A second server stands for the later run.
     const later = await serve(await sampleData(), 0)
     try {
-      for (const [path, method, body] of [['api/print', 'POST', JSON.stringify({ quiz: 'sample-quiz', copies: 1 })], ['api/scans?name=x.pdf', 'POST', 'x'], ['api/quizzes', 'GET', undefined]] as const) {
+      for (const [path, method, body] of [['api/print', 'POST', JSON.stringify({ quiz: 'sample-quiz', copies: 1 })], ['api/scans?name=x.pdf', 'POST', 'x'], ['api/course', 'GET', undefined]] as const) {
         const answer = await fetch(`${later.link}${path}`, { method, headers: { 'x-egret': run }, body })
         assert.deepEqual([answer.status, /started again since this page was opened/.test(((await answer.json()) as { error: string }).error)], [409, true], path)
       }
       // So are the links such a page shows, which name its run in their address, and a link that names none.
-      for (const path of [`files/printings/ABCD/papers.pdf?run=${run}`, `api/printings/ABCD/grades.csv?run=${run}`, 'api/printings/ABCD/grades.csv', 'api/quizzes']) assert.equal((await fetch(`${later.link}${path}`)).status, 409, path)
+      for (const path of [`files/printings/ABCD/papers.pdf?run=${run}`, `api/printings/ABCD/grades.csv?run=${run}`, 'api/printings/ABCD/grades.csv', 'api/course']) assert.equal((await fetch(`${later.link}${path}`)).status, 409, path)
       // Which run is answering is told to whoever asks, and the page itself is given.
       assert.notEqual(((await (await fetch(`${later.link}api/run`)).json()) as { run: string }).run, run)
       assert.equal((await fetch(later.link)).status, 200)
     } finally { later.server.close() }
     // A request that reaches this address under another name, as a site that points its own name here would, is refused, reads and writes alike.
     const port = (server.address() as { port: number }).port
-    const named = (host: string, method = 'GET') => new Promise<number>((resolve, reject) => request(`${address}api/quizzes`, { method, headers: { host, 'x-egret': run } }, response => { response.resume(); resolve(response.statusCode!) }).on('error', reject).end())
+    const named = (host: string, method = 'GET') => new Promise<number>((resolve, reject) => request(`${address}api/course`, { method, headers: { host, 'x-egret': run } }, response => { response.resume(); resolve(response.statusCode!) }).on('error', reject).end())
     for (const host of ['example.com', `example.com:${port}`, `localhost.example.com:${port}`, `127.0.0.1.example.com:${port}`, 'localhost', '127.0.0.1']) assert.equal(await named(host), 403, host)
     assert.equal(await named('example.com', 'POST'), 403)
     assert.deepEqual([await named(`localhost:${port}`), await named(`127.0.0.1:${port}`)], [200, 200])
     // Every answer, a refusal too, tells the browser not to keep it, not to guess its type, and not to give it to another site's page or frame.
     assert.equal(address, `http://${hostsOn(port)[0]}/`)
-    for (const answer of [page, await fetch(`${address}api/run`), await fetch(`${address}api/quizzes?run=${run}`), await fetch(`${address}api/printings`), await fetch(`${address}nothing`), await fetch(`${address}api/print`, { method: 'POST' })]) {
+    for (const answer of [page, await fetch(`${address}api/run`), await fetch(`${address}api/course?run=${run}`), await fetch(`${address}api/printings`), await fetch(`${address}nothing`), await fetch(`${address}api/print`, { method: 'POST' })]) {
       assert.deepEqual(['cache-control', 'x-content-type-options', 'x-frame-options', 'content-security-policy', 'cross-origin-resource-policy'].map(name => answer.headers.get(name)),
         ['no-store', 'nosniff', 'DENY', "frame-ancestors 'none'", 'same-origin'])
     }
     // Nothing is served but what the routes name: any other path is not found.
     for (const path of ['nothing', 'api/nothing', 'files/printings/BRKN/printing.json', 'files/printings/..%2FBRKN/papers.pdf', 'files/printings/%2e%2e/papers.pdf', 'files/printings/BRKN/papers.pdf/x',
-      'files/printings/BRKN/crops/0/name.png', 'files/printings/BRKN/crops/1/name.png/x', 'api/printings/BRKN/papers', 'api/quizzes/sample-quiz', 'api/printings/..%2FBRKN/grades.csv', 'api/state']) assert.equal((await call(path))[0], 404, path)
+      'files/printings/BRKN/crops/0/name.png', 'files/printings/BRKN/crops/1/name.png/x', 'api/printings/BRKN/papers', 'api/quizzes/none', 'api/printings/..%2FBRKN/grades.csv', 'api/state']) assert.equal((await call(path))[0], 404, path)
   } finally { server.close() }
 })
 
@@ -268,7 +268,7 @@ test('the page reads the folder as it finds it, as the commands do: a quiz folde
     await mkdir(join(elsewhere, 'shared-quiz'))
     await writeFile(join(elsewhere, 'shared-quiz', 'lesson.md'), ':::numeric{id="n" prompt="How many?" answer="1"}\n:::\n')
     await symlink(join(elsewhere, 'shared-quiz'), join(data, 'quizzes', 'linked'))
-    const [, state] = await call('api/quizzes')
+    const [, state] = await call('api/course')
     assert.deepEqual(state.quizzes.map((quiz: { slug: string; error?: string }) => [quiz.slug, quiz.error]), [['linked', undefined], ['sample-quiz', undefined]])
     const [status, made] = await call('api/print', 'POST', { quiz: 'linked', copies: 1 })
     assert.deepEqual([status, made.papers, await readdir(elsewhere)], [200, 1, ['shared-quiz']])

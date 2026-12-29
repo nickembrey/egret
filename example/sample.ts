@@ -1,9 +1,11 @@
-/** Makes the example's data folder: a printing of the sample quiz with papers filled in by a handwriting font, read as
+/** Makes the example's data folder: a small course, and a printing of the sample quiz with papers filled in by a handwriting font, read as
  * scans are. The people and their answers are made up. */
 import { createCanvas, GlobalFonts } from '@napi-rs/canvas'
 import { cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import PDFDocument from 'pdfkit'
+import { addFile, addQuiz, loadCourse, newId, saveCourse } from '../src/course'
 import type { Box } from '../src/pdf'
 import { PAGE } from '../src/pdf'
 import { createPrinting } from '../src/printing'
@@ -25,12 +27,43 @@ const PEOPLE: Array<{ name: string; typed: boolean; crowded?: string; wrote: Rec
 
 const TITLE = 'Counting Loops'
 
+const SLIDES = [['For loops', 'Say how often before you start.'], ['Three parts', 'Where it starts, when it goes on, what changes.'], ['Your turn', 'How often does the body run when it counts from 3 to 12?']]
+const HANDOUT = 'Counting by hand\n\n1. Write down the first value.\n2. Write down the last value the test lets through.\n3. Count the values from one to the other.\n'
+const LAB = '#include <iostream>\n\nint main() {\n    // Print the even numbers from 2 to 20, one on each line.\n}\n'
+
+/** Slides of a few words each, as a PDF file. */
+async function slides(): Promise<Buffer> {
+  const pdf = new PDFDocument({ size: [960, 540], margin: 80 }), parts: Buffer[] = []
+  pdf.on('data', part => parts.push(part))
+  const done = new Promise(resolve => pdf.on('end', resolve))
+  SLIDES.forEach(([title, text], index) => { if (index) pdf.addPage(); pdf.fontSize(54).text(title!, 80, 170).fontSize(26).text(text!, 80, 260) })
+  pdf.end()
+  await done
+  return Buffer.concat(parts)
+}
+
+/** A made-up course of a few classes, with the quiz in one of them. */
+async function course(data: string): Promise<void> {
+  const { course, state } = await loadCourse(data), meeting = (title: string, about: string) => ({ id: newId(), title, about, items: [] })
+  const loops = meeting('For loops', 'Counting with a loop, and how often its body runs.')
+  loops.items.push({ id: newId(), section: 'reading', kind: 'link', name: 'The for loop, at cppreference', url: 'https://en.cppreference.com/w/cpp/language/for' } as never)
+  await saveCourse(data, state, { ...course, title: 'Programming in C++', units: [
+    { id: newId(), title: 'First programs', classes: [meeting('Printing and variables', ''), meeting('Making choices', 'If and else.')] },
+    { id: newId(), title: 'Loops', classes: [meeting('While loops', ''), loops, meeting('Loops in loops', '')] },
+  ] })
+  await addFile(data, loops.id, 'slides', 'For loops.pdf', await slides())
+  await addFile(data, loops.id, 'handouts', 'Counting by hand.txt', Buffer.from(HANDOUT))
+  await addFile(data, loops.id, 'labs', 'even-numbers.cpp', Buffer.from(LAB))
+  await addQuiz(data, loops.id, 'quizzes', 'sample-quiz')
+}
+
 export async function sample(quiz: string, font: string): Promise<Record<string, string>> {
   GlobalFonts.registerFromPath(font, 'Hand')
   const data = await mkdtemp(join(tmpdir(), 'egret-example-'))
   try {
     await cp(quiz, join(data, 'quizzes', 'sample-quiz'), { recursive: true })
     await writeFile(join(data, 'quizzes', 'sample-quiz', 'meta.json'), JSON.stringify({ title: TITLE }))
+    await course(data)
     const { code } = await createPrinting(data, { title: TITLE, parts: [{ quiz: 'sample-quiz' }], copies: PEOPLE.length, duplex: false })
     const { printing, papers } = await gradePrinting(data, code)
     const sheets = printing.papers.flatMap((paper, index) => Array.from({ length: paper.layout.pages }, (_, page) => ({ index, page: page + 1, boxes: paper.layout.boxes.filter(box => box.page === page + 1) })))

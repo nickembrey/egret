@@ -1,4 +1,4 @@
-import { lstat, mkdir, readFile, realpath } from 'node:fs/promises'
+import { lstat, mkdir, readFile, realpath, rename, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative } from 'node:path'
 
 /** What this Egret can read of a data folder. A later Egret that keeps something in a way this one would misread or
@@ -50,4 +50,60 @@ export async function claim(data: string, ...parts: string[]): Promise<boolean> 
     throw error
   }
   return true
+}
+
+/** Writes a file inside the data folder whole: beside its place first, then moved into it. */
+export async function put(data: string, content: string | Uint8Array, ...parts: string[]): Promise<void> {
+  const path = await place(data, ...parts), folder = parts.slice(0, -1)
+  // Its first place is one where nothing is: a file of the instructor's own can have any name.
+  const fresh = await place(data, ...folder, await free(data, folder, `${parts.at(-1)}.new`))
+  await writeFile(fresh, content)
+  await rename(fresh, path)
+}
+
+/** Whether anything is at a path inside the data folder, a link included. */
+export const there = (data: string, ...parts: string[]): Promise<boolean> => lstat(join(data, ...parts)).then(() => true, (error: NodeJS.ErrnoException) => {
+  if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return false
+  throw error
+})
+
+/** A name for a file or folder made from text: what no system takes in a name is left out, and it is kept short. */
+export function named(text: string, otherwise: string): string {
+  let name = text.normalize('NFC').replace(/[\u0000-\u001f\u007f/\\:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').replace(/^[. ]+|[. ]+$/g, '')
+  // The ending of a file's name is kept when the name is shortened.
+  const ending = /\.[A-Za-z0-9]{1,8}$/.exec(name)?.[0] ?? ''
+  let stem = [...name.slice(0, name.length - ending.length)]
+  while (Buffer.byteLength(stem.join('') + ending) > 180) stem = stem.slice(0, -1)
+  name = stem.join('').trimEnd() + ending
+  return name || otherwise
+}
+
+/** The first of `name`, `name 2`, `name 3` and so on that is not there yet in a folder of the data folder. A folder on
+ * a disk that does not tell capitals from small letters says itself what is there. */
+export async function free(data: string, folder: string[], name: string): Promise<string> {
+  const ending = /\.[A-Za-z0-9]{1,8}$/.exec(name)?.[0] ?? '', stem = name.slice(0, name.length - ending.length)
+  for (let count = 1; ; count++) {
+    const tried = count === 1 ? name : `${stem} ${count}${ending}`
+    if (!await there(data, ...folder, tried)) return tried
+  }
+}
+
+/** Moves things of the data folder into a new folder in its "Removed" folder, named by the time and what they were. Every
+ * place is looked at before anything is moved; `then` runs between the two, and may put the outline as it was there as `course.json`. What is no longer there is
+ * passed over. */
+export async function setAside(data: string, what: string, moved: string[][], then: (folder: string) => Promise<void> = async () => undefined, now = new Date()): Promise<string> {
+  const two = (value: number) => String(value).padStart(2, '0')
+  const stamp = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}.${two(now.getMinutes())}.${two(now.getSeconds())}`
+  const folder = await free(data, ['Removed'], `${stamp} ${named(what, 'removed')}`), moves: [string, string][] = [], taken = new Set(['course.json'])
+  for (const parts of moved) {
+    if (!await there(data, ...parts)) continue
+    const from = await place(data, ...parts), last = parts.at(-1)!
+    let name = last
+    for (let count = 2; taken.has(name.toLowerCase()); count++) name = `${count} ${last}`
+    taken.add(name.toLowerCase())
+    moves.push([from, await place(data, 'Removed', folder, name)])
+  }
+  await then(folder)
+  for (const [from, to] of moves) await rename(from, to)
+  return folder
 }

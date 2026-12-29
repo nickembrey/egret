@@ -11,20 +11,22 @@
   * { box-sizing: border-box; }
   body { font: 16px/1.5 system-ui, sans-serif; margin: 0; background: var(--ground); color: var(--ink); }
   header { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 8px 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
-  header a { display: flex; gap: 14px; align-items: center; font-weight: 700; font-size: 24px; letter-spacing: -.01em; color: inherit; text-decoration: none; }
-  header a.about { margin-left: auto; font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--accent); text-decoration: underline; }
-  header span { color: var(--dim); font-size: 13px; overflow-wrap: anywhere; }
+  header > a { display: flex; gap: 14px; align-items: center; font-weight: 700; font-size: 24px; letter-spacing: -.01em; color: inherit; text-decoration: none; }
+  header a.about { font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--accent); text-decoration: underline; }
+  header > span { color: var(--dim); font-size: 13px; overflow-wrap: anywhere; margin-left: auto; }
+  nav { display: flex; gap: 6px; } nav a { padding: 6px 14px; border-radius: 8px; font-weight: 550; color: inherit; text-decoration: none; } nav a:hover, nav a[aria-current] { background: var(--wash); }
   main { max-width: 960px; margin: 0 auto; padding: 20px 24px 80px; }
   h1 { margin: 6px 0 2px; font-size: 26px; line-height: 1.25; letter-spacing: -.01em; }
   h2 { margin: 0; font-size: 19px; line-height: 1.3; }
   p { margin: 8px 0; }
   .quiet { color: var(--dim); font-size: 14px; }
   a { color: var(--accent); }
-  input, button { font: inherit; }
+  input, button, select, textarea { font: inherit; color: inherit; }
   input[type=number], input[type=text] { padding: 6px 10px; border: 1px solid var(--edge); border-radius: 8px; background: var(--panel); color: inherit; }
-  select { font: inherit; padding: 6px 10px; border: 1px solid var(--edge); border-radius: 8px; background: var(--panel); color: inherit; max-width: 100%; }
   input[type=number] { width: 5em; } input[type=text] { width: 15em; max-width: 100%; } input[type=text].cells { width: 7em; }
   input[type=checkbox] { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); vertical-align: -3px; }
+  input[type=radio] { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); vertical-align: -3px; }
+  select { padding: 6px 8px; border: 1px solid var(--edge); border-radius: 8px; background: var(--panel); max-width: 100%; }
   input[type=file] { display: none; }
   .drop { text-align: center; padding: 24px 16px; border: 2px dashed var(--edge); border-radius: 12px; background: var(--ground); }
   .drop .row { justify-content: center; }
@@ -49,10 +51,6 @@
   .line { display: flex; gap: 10px 20px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 14px 0; border-top: 1px solid var(--line); }
   .line:first-child { border-top: 0; }
   .line .title { font-weight: 600; }
-  /* The first screen's three steps, in the order they are done. */
-  .step { display: flex; gap: 14px; align-items: flex-start; }
-  .step > :last-child { flex: 1; min-width: 0; }
-  .number { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--wash); color: var(--accent); font-weight: 700; text-align: center; line-height: 28px; }
   .read { margin: 10px 0; } summary { cursor: pointer; }
   .tag { display: inline-block; font-size: 13px; font-weight: 550; line-height: 1.4; border-radius: 20px; padding: 1px 10px; background: var(--wash); white-space: nowrap; }
   .status-correct { color: var(--good); } .status-wrong { color: var(--bad); } .status-check { color: var(--wait); background: var(--wait-wash); }
@@ -96,7 +94,34 @@
   .marks { display: flex; gap: 4px; flex-wrap: wrap; }
   .mark { width: 24px; height: 24px; border-radius: 6px; background: var(--wash); font-size: 14px; font-weight: 700; line-height: 24px; text-align: center; }
   .mark.status-missing { color: var(--dim); }
-  @media (max-width: 600px) { main { padding: 12px 14px 60px; } .panel { padding: 14px; } .step { flex-direction: column; gap: 8px; } .step > :last-child { width: 100%; } .right-answer { padding: 6px 10px; } .paper .inside { padding-left: 4px; } }
+  /* The course: its outline at the left, a class at the right. The editor of a quiz has the paper at the right instead. */
+  main.wide { max-width: none; padding: 0; display: grid; grid-template-columns: 290px minmax(0, 1fr); min-height: calc(100vh - 63px); }
+  main.two { grid-template-columns: minmax(0, 1fr) minmax(0, min(46%, 640px)); }
+  aside { background: var(--panel); border-right: 1px solid var(--line); padding: 20px 16px; } aside h2 { overflow-wrap: anywhere; min-width: 0; }
+  aside input[type=text] { width: 100%; } .inner > input { margin: 10px 0; } .menu { display: none; width: 100%; text-align: left; }
+  .body { padding: 22px 34px 80px; max-width: 980px; min-width: 0; } .about { max-width: 44em; }
+  .unit { display: flex; align-items: center; margin-top: 12px; border-radius: 8px; font-weight: 650; font-size: 15px; } .unit a { flex: 1; min-width: 0; padding: 5px 4px; color: inherit; text-decoration: none; overflow-wrap: anywhere; } .unit a:hover, .hit:hover span { text-decoration: underline; }
+  button.fold { border: 0; background: none; width: 26px; padding: 2px 0; color: var(--dim); }
+  .class { display: flex; gap: 6px; padding: 7px 10px; margin-left: 12px; border-radius: 8px; color: inherit; text-decoration: none; overflow-wrap: anywhere; } .class i { flex: none; width: 22px; font-style: normal; color: var(--dim); } .class.all { margin-left: 0; }
+  .class:hover, .unit.on, .class.on { background: var(--wash); } .class.on { font-weight: 600; }
+  .hit { display: block; padding: 7px 10px; color: inherit; text-decoration: none; overflow-wrap: anywhere; } .hit small, .what small { display: block; font-size: 13px; font-weight: 400; color: var(--dim); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; margin: 14px 0; padding: 12px 18px; } .card h2 { font-size: 16px; } .card.open { border: 2px solid var(--accent); } .over { outline: 2px dashed var(--accent); outline-offset: -2px; border-radius: 12px; }
+  body.dragging [data-drop] { border-style: dashed; border-color: var(--accent); }
+  .thing { display: flex; gap: 8px 14px; align-items: center; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--line); margin-top: 6px; } .card > .thing:first-child { border-top: 0; margin-top: 0; } .thing .under, .thing > .error { flex-basis: 100%; } .under, .adding { padding: 6px 0; }
+  .kind { flex: none; min-width: 58px; text-align: center; font-size: 12px; font-weight: 650; background: var(--wash); border-radius: 6px; padding: 3px 6px; color: var(--dim); }
+  .what { flex: 1 1 14em; min-width: 0; font-weight: 550; overflow-wrap: anywhere; } .what a { color: inherit; } .what ul { margin: 6px 0; padding-left: 20px; font-weight: 400; font-size: 14px; }
+  button.dots { border-color: transparent; background: none; padding: 6px 8px; } .grip { cursor: grab; color: var(--dim); }
+  .fields > label, .part > label { display: block; margin: 10px 0; font-size: 14px; color: var(--dim); } .fields label input[type=text], .fields textarea { color: var(--ink); font-size: 16px; }
+  .fields > label input[type=text], textarea { display: block; width: 100%; } .fields .row label { font-size: 14px; color: var(--dim); } .fields .row label input[type=text] { margin-left: 6px; }
+  textarea { padding: 8px 10px; border: 1px solid var(--edge); border-radius: 8px; background: var(--ground); resize: vertical; field-sizing: content; max-height: 460px; } .fields textarea.code { font: 14px/1.5 ui-monospace, Menlo, monospace; white-space: pre; overflow-x: auto; }
+  input[type=text].small { width: 5em; } input[type=text].wide { width: 16em; } .choice { margin: 8px 0; flex-wrap: nowrap; } .choice input[type=text] { flex: 1; min-width: 0; width: auto; }
+  button.head { display: flex; gap: 12px; align-items: baseline; width: 100%; border: 0; background: none; padding: 2px 0; text-align: left; } .head strong { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; } .head .quiet { font-weight: 400; }
+  .numbers { background: var(--ground); border-radius: 10px; padding: 10px 14px; margin: 12px 0; } .numbers .row { margin-top: 8px; } code { font: 600 15px ui-monospace, Menlo, monospace; }
+  .note { background: var(--wait-wash); color: var(--wait); border-radius: 8px; padding: 8px 14px; overflow-wrap: anywhere; }
+  .paper-side { background: var(--wash); border-left: 1px solid var(--line); padding: 22px 26px; min-width: 0; } .paper-side > * { position: relative; } .paper-side img { display: block; width: 100%; margin: 12px 0; background: #fff; box-shadow: 0 2px 14px #0003; } .paper-side img.old { opacity: .4; }
+  @media (min-width: 901px) { .paper-side { position: sticky; top: 0; align-self: start; height: 100vh; overflow: auto; } }
+  @media (max-width: 900px) { main.wide { display: block; min-height: 0; } aside, .paper-side { border: 0; border-bottom: 1px solid var(--line); padding: 12px 14px; } .menu { display: block; } aside .inner { display: none; padding-top: 12px; } aside.shown .inner { display: block; } .body { padding: 14px 14px 60px; } .thing .what { flex: 1 1 150px; } header { padding: 8px 14px; } }
+  @media (max-width: 600px) { main { padding: 12px 14px 60px; } .panel { padding: 14px; } .right-answer { padding: 6px 10px; } .paper .inside { padding-left: 4px; } }
 </style>
 </head>
 <body>
@@ -105,7 +130,7 @@
 <rect width="64" height="64" rx="14" fill="var(--tile, #4a4640)"/>
 <g transform="translate(6.500 5) scale(.82)" fill="#fff" stroke="#fff"><path stroke-width=".6" d="M49 7.5L36.5 4.5C33 2.3 29 4 28.8 8C28.6 13 34 15.5 34 21C34 25 31 26.500 28.500 28.500C21 34 16 41.500 13 51C18.500 48 23 46.500 27 44C34.500 39.500 38.800 32.500 38.500 25C38.200 17.500 32.700 14 32.500 10.300C32.400 8.500 34.300 8 36.500 8Z"/><path stroke-width="2" d="M27.500 43.800V62M24.300 62H32.500"/></g>
 </svg>
-Egret</a><span id="where"></span></header>
+Egret</a><nav aria-label="Egret"><a id="to-course" href="#">Course</a><a id="to-scans" href="#s">Scans and grades</a></nav><span id="where"></span></header>
 <main id="app"></main>
 <script>
 const app = document.getElementById('app')
@@ -169,13 +194,14 @@ function attempt(said, action) {
 }
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`
 /** The copies and two-sided controls with the button that makes papers of a quiz. Beside the button it says the
- * printing that was made, with its papers to print, or why none was; `then` runs after one is made. */
-function printRow(quiz, then) {
+ * printing that was made, with its papers to print, or why none was; `before` runs first, and `then` after one is made. */
+function printRow(quiz, then, before = async () => {}) {
   const copies = h('input', { type: 'number', min: 1, max: 500, value: 30 }), duplex = h('input', { type: 'checkbox' }), said = h('span')
   return h('div', { class: 'row' }, h('label', {}, copies, ' papers'), h('label', {}, duplex, ' two-sided'), h('button', { class: 'primary', onclick: attempt(said, async () => {
+    await before()
     const printing = await send('/api/print', 'POST', { quiz, copies: Number(copies.value), duplex: duplex.checked })
     await then()
-    return [h('span', { class: 'good' }, `${plural(printing.papers, 'paper is', 'papers are')} made, with the code ${printing.code}. `), h('a', { href: linked(`/files/printings/${printing.code}/papers.pdf`), target: '_blank' }, 'Open them to print (PDF)')]
+    return [h('span', { class: 'good' }, `${plural(printing.papers, 'paper is', 'papers are')} made, with the code ${printing.code}. `), h('a', { href: linked(`/files/printings/${printing.code}/papers.pdf`), target: '_blank' }, 'Open them to print (PDF)'), h('span', {}, ' Once they are written on and scanned, go to '), h('a', { href: '#s' }, 'Scans and grades'), '.']
   }) }, 'Make papers'), said)
 }
 
@@ -197,18 +223,18 @@ function printingsList(printings) {
   }))
 }
 
-/** One of the first screen's three steps. */
-const step = (number, title, ...inside) => h('section', { class: 'panel step' }, h('div', { class: 'number', 'aria-hidden': 'true' }, number), h('div', {}, h('h2', {}, title), inside))
-
-/** What the first screen does with what is dropped on the page; nothing on any other screen. */
+/** What the screen shown does with files dropped on it, and on what of it; nothing on a screen that takes none. */
 let onDrop = null
 const hidden = name => name.split('/').some(part => part.startsWith('.') || part === '__MACOSX')
+/** Whether a hidden thing is the instructor's own, and so is said when it is passed over, and not what a Mac leaves beside files. */
+const theirs = name => !name.split('/').some(part => part === '.DS_Store' || part === '__MACOSX' || part.startsWith('._'))
+const leftOut = names => names.length ? `Left out, since names that start with a dot are hidden: ${names.slice(0, 5).join(', ')}${names.length > 5 ? ` and ${names.length - 5} more` : ''}.` : null
 /** The files dropped, those in dropped folders too, each by its place in what was dropped. */
-async function filesIn(entries) {
+async function filesIn(entries, left = []) {
   const found = []
   const into = async entry => {
-    if (entry instanceof File) return void found.push({ name: entry.name, file: entry })
-    if (hidden(entry.name)) return
+    if (entry instanceof File && !hidden(entry.name)) return void found.push({ name: entry.name, file: entry })
+    if (hidden(entry.name)) { if (theirs(entry.name)) left.push(entry.fullPath?.replace(/^\//, '') ?? entry.name); return }
     if (entry.isFile) return void found.push({ name: entry.fullPath.replace(/^\//, ''), file: await new Promise((resolve, reject) => entry.file(resolve, reject)) })
     // A browser gives a folder's files some at a time, and none once all are given.
     const reader = entry.createReader()
@@ -221,7 +247,7 @@ async function filesIn(entries) {
   for (const entry of entries) await into(entry)
   return found.sort((one, other) => one.name.localeCompare(other.name, undefined, { numeric: true }))
 }
-// A file dropped anywhere on the first screen is read. On no screen does the browser open it in place of the page,
+// A file dropped anywhere on the screen of scans is read, and one dropped on a section of a class is added to it. On no screen does the browser open it in place of the page,
 // which would lose what is entered.
 const dragsFiles = event => event.dataTransfer && [...event.dataTransfer.types].includes('Files')
 addEventListener('dragover', event => {
@@ -238,13 +264,11 @@ addEventListener('drop', event => {
   document.body.classList.remove('dragging')
   // What was dropped can be asked for only now, before anything is waited for.
   const entries = [...event.dataTransfer.items].map(item => { const entry = item.webkitGetAsEntry(); return entry?.isDirectory ? entry : item.getAsFile() }).filter(Boolean)
-  if (onDrop && !working) onDrop(entries)
+  if (onDrop && !working) onDrop(entries, event.target)
 })
 
-/** The first screen: the quizzes with a row to make papers of each, scans to read, and the printings. */
-async function home() {
-  const { data, quizzes } = await api('/api/quizzes')
-  document.getElementById('where').textContent = data
+/** The screen of scans and grades: scans to read, and the printings. */
+async function scans() {
   const printings = h('div', {}, h('p', { class: 'quiet' }, 'Reading…'))
   // Only the list of printings is read again after papers are made or scans read; the rest of the screen stays as it
   // is. Of two readings under way, the one asked for last is the one shown.
@@ -281,34 +305,528 @@ async function home() {
       report.append(...[passedOver(others)].filter(Boolean))
     } finally { await listAgain() }
   })()
-  /** A button that opens the browser's own choice of files, or of a folder, and reads what is chosen. */
-  const choose = (label, main, options) => {
-    const input = h('input', { type: 'file', ...options, onchange: () => {
-      const chosen = [...input.files].map(file => ({ name: file.webkitRelativePath || file.name, file })).filter(({ name }) => !hidden(name))
-      input.value = ''
-      if (chosen.length) void read(() => chosen)
-    } })
-    return [input, h('button', { class: main ? 'primary' : null, onclick: () => input.click() }, label)]
-  }
+  const readThem = chosen => void read(() => chosen)
   return { shown: listAgain, drop: items => read(() => filesIn(items)), nodes: [
-    step(1, 'Make the papers',
-      quizzes.length ? h('div', {}, quizzes.map(quiz => h('div', { class: 'line' },
-        h('div', {}, h('div', { class: 'title' }, quiz.title), quiz.title !== quiz.slug && h('div', { class: 'quiet' }, quiz.slug), quiz.randomized && h('div', { class: 'quiet' }, 'Every paper gets its own numbers.')),
-        quiz.error ? h('div', { class: 'error' }, quiz.error) : printRow(quiz.slug, listAgain))))
-        : h('p', { class: 'quiet' }, `No quizzes yet. Put a quiz folder in ${data}/quizzes.`),
-      h('p', { class: 'row quiet' }, again('Look for new quizzes'), 'To make an exam from several quizzes, use the exam command.')),
-    step(2, 'Read the scanned papers',
+    h('h1', {}, 'Scans and grades'),
+    h('section', { class: 'panel' }, h('h2', {}, 'Read the scanned papers'),
       h('p', { class: 'quiet' }, 'Scan them with a document scanner, in any order. Egret finds each paper by its code, and keeps every scan in its folder.'),
       h('div', { class: 'drop' }, h('strong', {}, 'Drop your scans here'), h('div', { class: 'quiet' }, 'A PDF, PNG or JPEG file, a zip file, or a whole folder'),
-        h('p', { class: 'row' }, choose('Choose files', true, { multiple: true, accept: '.pdf,.png,.jpg,.jpeg,.zip' }), choose('Choose a folder', false, { webkitdirectory: true }))),
+        h('p', { class: 'row' }, choose('Choose files', true, { multiple: true, accept: '.pdf,.png,.jpg,.jpeg,.zip' }, readThem), choose('Choose a folder', false, { webkitdirectory: true }, readThem))),
       scanSaid,
       report),
-    step(3, 'Check and get the grades', printings)] }
+    h('section', { class: 'panel' }, h('h2', {}, 'Check and get the grades'), h('p', { class: 'quiet' }, 'Papers are made from a class, or from the list of quizzes. For an exam from several quizzes, use the exam command.'), printings)] }
 }
 
 /** For a box a student's name or answer is typed in: the browser is asked to leave what is typed alone. Its spelling
  * check, which in some browsers sends the text to the browser's maker, its completion and its correction are off. */
 const TYPED = { spellcheck: 'false', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off' }
+
+/** A button that asks once more, in the page, before it does what cannot be taken back with a press. */
+function sure(label, question, yes, action, no = 'Keep it') {
+  const said = h('span'), asks = h('span', { class: 'row', hidden: true }), first = h('button', { class: 'plain', onclick: () => { first.hidden = true; asks.hidden = false; go.focus() } }, label)
+  const go = h('button', { onclick: attempt(said, action) }, yes)
+  asks.append(h('span', {}, question), go, h('button', { class: 'plain', onclick: () => { asks.hidden = true; first.hidden = false; first.focus() } }, no))
+  return h('span', { class: 'row' }, first, asks, said)
+}
+/** A button that opens the browser's own choice of files, or of a folder, and hands on what is chosen. */
+function choose(label, main, options, then) {
+  const input = h('input', { type: 'file', ...options, onchange: () => {
+    const all = [...input.files].map(file => ({ name: file.webkitRelativePath || file.name, file })), chosen = all.filter(({ name }) => !hidden(name))
+    input.value = ''
+    if (all.length) then(chosen, all.map(({ name }) => name).filter(name => hidden(name) && theirs(name)))
+  } })
+  return [input, h('button', { class: main ? 'primary' : null, onclick: () => input.click() }, label)]
+}
+const newId = () => [...crypto.getRandomValues(new Uint8Array(8))].map(byte => byte.toString(16).padStart(2, '0')).join('')
+
+/** What is being dragged on the page, to put it in another place: what kind of thing it is and which. */
+let carried = null
+const carries = (element, kind, id) => {
+  element.draggable = true
+  element.addEventListener('dragstart', event => { event.stopPropagation(); carried = { kind, id }; event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', '') })
+  element.addEventListener('dragend', () => { carried = null })
+  return element
+}
+/** Lets things of the kinds named be dropped on an element. */
+const takes = (element, kinds, then) => {
+  const fits = () => carried && kinds.includes(carried.kind) && !working
+  element.addEventListener('dragover', event => { if (!fits()) return; event.preventDefault(); event.stopPropagation(); element.classList.add('over') })
+  element.addEventListener('dragleave', event => { if (!element.contains(event.relatedTarget)) element.classList.remove('over') })
+  element.addEventListener('drop', event => { element.classList.remove('over'); if (!fits()) return; event.preventDefault(); event.stopPropagation(); then(carried) })
+  return element
+}
+
+/** The course as it was last read or saved. Everything saved from its screens is sent with its state, and is saved only
+ * if the outline is still in that state. */
+let courseNow = null
+const readCourse = async () => { courseNow = await api('/api/course'); document.getElementById('where').textContent = courseNow.data }
+const allClasses = course => course.units.flatMap(unit => unit.classes)
+const quizCalled = slug => courseNow.quizzes.find(quiz => quiz.slug === slug)
+/** Where a class stands: its unit, and its number, counted through the whole course. */
+const placeOf = id => { const unit = courseNow.course.units.find(one => one.classes.some(found => found.id === id)); return unit && { unit, one: unit.classes.find(found => found.id === id), number: allClasses(courseNow.course).findIndex(found => found.id === id) + 1 } }
+/** A unit as it is headed: with its number, unless the instructor's own name for it says one. */
+const unitCalled = (unit, index, between = ' · ') => /^unit\b/i.test(unit.title) ? unit.title : `Unit ${index + 1}${between}${unit.title}`
+const shortDay = at => new Date(at).toLocaleDateString([], { month: 'short', day: 'numeric' })
+const sized = size => size < 1000 ? `${size} bytes` : size < 1e6 ? `${Math.round(size / 1000)} KB` : `${Math.round(size / 1e5) / 10} MB`
+
+/** The one part of the course's screens that is open to change something, by a name of its own; it stays open while what
+ * it changes is drawn again. The units folded shut are kept too. */
+let opened = null
+const folded = new Set()
+
+/** A screen of the course: the outline at the left, and a class, a unit or the list of quizzes. Coming from one to
+ * another shows at once what was last read, and then what the folder holds if that is something else. */
+async function courseScreen(view) {
+  if (!courseNow) await readCourse()
+  const [kind, id] = view.split('/')
+  const side = h('aside'), body = h('section', { class: 'body' }), told = h('div', { role: 'status' })
+  const draw = () => { side.replaceChildren(...flat(outline())); body.replaceChildren(told, ...flat(kind === 'c' ? classScreen(id) : kind === 'u' ? unitScreen(id) : kind === 'q' || courseNow.course.units.length || courseNow.quizzes.length ? library() : welcome())) }
+  const flat = nodes => [nodes].flat(Infinity).filter(child => child != null && child !== false)
+  /** Changes the outline, saves it and draws it as it then is. */
+  const change = async alter => {
+    const course = structuredClone(courseNow.course)
+    await alter(course)
+    try { courseNow = await send('/api/course', 'POST', { state: courseNow.state, course }) } catch (error) {
+      // Said at the top: drawing the screen again takes away the place beside the button.
+      if (error.status === 409) { await readCourse(); draw(); told.className = 'error'; told.textContent = 'The course was changed elsewhere. It is shown as it is now, and your last change was not saved. Make it again.'; scrollTo(0, 0); throw new Error(told.textContent) }
+      throw error
+    }
+    told.replaceChildren()
+    draw()
+  }
+  /** A change made otherwise than by a button beside which it can be told. */
+  const tell = action => attempt(told, action)()
+  const open = name => { opened = opened === name ? null : name; draw(); if (opened) (side.querySelector('[data-first]') ?? body.querySelector('[data-first]'))?.focus() }
+  const opens = (name, label, more = {}) => h('button', { class: 'plain', 'aria-expanded': String(opened === name), ...more, onclick: () => open(name) }, label)
+
+  /** Adds what was dropped or chosen to a section of a class, or to the list of quizzes when no class is named. A folder
+   * that is nothing but quizzes adds the quizzes; another is kept whole. */
+  const add = (to, section) => (given, passed = null) => tell(async () => {
+    // What was chosen comes with the names passed over; what was dropped is looked through here.
+    const left = passed ?? [], files = passed ? given : await filesIn(given, left), folders = new Map(), said = [leftOut(left)].filter(Boolean)
+    if (!files.length) throw new Error(said[0] ?? 'There is no file in that.')
+    const at = to ? `class=${to}&section=${section}&` : '', placed = to ? { class: to, section } : {}
+    try {
+      for (const one of files) {
+        const [top, ...rest] = one.name.split('/')
+        if (rest.length) { folders.set(top, [...(folders.get(top) ?? []), { ...one, inside: rest.join('/') }]); continue }
+        if (to) await api(`/api/course/files?${at}name=${encodeURIComponent(one.name)}`, { method: 'POST', body: one.file })
+        else if (/\.zip$/i.test(one.name)) { const { others } = await api(`/api/quizzes/zip?name=${encodeURIComponent(one.name)}`, { method: 'POST', body: one.file }); if (others) said.push(`${plural(others, 'other file', 'other files')} in ${one.name} passed over.`) }
+        else said.push(`${one.name} is no quiz. A quiz is a folder with a lesson.md in it, or a zip file of one. Put other files in a class.`)
+      }
+      for (const [top, inside] of folders) {
+        const folderOf = path => path.split('/').slice(0, -1).join('/'), quizzes = inside.filter(one => one.inside.split('/').at(-1) === 'lesson.md')
+        const others = inside.filter(one => !quizzes.some(quiz => ['lesson.md', 'written-quiz-values.json', 'meta.json'].some(file => one.inside === quiz.inside.replace(/lesson\.md$/, file))))
+        if (quizzes.length && (!others.length || !to)) {
+          for (const quiz of quizzes) {
+            const folder = folderOf(quiz.inside), text = name => inside.find(one => one.inside === (folder ? `${folder}/${name}` : name))?.file.text() ?? null
+            await send('/api/quizzes', 'POST', { title: folder.split('/').at(-1) || top, lesson: await quiz.file.text(), values: await text('written-quiz-values.json'), meta: await text('meta.json'), ...placed })
+          }
+          if (others.length) said.push(`${plural(others.length, 'other file', 'other files')} in ${top} passed over.`)
+        } else if (to) {
+          const made = await send('/api/course/folders', 'POST', { ...placed, name: top })
+          for (const one of inside) await api(`/api/course/folders/${made.id}?path=${encodeURIComponent(one.inside)}`, { method: 'POST', body: one.file })
+        } else said.push(`${top} has no quiz in it. A quiz is a folder with a lesson.md in it.`)
+      }
+    } finally { await readCourse(); opened = null; draw() }
+    if (said.length) throw new Error(said.join('\n'))
+  })
+
+  /** A line to type a name in, with its button. */
+  const nameLine = (label, button, action, value = '', first = true) => {
+    const input = h('input', { type: 'text', value, maxlength: 200, 'aria-label': label, placeholder: label, 'data-first': first }), said = h('span')
+    return h('form', { class: 'row', onsubmit: attempt(said, async () => { if (!input.value.trim()) throw new Error('Type a name first.'); await action(input.value.trim()) }) }, input, h('button', { class: 'primary' }, button), said)
+  }
+
+  function outline() {
+    const { course, quizzes } = courseNow
+    const find = h('input', { type: 'text', placeholder: 'Find anything in the course', 'aria-label': 'Find anything in the course', spellcheck: 'false' }), found = h('div'), all = h('div')
+    find.addEventListener('input', () => { const text = find.value.trim(); all.hidden = text !== ''; found.replaceChildren(...flat(text ? results(text) : null)) })
+    let number = 0
+    all.append(...course.units.map((unit, index) => {
+      const shut = folded.has(unit.id), classes = h('div', { hidden: shut }, unit.classes.map(one => takes(carries(
+        h('a', { class: `class${kind === 'c' && id === one.id ? ' on' : ''}`, href: `#c/${one.id}`, 'aria-current': kind === 'c' && id === one.id ? 'page' : null }, h('i', {}, ++number), h('span', {}, one.title)), 'class', one.id),
+      ['class', 'item'], ({ kind: what, id: which }) => tell(() => change(next => what === 'class' ? moveClass(next, which, one.id) : moveItem(next, which, { to: one.id }))))))
+      const fold = h('button', { class: 'fold', 'aria-expanded': String(!shut), 'aria-label': `${unit.title}: show its classes`, onclick: () => { shut ? folded.delete(unit.id) : folded.add(unit.id); draw() } }, shut ? '›' : '⌄')
+      return [takes(h('div', { class: `unit${kind === 'u' && id === unit.id ? ' on' : ''}` }, fold, h('a', { href: `#u/${unit.id}` }, unitCalled(unit, index))), ['class'], ({ id: which }) => tell(() => change(next => moveClass(next, which, null, unit.id)))), classes]
+    }).flat(),
+    h('p', { class: 'row' }, opens('add-class', 'Add a class'), opens('add-unit', 'Add a unit')),
+    opened === 'add-class' ? nameLine('What is the class about?', 'Add', async title => {
+      const made = { id: newId(), title, about: '', items: [] }
+      await change(next => {
+        if (!next.units.length) next.units.push({ id: newId(), title: 'First unit', classes: [] })
+        const unit = next.units.find(one => (kind === 'u' && one.id === id) || (kind === 'c' && one.classes.some(found => found.id === id))) ?? next.units.at(-1)
+        unit.classes.push(made)
+        folded.delete(unit.id)
+        opened = null
+      })
+      location.hash = `#c/${made.id}`
+    }) : '', opened === 'add-unit' ? nameLine('What is the unit called?', 'Add', title => change(next => { next.units.push({ id: newId(), title, classes: [] }); opened = null })) : '',
+    h('p', {}, h('a', { class: `class all${kind === 'q' ? ' on' : ''}`, href: '#q' }, `All quizzes (${quizzes.length})`)))
+    const inner = h('div', { class: 'inner' }, h('div', { class: 'row ends' }, opened === 'course' ? nameLine('The course', 'Save', title => change(next => { next.title = title; opened = null }), course.title) : [h('h2', {}, course.title), opens('course', 'Rename')]), find, found, all)
+    // On a narrow window the outline is folded away while a class is on show.
+    const menu = h('button', { class: 'menu', 'aria-expanded': 'false', onclick: () => { const shown = side.classList.toggle('shown'); menu.setAttribute('aria-expanded', String(shown)) } }, `${course.title}: outline`)
+    return [menu, inner]
+  }
+  const moveClass = (next, which, before, unitId = null) => {
+    if (which === before) return
+    const from = next.units.find(unit => unit.classes.some(one => one.id === which)), [one] = from.classes.splice(from.classes.findIndex(found => found.id === which), 1)
+    const unit = next.units.find(found => unitId ? found.id === unitId : found.classes.some(other => other.id === before))
+    unit.classes.splice(before ? unit.classes.findIndex(found => found.id === before) : unit.classes.length, 0, one)
+  }
+  /** Moves a thing to a class, a section, or the place before another thing. */
+  const moveItem = (next, which, { to, section, before }) => {
+    if (which === before) return
+    const classes = allClasses(next), from = classes.find(one => one.items.some(found => found.id === which)), [thing] = from.items.splice(from.items.findIndex(found => found.id === which), 1)
+    const target = classes.find(one => one.id === to) ?? from
+    if (section) thing.section = section
+    target.items.splice(before ? target.items.findIndex(found => found.id === before) : target.items.length, 0, thing)
+  }
+
+  /** Every place in the course that has all the words typed, with where it is. */
+  function results(text) {
+    const words = text.toLowerCase().split(/\s+/), has = (...said) => { const all = said.join('\n').toLowerCase(); return words.every(word => all.includes(word)) }, hits = []
+    const hit = (href, title, where) => hits.push(h('a', { class: 'hit', href }, h('span', {}, title), h('small', {}, where)))
+    courseNow.course.units.forEach((unit, index) => { if (has(unit.title)) hit(`#u/${unit.id}`, unit.title, `Unit ${index + 1}`) })
+    allClasses(courseNow.course).forEach((one, index) => {
+      if (has(one.title, one.about)) hit(`#c/${one.id}`, one.title, `Class ${index + 1}`)
+      for (const thing of one.items) {
+        const section = courseNow.course.sections.find(found => found.id === thing.section).name, files = courseNow.contents[thing.id]?.files ?? []
+        if (thing.kind !== 'quiz' && has(thing.name, thing.url ?? '', thing.path?.[1] ?? '')) hit(`#c/${one.id}`, thing.name, `${section}, class ${index + 1}`)
+        for (const file of files) if (has(file.path)) hit(`#c/${one.id}`, file.path, `in ${thing.name}, class ${index + 1}`)
+      }
+    })
+    for (const quiz of courseNow.quizzes) if (has(quiz.title, quiz.words ?? '')) hit(`#e/${encodeURIComponent(quiz.slug)}`, quiz.title, ['Quiz', ...usedIn(quiz.slug)].join(', '))
+    return hits.length ? hits.slice(0, 60) : h('p', { class: 'quiet' }, 'Nothing in the course has those words.')
+  }
+  const usedIn = slug => allClasses(courseNow.course).flatMap((one, index) => one.items.some(thing => thing.quiz === slug) ? [`class ${index + 1}`] : [])
+
+  const welcome = () => [h('h1', {}, 'Build your course'), h('p', {}, 'Start with a unit, then add the classes in it. Each class holds its slides, readings, quizzes and whatever else you give it.'),
+    nameLine('Name of the first unit', 'Add the unit', async title => { const made = { id: newId(), title, classes: [] }; await change(next => { next.units.push(made) }); location.hash = `#u/${made.id}` }),
+    h('p', { class: 'quiet' }, 'Or start with a quiz: ', h('a', { href: '#q' }, 'go to the list of quizzes'), '.')]
+
+  /** A quiz's line: what it is, its editor and the making of its papers. `more` is what else can be done with it here. */
+  const quizLine = (key, slug, more, where = []) => {
+    const quiz = quizCalled(slug)
+    if (!quiz) return thingLine(key, 'Quiz', h('span', { class: 'error' }, `The quiz ${slug} is no longer in the folder`), null, null, more)
+    const facts = [quiz.error ? null : plural(quiz.questions, 'question', 'questions'), quiz.error ? null : plural(quiz.points, 'point', 'points'), quiz.randomized ? 'each paper gets its own numbers' : null,
+      quiz.made ? `${plural(quiz.made.papers, 'paper', 'papers')} made, last on ${shortDay(quiz.made.at)}` : 'not used yet', ...where].filter(Boolean).join(' · ')
+    return thingLine(key, 'Quiz', h('a', { href: `#e/${encodeURIComponent(slug)}` }, quiz.title), [facts, quiz.error ? h('span', { class: 'error' }, ` ${quiz.error}`) : null],
+      [h('a', { class: 'button', href: `#e/${encodeURIComponent(slug)}` }, 'Edit'), quiz.error ? null : h('button', { class: 'primary', 'aria-expanded': String(opened === `print-${key}`), onclick: () => open(`print-${key}`) }, 'Make papers')],
+      more, opened === `print-${key}` ? h('div', { class: 'under' }, printRow(slug, readCourse)) : null)
+  }
+  const thingLine = (key, tag, name, about, buttons, more, ...under) => h('div', { class: 'thing' }, h('span', { class: 'kind' }, tag), h('div', { class: 'what' }, name, h('small', {}, about)),
+    h('div', { class: 'row' }, buttons, h('button', { class: 'dots', 'aria-expanded': String(opened === `more-${key}`), 'aria-label': 'Move, rename or remove', title: 'Move, rename or remove', onclick: () => open(`more-${key}`) }, '⋯')),
+    under, opened === `more-${key}` ? h('div', { class: 'under row' }, more()) : null)
+  /** A list to pick a place from, which does its work once one is picked. */
+  const pick = (label, options, now, then) => { const list = h('select', { onchange: () => tell(() => then(list.value)) }, options.map(([value, said]) => h('option', { value, selected: value === now }, said))); return h('label', {}, `${label} `, list) }
+  const upDown = then => [h('button', { 'aria-label': 'Move up', title: 'Move up', onclick: () => tell(() => then(-1)) }, '↑'), h('button', { 'aria-label': 'Move down', title: 'Move down', onclick: () => tell(() => then(1)) }, '↓')]
+  /** Moves one of a list past the next one that `same` counts, up or down. */
+  const step = (list, which, by, same = () => true) => { const at = list.findIndex(one => one.id === which); let to = at + by; while (list[to] && !same(list[to])) to += by; if (list[to]) list.splice(to, 0, list.splice(at, 1)[0]) }
+
+  function classScreen(which) {
+    const found = placeOf(which)
+    if (!found) return [h('h1', {}, 'This class is no longer in the course'), h('p', {}, h('a', { href: '#q' }, 'All quizzes'))]
+    const { unit, one, number } = found, { course } = courseNow, units = course.units
+    const line = thing => {
+      const more = () => [
+        thing.kind === 'quiz' ? null : nameLine('Its name', 'Rename', name => change(next => { placeIn(next, thing.id).name = name; opened = null }), thing.name),
+        pick('Section', course.sections.map(section => [section.id, section.name]), thing.section, section => change(next => moveItem(next, thing.id, { section }))),
+        pick('Class', allClasses(course).map((other, index) => [other.id, `${index + 1} ${other.title}`]), one.id, to => change(next => moveItem(next, thing.id, { to }))),
+        upDown(by => change(next => step(allClasses(next).find(other => other.id === one.id).items, thing.id, by, other => other.section === thing.section))),
+        thing.kind === 'quiz' ? h('button', { class: 'plain', onclick: () => tell(() => change(next => { drop(next, thing.id) })) }, 'Take out of this class')
+          : sure('Remove', thing.kind === 'link' ? 'Remove this link?' : 'Move it to the “Removed” folder?', 'Remove', () => change(next => { drop(next, thing.id) }))]
+      const holds = courseNow.contents[thing.id] ?? {}, at = `/files/course/${thing.id}`
+      const fileLink = (path, name, shown) => h('a', { href: linked(path), ...(shown ? { target: '_blank' } : { download: name }) }, name)
+      const made = thing.kind === 'quiz' ? quizLine(thing.id, thing.quiz, more)
+        : thing.kind === 'link' ? thingLine(thing.id, 'Link', h('a', { href: thing.url, target: '_blank', rel: 'noopener noreferrer' }, thing.name), new URL(thing.url).host, null, more)
+          : holds.missing ? thingLine(thing.id, thing.kind === 'folder' ? 'Folder' : 'File', thing.name, h('span', { class: 'error' }, `It is no longer at course/${thing.path.join('/')}`), null, more)
+            : thing.kind === 'folder' ? thingLine(thing.id, 'Folder', h('details', {}, h('summary', {}, thing.name), h('ul', {}, holds.files.map(file => h('li', {}, h('a', { href: linked(`${at}/${file.path.split('/').map(encodeURIComponent).join('/')}`), ...(file.shown ? { target: '_blank' } : { download: file.path.split('/').at(-1) }) }, file.path))))), plural(holds.files.length, 'file', 'files'), null, more)
+              : thingLine(thing.id, (/\.([a-z0-9]{1,5})$/i.exec(thing.path[1])?.[1] ?? 'File').toUpperCase(), h('a', { href: linked(at), ...(holds.shown ? { target: '_blank' } : { download: thing.path[1] }) }, thing.name), thing.pages ? plural(thing.pages, 'page', 'pages') : sized(thing.size), null, more)
+      return takes(carries(made, 'item', thing.id), ['item'], ({ id: moved }) => tell(() => change(next => moveItem(next, moved, { to: one.id, section: thing.section, before: thing.id }))))
+    }
+    const placeIn = (next, itemId) => allClasses(next).flatMap(other => other.items).find(other => other.id === itemId)
+    const drop = (next, itemId) => { for (const other of allClasses(next)) other.items = other.items.filter(thing => thing.id !== itemId) }
+    const editing = opened === 'class' ? classForm(unit, one) : null
+    return [h('div', { class: 'row ends' }, h('a', { class: 'quiet', href: `#u/${unit.id}` }, unitCalled(unit, units.indexOf(unit))), h('span', { class: 'row' }, opens('class', 'Edit this class'), opens('sections', 'Choose the sections'))),
+      h('h1', {}, `Class ${number}: ${one.title}`), one.about ? h('p', { class: 'quiet about' }, one.about) : null, editing, opened === 'sections' ? sectionsForm() : null,
+      course.sections.map(section => {
+        const things = one.items.filter(thing => thing.section === section.id), key = `add-${section.id}`, give = add(one.id, section.id)
+        const card = h('section', { class: 'card', 'data-drop': true }, h('div', { class: 'row ends' }, h('h2', {}, section.name), opens(key, 'Add', { 'aria-label': `Add to ${section.name}` })), opened === key ? addTo(one, section, give) : null,
+          things.length ? things.map(line) : h('p', { class: 'quiet' }, 'Nothing yet. Drop files here.'))
+        dropped.set(card, give)
+        return takes(card, ['item'], ({ id: moved }) => tell(() => change(next => moveItem(next, moved, { to: one.id, section: section.id }))))
+      })]
+  }
+
+  /** What can be put in a section: files, a folder, a link, a quiz of the list, or a new quiz. */
+  function addTo(one, section, give) {
+    const url = h('input', { type: 'text', placeholder: 'https://', 'aria-label': 'The address of the link', ...TYPED }), called = h('input', { type: 'text', placeholder: 'What to call it', 'aria-label': 'What to call the link' }), said = h('span')
+    const here = new Set(one.items.map(thing => thing.quiz)), others = courseNow.quizzes.filter(quiz => !here.has(quiz.slug))
+    const put = thing => change(next => { allClasses(next).find(other => other.id === one.id).items.push({ id: newId(), section: section.id, ...thing }); opened = null })
+    return h('div', { class: 'adding' }, h('p', { class: 'row' }, choose('Choose files', true, { multiple: true }, give), choose('Choose a folder', false, { webkitdirectory: true }, give), h('span', { class: 'quiet' }, 'or drop them here')),
+      h('form', { class: 'row', onsubmit: attempt(said, async () => {
+        const typed = url.value.trim(), address = /^[a-z][a-z0-9+.-]*:/i.test(typed) ? typed : `https://${typed}`
+        if (!typed) throw new Error('Type or paste the address first.')
+        if (!/^https?:\/\/[^/]/i.test(address) || !URL.canParse(address)) throw new Error('A link starts with http:// or https://.')
+        await put({ kind: 'link', url: address, name: called.value.trim() || new URL(address).host })
+      }) }, h('strong', {}, 'A link'), url, called, h('button', {}, 'Add the link'), said),
+      h('div', { class: 'row' }, h('strong', {}, 'A quiz'), others.length ? pick('from your list', [['', 'Choose one'], ...others.map(quiz => [quiz.slug, quiz.title])], '', quiz => quiz && put({ kind: 'quiz', quiz })) : null, newQuizLine({ class: one.id, section: section.id })))
+  }
+  const newQuizLine = (placed = {}) => nameLine('Title of a new quiz', 'Write a new quiz', async title => {
+    const { slug } = await send('/api/quizzes', 'POST', { title, ...placed })
+    opened = null
+    courseNow = null
+    location.hash = `#e/${encodeURIComponent(slug)}`
+  }, '', false)
+
+  function classForm(unit, one) {
+    const title = h('input', { type: 'text', value: one.title, maxlength: 200, 'data-first': true }), about = h('input', { type: 'text', value: one.about, maxlength: 1000 }), said = h('span')
+    const here = next => allClasses(next).find(other => other.id === one.id)
+    // What is typed and not saved yet is saved with whatever else is done on this card, which draws it again.
+    const typed = next => Object.assign(here(next), { title: title.value.trim() || one.title, about: about.value.trim() })
+    return h('section', { class: 'card open' }, h('form', { class: 'fields', onsubmit: attempt(said, async () => { if (!title.value.trim()) throw new Error('A class needs a name.'); await change(next => { Object.assign(here(next), { title: title.value.trim(), about: about.value.trim() }); opened = null }) }) },
+      h('label', {}, 'Name of the class', title), h('label', {}, 'What students can do after it (one line, if you like)', about), h('p', { class: 'row' }, h('button', { class: 'primary' }, 'Save'), said)),
+      h('div', { class: 'row' }, pick('Unit', courseNow.course.units.map((other, index) => [other.id, `${index + 1} ${other.title}`]), unit.id, to => change(next => { typed(next); moveClass(next, one.id, null, to) })), upDown(by => change(next => { typed(next); step(next.units.find(other => other.id === unit.id).classes, one.id, by) })),
+        sure('Remove this class', one.items.length ? `Remove the class and move what is in it to the “Removed” folder? Its quizzes stay in the list.` : 'Remove this class?', 'Remove the class', async () => { await change(next => { for (const other of next.units) other.classes = other.classes.filter(found => found.id !== one.id); opened = null }); location.hash = `#u/${unit.id}` })))
+  }
+
+  /** The sections every class has: one list for the course, changed here for all of it. */
+  function sectionsForm() {
+    const { course } = courseNow, classes = allClasses(course)
+    const rows = course.sections.map(section => {
+      const holding = classes.filter(one => one.items.some(thing => thing.section === section.id)).length, things = classes.flatMap(one => one.items).filter(thing => thing.section === section.id).length
+      const name = h('input', { type: 'text', value: section.name, maxlength: 200, 'aria-label': `Name of the section ${section.name}`, onchange: () => tell(() => change(next => { next.sections.find(one => one.id === section.id).name = name.value.trim() || section.name })) })
+      const row = h('div', { class: 'thing' }, h('span', { class: 'grip', 'aria-hidden': 'true' }, '⠿'), name, h('div', { class: 'what' }, h('small', {}, things ? `${plural(things, 'thing', 'things')} in ${plural(holding, 'class', 'classes')}` : 'empty')),
+        h('div', { class: 'row' }, upDown(by => change(next => step(next.sections, section.id, by))),
+          h('button', { class: 'plain', disabled: things > 0 || course.sections.length === 1, title: things ? 'Move what is in it to another section first' : null, onclick: () => tell(() => change(next => { next.sections = next.sections.filter(one => one.id !== section.id) })) }, 'Remove')))
+      return takes(carries(row, 'section', section.id), ['section'], ({ id: moved }) => tell(() => change(next => { const [one] = next.sections.splice(next.sections.findIndex(other => other.id === moved), 1), to = next.sections.findIndex(other => other.id === section.id); next.sections.splice(to < 0 ? next.sections.length : to, 0, one) })))
+    })
+    const taken = new Set(course.sections.map(section => section.name.toLowerCase())), also = ['Lesson plan', 'Slides', 'Reading', 'Handouts', 'Homework', 'Labs', 'Quizzes', 'Videos', 'Links', 'Solutions'].filter(name => !taken.has(name.toLowerCase()))
+    const push = name => change(next => { next.sections.push({ id: newId(), name }) })
+    return h('section', { class: 'card open' }, h('div', { class: 'row ends' }, h('h2', {}, 'Sections'), h('button', { class: 'primary', onclick: () => open('sections') }, 'Done')),
+      h('p', { class: 'quiet' }, 'Every class in the course has these, in this order. Drag to reorder, or type to rename. A section with things in it cannot be removed until they are moved.'), rows,
+      h('div', { class: 'under row' }, nameLine('A new section', 'Add a section', push), also.length ? h('span', { class: 'row quiet' }, 'Often used:', also.map(name => h('button', { class: 'plain', onclick: () => tell(() => push(name)) }, name))) : null))
+  }
+
+  function unitScreen(which) {
+    const { course } = courseNow, unit = course.units.find(one => one.id === which)
+    if (!unit) return [h('h1', {}, 'This unit is no longer in the course'), h('p', {}, h('a', { href: '#q' }, 'All quizzes'))]
+    const things = unit.classes.flatMap(one => one.items).length
+    return [h('div', { class: 'row ends' }, h('span', { class: 'quiet' }, course.title), opens('unit', 'Edit this unit')), h('h1', {}, unitCalled(unit, course.units.indexOf(unit), ': ')),
+      opened === 'unit' ? h('section', { class: 'card open' }, nameLine('Name of the unit', 'Save', title => change(next => { next.units.find(one => one.id === which).title = title; opened = null }), unit.title), h('div', { class: 'under row' }, upDown(by => change(next => { next.units.find(one => one.id === which).title = body.querySelector('.open [data-first]').value.trim() || unit.title; step(next.units, which, by) })),
+        sure('Remove this unit', things ? `Remove the unit and ${plural(unit.classes.length, 'its class', `its ${unit.classes.length} classes`).replace(/^\d+ /, '')}, and move what is in them to the “Removed” folder? Quizzes stay in the list.` : 'Remove this unit and its classes?', 'Remove the unit', async () => { await change(next => { next.units = next.units.filter(one => one.id !== which); opened = null }); location.hash = '#q' }))) : null,
+      h('section', { class: 'card' }, unit.classes.length ? unit.classes.map(one => h('div', { class: 'thing' }, h('span', { class: 'kind' }, placeOf(one.id).number), h('div', { class: 'what' }, h('a', { href: `#c/${one.id}` }, one.title), h('small', {}, [one.about, one.items.length ? plural(one.items.length, 'thing', 'things') : 'nothing in it yet'].filter(Boolean).join(' · '))))) : h('p', { class: 'quiet' }, 'No class yet. Add one from the outline.'))]
+  }
+
+  /** Every quiz of the folder, in the folders the instructor made for them, whichever classes they are in. */
+  function library() {
+    const { course, quizzes } = courseNow, filed = new Set(course.folders.flatMap(folder => folder.quizzes)), give = add(null, null)
+    const move = (next, slug, to) => { for (const folder of next.folders) folder.quizzes = folder.quizzes.filter(quiz => quiz !== slug); next.folders.find(folder => folder.id === to)?.quizzes.push(slug) }
+    const line = slug => carries(quizLine(slug, slug, () => [
+      course.folders.length ? pick('Folder', [['', 'None'], ...course.folders.map(folder => [folder.id, folder.name])], course.folders.find(folder => folder.quizzes.includes(slug))?.id ?? '', to => change(next => move(next, slug, to))) : null,
+      h('button', { onclick: () => tell(async () => { await send('/api/quizzes', 'POST', { copy: slug }); await readCourse(); opened = null; draw() }) }, 'Make a copy'),
+      sure('Remove', `Take this quiz out of the course and move it to the “Removed” folder? Papers already made of it stay.`, 'Remove the quiz', async () => { await send(`/api/quizzes/${encodeURIComponent(slug)}/remove`, 'POST', {}); opened = null; await readCourse(); draw() })],
+    usedIn(slug).length ? [`in ${usedIn(slug).join(', ')}`] : ['in no class']), 'quiz', slug)
+    const loose = quizzes.filter(quiz => !filed.has(quiz.slug)), byTitle = list => [...list].sort((one, other) => (quizCalled(one)?.title ?? one).localeCompare(quizCalled(other)?.title ?? other, undefined, { numeric: true }))
+    const files = h('div', { class: 'card', 'data-drop': true }, h('div', { class: 'row' }, newQuizLine(), h('span', { class: 'row' }, choose('Add a quiz folder', false, { webkitdirectory: true }, give), choose('Add a zip file', false, { accept: '.zip', multiple: true }, give), h('span', { class: 'quiet' }, 'or drop them here'))))
+    dropped.set(files, give)
+    return [h('div', { class: 'row ends' }, h('h1', {}, 'All quizzes'), opens('add-folder', 'New folder')), opened === 'add-folder' ? nameLine('What is the folder called?', 'Make the folder', name => change(next => { next.folders.push({ id: newId(), name, quizzes: [] }); opened = null })) : null, files,
+      course.folders.map(folder => takes(h('section', { class: 'card' }, h('div', { class: 'row ends' }, h('h2', {}, folder.name), opens(`folder-${folder.id}`, 'Edit', { 'aria-label': `Edit the folder ${folder.name}` })),
+        opened === `folder-${folder.id}` ? h('div', { class: 'under row' }, nameLine('Its name', 'Rename', name => change(next => { next.folders.find(one => one.id === folder.id).name = name; opened = null }), folder.name), upDown(by => change(next => step(next.folders, folder.id, by))),
+          h('button', { class: 'plain', onclick: () => tell(() => change(next => { next.folders = next.folders.filter(one => one.id !== folder.id); opened = null })) }, 'Remove the folder, keep its quizzes')) : null,
+        folder.quizzes.length ? byTitle(folder.quizzes).map(line) : h('p', { class: 'quiet' }, 'Nothing yet. Drag a quiz here.')), ['quiz'], ({ id: slug }) => tell(() => change(next => move(next, slug, folder.id))))),
+      loose.length || !quizzes.length ? takes(h('section', { class: 'card' }, course.folders.length ? h('h2', {}, 'In no folder') : null, loose.length ? byTitle(loose.map(quiz => quiz.slug)).map(line) : h('p', { class: 'quiet' }, 'No quizzes yet. Write one, or drop a quiz folder here.')), ['quiz'], ({ id: slug }) => tell(() => change(next => move(next, slug, null)))) : null]
+  }
+
+  /** What each card on the screen does with files dropped on it; dropped beside them, the first of them takes them. */
+  const dropped = new Map()
+  draw()
+  const was = JSON.stringify(courseNow)
+  return { wide: true, nodes: [side, body], shown: () => readCourse().then(() => { if (JSON.stringify(courseNow) !== was) draw() }, error => { told.className = 'error'; told.textContent = error.message }),
+    drop: (entries, on) => { const card = on instanceof Element ? on.closest('[data-drop]') : null, give = card && dropped.get(card); if (give) void give(entries); else void tell(() => { throw new Error('Drop files on the section they belong in.') }) } }
+}
+
+/** A quiz's editor: a form for each question at the left, and at the right a paper as it would be printed. What is changed
+ * is saved by itself a moment later, and the paper is drawn again. A quiz the forms do not cover is edited as text. */
+async function editor(slug) {
+  const at = `/api/quizzes/${encodeURIComponent(slug)}`, first = await api(at)
+  if (!courseNow) await readCourse()
+  let quiz = first, form = first.form ?? null, state = first.state, seed = Math.floor(Math.random() * 1e6), openAt = form?.questions.length ? 0 : -1, page = 0, last = null
+  const left = h('section', { class: 'body' }), right = h('section', { class: 'paper-side' }), status = h('span', { class: 'quiet', role: 'status' }), heading = h('h1', {}, first.title)
+  const back = allClasses(courseNow.course).findIndex(one => one.items.some(thing => thing.quiz === slug)), home = allClasses(courseNow.course)[back]
+  // Its text, when it is edited as text.
+  let words = { lesson: first.lesson, values: first.values ?? '', meta: first.meta }
+  const sent = () => form ? { form } : { lesson: words.lesson, values: words.values.trim() ? words.values : null, meta: words.meta }
+
+  /** Changes are saved one after another, each with the state the one before it left; what is typed while one is being
+   * saved is saved next. After a quiz was changed elsewhere nothing more is saved from here. */
+  let waiting = null, dirty = false, saving = null, stopped = false
+  const say = (text, how = 'quiet') => { status.className = how; status.textContent = text }
+  const save = () => {
+    clearTimeout(waiting)
+    if (stopped) return Promise.reject(new Error('What is shown here is not saved, since the quiz was changed elsewhere. Show it as it is now first.'))
+    if (!saving && dirty && !stopped) saving = (async () => {
+      try {
+        while (dirty && !stopped) {
+          dirty = false
+          say('Saving…')
+          try { const now = await send(at, 'POST', { state, ...sent() }); state = now.state; quiz = now; if (!dirty) say('Saved', 'good') } catch (error) {
+            dirty = true
+            if (error.status === 409) { stopped = true; left.append(h('p', { class: 'error' }, 'This quiz was changed elsewhere since it was opened here. ', again('Show it as it is now'))) }
+            say(`Not saved: ${error.message}`, 'error')
+            throw error
+          }
+        }
+      } finally { saving = null }
+    })()
+    return saving ?? Promise.resolve()
+  }
+  const touched = () => { dirty = true; undo.hidden = false; if (!stopped) say('Not saved yet'); clearTimeout(waiting); waiting = setTimeout(() => { save().catch(() => {}); void look() }, 600) }
+  const undo = sure('Put it back as it was when I opened it', 'Drop every change made since then?', 'Drop them', async () => {
+    await save()
+    await send(at, 'POST', { state, lesson: first.lesson, values: first.values, meta: first.meta })
+    await show(true)
+  }, 'Keep them')
+  undo.hidden = true
+
+  /** Draws the paper. Of two askings under way the later is the one shown, and a paper stays in sight, dimmed, while
+   * what is written cannot be printed. */
+  let looking = 0
+  const problem = h('p', { class: 'note', hidden: true }), picture = h('img', { alt: 'A paper of this quiz as it is printed', hidden: true }), pages = h('div', { class: 'row' }), answers = h('p', { class: 'quiet' }, 'Drawing the paper…')
+  async function look() {
+    const mine = ++looking, now = await send(`${at}/preview`, 'POST', { ...sent(), seed }).catch(error => ({ problem: error.message, pages: [], points: 0, answers: [] }))
+    if (mine !== looking) return
+    problem.hidden = !now.problem
+    problem.textContent = now.problem ?? ''
+    picture.classList.toggle('old', !now.pages.length)
+    if (!last) answers.replaceChildren()
+    if (now.pages.length) { last = now; turn(Math.min(page, now.pages.length - 1)) }
+    // Numbers can only be tried where papers draw any.
+    others.hidden = form ? !form.values.length : !words.values.trim()
+  }
+  const turn = to => {
+    page = to
+    picture.hidden = false
+    picture.src = last.pages[page].picture
+    pages.replaceChildren(...[last.pages.length > 1 ? h('button', { disabled: page === 0, onclick: () => turn(page - 1), 'aria-label': 'The page before' }, '‹') : null, h('span', { class: 'quiet' }, `Page ${page + 1} of ${last.pages.length} · ${plural(last.pages[page].points, 'point', 'points')} on this page, ${last.points} in all`),
+      last.pages.length > 1 ? h('button', { disabled: page === last.pages.length - 1, onclick: () => turn(page + 1), 'aria-label': 'The next page' }, '›') : null].filter(Boolean))
+    answers.replaceChildren(h('strong', {}, 'Right answers on this paper: '), last.answers.map((one, index) => `${index + 1}. ${one.answer}`).join(' · '))
+  }
+  const others = h('button', { onclick: () => { seed++; void look() } }, 'Try other numbers')
+
+  const KINDS = { numeric: 'Number', 'multiple-choice': 'Choices', 'true-false': 'True or false' }
+  const field = (label, value, set, more = {}) => { const input = h('input', { type: 'text', value, ...TYPED, ...more, oninput: () => { set(input.value); touched() } }); return h('label', {}, label, input) }
+  const area = (label, value, set, more = {}) => { const input = h('textarea', { rows: Math.min(18, Math.max(2, value.split('\n').length)), ...TYPED, ...more, oninput: () => { set(input.value); touched() } }); input.value = value; return h('label', {}, label, input) }
+  const listed = list => [list].flat(Infinity).filter(child => child != null && child !== false)
+
+  /** The text and code printed above a question, or after the last. */
+  const partsOf = (list, where) => list.map((part, index) => h('div', { class: 'part' }, area(part.kind === 'code' ? `Code shown ${where}` : `Text shown ${where}`, part.text, text => { part.text = text }, { class: part.kind === 'code' ? 'code' : null, 'data-part': index }),
+    h('button', { class: 'plain', onclick: () => { list.splice(index, 1); touched(); draw() } }, part.kind === 'code' ? 'Remove this code' : 'Remove this text')))
+  const addPart = (list, kind) => () => { list.push(kind === 'code' ? { kind, text: '', lang: 'cpp' } : { kind, text: '' }); draw(); [...left.querySelectorAll('.open [data-part]')].at(-1)?.focus() }
+
+  const shownIn = text => [...text.matchAll(/\[\[([A-Za-z][A-Za-z0-9_]*)\]\]/g)].map(found => found[1])
+  /** The values a question shows or its answer is worked out from, those another is worked out from too. */
+  const usedBy = one => {
+    const names = new Set([one.prompt, ...(one.options ?? []), ...one.above.map(part => part.text)].flatMap(shownIn)), words = text => (text.match(/[A-Za-z][A-Za-z0-9_]*/g) ?? [])
+    if (one.kind === 'numeric') for (const word of words(one.answer)) names.add(word)
+    for (const name of names) { const value = form.values.find(found => found.name === name); if (value?.kind === 'calculated') for (const word of words(value.formula)) names.add(word) }
+    return names
+  }
+  const cell = (value, key, label, more = {}) => { const input = h('input', { type: 'text', inputmode: 'decimal', class: 'small', value: value[key], 'aria-label': label, ...more, oninput: () => { value[key] = input.value; touched() } }); return input }
+  /** A value's row: what each paper draws it from, and a button that puts it where the cursor last was. */
+  const valueRow = value => h('div', { class: 'row value' }, h('code', {}, value.name),
+    value.kind === 'number' ? ['from', cell(value, 'min', `${value.name}: smallest`), 'to', cell(value, 'max', `${value.name}: largest`), 'in steps of', cell(value, 'step', `${value.name}: step`)]
+      : value.kind === 'calculated' ? ['=', cell(value, 'formula', `${value.name}: how it is worked out`, { class: 'wide', inputmode: null, ...TYPED })]
+        : ['one of', value.choices.some(one => one.includes('\n')) ? h('span', { class: 'quiet' }, `${value.choices.length} pieces of more than one line, changed with “Edit as text”`)
+          : (() => { const input = h('textarea', { class: 'wide', rows: Math.min(8, value.choices.length + 1), 'aria-label': `${value.name}: its words, one on each line`, title: 'One on each line', ...TYPED, oninput: () => { value.choices = input.value.split('\n').filter(one => one.trim()); touched() } }); input.value = value.choices.join('\n'); return input })()],
+    h('button', { class: 'plain', title: 'Puts it in the box you were last typing in', onmousedown: event => event.preventDefault(), onclick: () => insert(`[[${value.name}]]`) }, 'Show it on the paper'),
+    h('button', { class: 'plain', 'aria-label': `Remove ${value.name}`, onclick: () => { form.values.splice(form.values.indexOf(value), 1); touched(); draw() } }, 'Remove'))
+  // The box last typed in, for a value to be put where its cursor was.
+  let typedIn = null
+  left.addEventListener('focusin', event => { if (event.target.matches('[data-words], [data-part]')) typedIn = event.target })
+  const insert = text => {
+    const box = typedIn?.isConnected ? typedIn : left.querySelector('.open [data-words]')
+    if (!box) return
+    box.setRangeText(text, box.selectionStart, box.selectionEnd, 'end')
+    box.dispatchEvent(new Event('input'))
+    box.focus()
+  }
+  const addValue = () => {
+    const name = h('input', { type: 'text', placeholder: 'Its name, as limit', 'aria-label': 'Name of the new value', maxlength: 48, ...TYPED }), kind = h('select', { 'aria-label': 'What kind of value' }, h('option', { value: 'number' }, 'a number'), h('option', { value: 'calculated' }, 'worked out from others'), h('option', { value: 'choice' }, 'one of some words')), said = h('span')
+    return h('form', { class: 'row', onsubmit: event => {
+      event.preventDefault()
+      const called = name.value.trim(), wrong = !/^[A-Za-z][A-Za-z0-9_]*$/.test(called) ? 'A name is letters, digits and _, and starts with a letter.' : form.values.some(one => one.name === called) ? 'There is a value of that name.' : null
+      said.className = 'error'
+      said.textContent = wrong ?? ''
+      if (wrong) return
+      form.values.push({ name: called, label: called, ...(kind.value === 'number' ? { kind: 'number', min: '2', max: '9', step: '1' } : kind.value === 'choice' ? { kind: 'choice', choices: ['one', 'two'] } : { kind: 'calculated', formula: '1' }) })
+      fresh.add(called)
+      touched()
+      draw()
+    } }, name, kind, h('button', {}, 'Add'), said)
+  }
+  // A value just added stands with the question that is open, before anything uses it.
+  const fresh = new Set()
+
+  function questionCard(one, index) {
+    const name = h('strong', {}, one.prompt.trim() || 'A question with no words yet'), about = h('span', { class: 'quiet' })
+    const sum = () => { about.textContent = `${KINDS[one.kind]} · ${plural(Number(one.points) || 0, 'point', 'points')}` }
+    sum()
+    const head = h('button', { class: 'head', 'aria-expanded': String(index === openAt), onclick: () => { openAt = index === openAt ? -1 : index; fresh.clear(); draw(); const on = last?.answers.find(answer => answer.id === one.id); if (openAt === index && on) turn(on.page - 1) } }, h('span', { class: 'quiet' }, `${index + 1}`), name, about)
+    if (index !== openAt) return h('div', { class: 'card question' }, head)
+    const points = field('Points', one.points, text => { one.points = text; sum() }, { class: 'small', inputmode: 'decimal' }), used = usedBy(one), values = form.values.filter(value => used.has(value.name) || fresh.has(value.name)), others = form.values.filter(value => !values.includes(value))
+    const radio = (value, label) => h('input', { type: 'radio', name: `right-${index}`, checked: one.answer === value, 'aria-label': label, onchange: () => { one.answer = value; touched() } })
+    const answer = one.kind === 'numeric' ? h('div', { class: 'row' }, field('Right answer', one.answer, text => { one.answer = text }, { placeholder: form.values.length ? 'a number, or a formula' : 'a number' }), field('May be off by', one.tolerance ?? '0', text => { one.tolerance = text }, { class: 'small', inputmode: 'decimal' }), points)
+      : one.kind === 'true-false' ? h('div', { class: 'row' }, h('span', { class: 'quiet' }, 'Right answer'), h('label', { class: 'row' }, radio('true', 'True'), 'True'), h('label', { class: 'row' }, radio('false', 'False'), 'False'), points)
+        : [h('div', { class: 'quiet' }, 'Choices, with the right one marked'), one.options.map((option, place) => { const words = h('input', { type: 'text', value: option, 'aria-label': `Choice ${place + 1}`, 'data-words': true, oninput: () => { one.options[place] = words.value; touched() } }); return h('div', { class: 'row choice' }, radio(String(place), `Choice ${place + 1} is right`), words, h('button', { class: 'plain', disabled: one.options.length < 3, 'aria-label': `Remove choice ${place + 1}`, title: one.answer === String(place) ? 'This is the right answer: mark another one after it is removed' : null, onclick: () => { one.options.splice(place, 1); const right = one.answer === '' ? -1 : Number(one.answer); one.answer = right === place || right < 0 ? '' : String(right > place ? right - 1 : right); touched(); draw() } }, 'Remove')) }),
+          h('div', { class: 'row' }, h('button', { onclick: () => { one.options.push(''); touched(); draw(); [...left.querySelectorAll('.choice input[type=text]')].at(-1).focus() } }, 'Add a choice'), points)]
+    const move = by => () => { const list = form.questions, to = index + by; if (!list[to]) return; list.splice(to, 0, list.splice(index, 1)[0]); openAt = to; touched(); draw() }
+    return h('div', { class: 'card question open' }, head, h('div', { class: 'fields' },
+      field('Question', one.prompt, text => { one.prompt = text; name.textContent = text.trim() || 'A question with no words yet' }, { 'data-words': true }), partsOf(one.above, 'above it'),
+      h('p', { class: 'row' }, h('button', { class: 'plain', onclick: addPart(one.above, 'text') }, 'Add text above'), h('button', { class: 'plain', onclick: addPart(one.above, 'code') }, 'Add code above')),
+      answer,
+      h('div', { class: 'numbers' }, h('strong', {}, 'Numbers that change on every paper'), values.length ? null : h('p', { class: 'quiet' }, 'None here: every paper asks the same. Add one to give each paper its own.'), values.map(valueRow),
+        others.length ? h('div', { class: 'row quiet' }, 'Used elsewhere in this quiz:', others.map(value => h('button', { class: 'plain', title: 'Puts it in the box you were last typing in', onmousedown: event => event.preventDefault(), onclick: () => { insert(`[[${value.name}]]`); fresh.add(value.name); draw() } }, value.name))) : null, addValue(),
+        values.length ? h('p', { class: 'quiet' }, `A paper shows a number where its name stands in double brackets, as [[${values[0].name}]]. The right answer can be worked out from the names, as ${values[0].name} * 2, with floor, ceil, round, abs, min and max.`) : null),
+      h('div', { class: 'row' }, h('button', { disabled: index === 0, onclick: move(-1) }, 'Move up'), h('button', { disabled: index === form.questions.length - 1, onclick: move(1) }, 'Move down'), h('button', { class: 'plain', onclick: () => { form.questions.splice(index, 1); openAt = -1; touched(); draw() } }, 'Remove this question'))))
+  }
+  const addQuestion = kind => () => {
+    let number = form.questions.length + 1
+    while (form.questions.some(one => one.id === `q${number}`)) number++
+    // The text and code after the last question become what stands above the new one.
+    form.questions.push({ id: `q${number}`, kind, above: form.end, prompt: '', points: '1', ...(kind === 'numeric' ? { answer: '', tolerance: '0' } : kind === 'true-false' ? { answer: '' } : { answer: '', options: ['', ''] }) })
+    form.end = []
+    openAt = form.questions.length - 1
+    fresh.clear()
+    touched()
+    draw()
+    left.querySelector('.open [data-words]').focus()
+  }
+
+  const titleField = set => field('Title, printed at the head of every page', quiz.title, text => { set(text.trim()); quiz.title = text; heading.textContent = text.trim() || slug })
+  /** Goes between the forms and the text, once what was changed is saved. */
+  const other = (label, then) => { const said = h('span'); return h('p', { class: 'row quiet' }, h('button', { class: 'plain', onclick: attempt(said, async () => { await save(); return then() }) }, label), said, undo) }
+  function draw() {
+    typedIn = null
+    const used = form && new Set(form.questions.flatMap(one => [...usedBy(one)]).concat(form.end.flatMap(part => shownIn(part.text)))), unused = form ? form.values.filter(value => !used.has(value.name) && !fresh.has(value.name)) : []
+    left.replaceChildren(...listed([
+      h('p', {}, home ? h('a', { href: `#c/${home.id}` }, `← Class ${back + 1}: ${home.title}`) : h('a', { href: '#q' }, '← All quizzes')), h('div', { class: 'row ends' }, heading, status),
+      form ? [h('div', { class: 'fields' }, titleField(text => { form.title = text })), form.questions.map(questionCard),
+        form.end.length ? h('div', { class: 'card question open' }, h('div', { class: 'fields' }, partsOf(form.end, 'after the last question'))) : null,
+        unused.length ? h('div', { class: 'card' }, h('strong', {}, 'Numbers no question uses'), unused.map(valueRow)) : null,
+        h('p', { class: 'row' }, h('button', { onclick: addQuestion('numeric') }, 'Add a number question'), h('button', { onclick: addQuestion('multiple-choice') }, 'Add choices'), h('button', { onclick: addQuestion('true-false') }, 'Add true or false'), h('button', { onclick: addPart(form.end, 'text') }, 'Add text'), h('button', { onclick: addPart(form.end, 'code') }, 'Add code')),
+        other('Edit as text', () => { words = { lesson: quiz.lesson, values: quiz.values ?? '', meta: quiz.meta }; form = null; draw() })]
+        : [quiz.why ? h('p', { class: 'note' }, `This quiz is edited as text: ${quiz.why}.`) : null,
+          h('div', { class: 'fields' }, titleField(title => { let was = {}; try { was = JSON.parse(words.meta ?? '{}') } catch {} words.meta = `${JSON.stringify({ ...was, title: title || slug }, null, 2)}\n` }),
+            area('The quiz (lesson.md)', words.lesson, text => { words.lesson = text }, { class: 'code', rows: 24 }), area('The numbers its papers draw (written-quiz-values.json); empty when every paper is the same', words.values, text => { words.values = text }, { class: 'code', rows: 12 })),
+          other('Edit with forms', () => { if (!quiz.form) return h('span', { class: 'error' }, `The forms do not cover this quiz: ${quiz.why}.`); form = quiz.form; openAt = -1; draw() })]]))
+  }
+  draw()
+  right.append(h('div', { class: 'row ends' }, h('strong', {}, 'What a student gets'), others), problem, picture, pages, answers, printRow(slug, readCourse, save))
+  void look()
+  return { wide: true, two: true, nodes: [left, right], hide: () => { save().catch(() => {}) }, unsaved: () => dirty || saving !== null, leave: async () => { if (!stopped) await save(); looking++; courseNow = null } }
+}
 
 /** A printing's screen: its readings to check and its papers. Each answer, and each paper's name, stands in one place
  * on it. One thing is saved at a time: while it is, nothing else on the screen can be pressed or changed. What is
@@ -590,11 +1108,11 @@ async function printing(code) {
       readNames,
       h('div', {}, toName.map(nameOf))) : null,
     h('section', { class: 'panel' }, h('h2', {}, 'Papers'),
-      scanned.length ? null : h('p', { class: 'quiet' }, 'None has been scanned yet. Read the scans on the first page.'),
+      scanned.length ? null : h('p', { class: 'quiet' }, 'None has been scanned yet. Read the scans under Scans and grades.'),
       h('div', {}, view.papers.map(paperLine)))].filter(Boolean))
   sayPoints(view)
   return { nodes: [
-    h('p', { class: 'row ends' }, h('a', { href: '#' }, '← All papers'), again('Reload')),
+    h('p', { class: 'row ends' }, h('a', { href: '#s' }, '← All papers'), again('Reload')),
     h('h1', {}, view.printing.title),
     h('div', { class: 'quiet' }, `Code ${code}`),
     facts,
@@ -670,7 +1188,7 @@ async function version() {
   const copyForm = h('div', {}, h('div', { class: 'row' }, other, h('button', { onclick: ask }, 'Continue')), askingSaid, asking)
 
   return { nodes: [
-    h('p', {}, h('a', { href: '#' }, '← All papers')),
+    h('p', {}, h('a', { href: '#' }, '← Course')),
     h('h1', {}, 'Version and updates'),
     state.trouble && h('p', { class: 'error' }, state.trouble),
     h('section', { class: 'panel' }, h('h2', {}, 'Running now'), h('div', { class: 'line' }, told(state.running))),
@@ -691,38 +1209,65 @@ async function version() {
  * screen is cleared by that: the button's title says so, and so does a printing's screen while anything is. */
 const again = label => h('button', { class: 'plain', onclick: () => show(true), title: 'What is entered on this screen is cleared.' }, label)
 
-/** Shows the screen the address asks for: the first screen, or a printing's. The first screen once read is kept as
- * it is, with all that is entered on it, and shown as it was when it is come back to, or asked for again as by the
- * link at the top; only its own button reads it anew, and `shown` brings up to date what on it changes by itself. A
- * printing's screen is read anew each time. While a screen is read the page says so; one still being read when
- * another is asked for is not shown. */
-let asked = 0, showing = null, kept = null
+/** Shows the screen the address asks for: a class, a unit or the list of quizzes; a quiz's editor; scans and grades; or
+ * a printing's. The screen of scans once read is kept as it is, with all that is entered on it, and shown as it was when
+ * it is come back to; only its own button reads it anew, and `shown` brings up to date what on it changes by itself. A
+ * printing's screen and a quiz's editor are read anew each time. While a screen is read the page says so; one still
+ * being read when another is asked for is not shown. */
+let asked = 0, showing = null, shownAt = '', kept = null, current = null, lastClass = null
+const VIEWS = { c: 'course', u: 'course', q: 'course', e: 'quiz', s: 'scans', p: 'printing', version: 'version' }
 async function show(anew = false) {
   // The view, and after the first slash the whole of what it is asked for.
-  const [named, ...rest] = location.hash.slice(1).split('/'), view = named === 'p' ? `p/${rest.join('/')}` : named === 'version' ? 'version' : 'home'
+  const [named, ...rest] = location.hash.slice(1).split('/'), what = rest.join('/')
+  if (lastClass && courseNow && !placeOf(lastClass)) lastClass = null
+  // The page's own address, before any class was opened, is a view of its own: the first class, or the start of a course.
+  const view = named === '' && !lastClass ? '/' : named === '' ? `c/${lastClass}` : Object.hasOwn(VIEWS, named) ? `${named}/${what}` : 'q/', kind = view === '/' ? 'course' : VIEWS[view.split('/')[0]]
   if (view === showing && !anew) return
-  const mine = ++asked
+  const mine = ++asked, before = [showing, shownAt]
   showing = view
-  // The kept first screen is of the run it was read on. When that run no longer answers, it is not shown.
-  if (view === 'home' && !anew && kept && !await answering().then(() => true, () => false)) kept = null
+  shownAt = location.hash
+  // What a screen has yet to save it saves as it is left. When that fails, the screen stays, and says why.
+  if (current?.leave && !await current.leave().then(() => true, () => false)) {
+    if (mine !== asked) return
+    ;[showing, shownAt] = before
+    history.replaceState(null, '', shownAt || '#')
+    return
+  }
   if (mine !== asked) return
-  let screen = view === 'home' && !anew ? kept : null
+  current = null
+  // The kept screen is of the run it was read on. When that run no longer answers, it is not shown.
+  if (kind === 'scans' && !anew && kept && !await answering().then(() => true, () => false)) kept = null
+  if (mine !== asked) return
+  if (view.startsWith('c/')) lastClass = what
+  for (const [id, on] of [['to-course', kind === 'course' || kind === 'quiz'], ['to-scans', kind === 'scans' || kind === 'printing']]) { const tab = document.getElementById(id); if (on) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current') }
+  let screen = kind === 'scans' && !anew ? kept : null
   if (!screen) {
-    app.replaceChildren(h('p', { class: 'quiet' }, 'Reading…'))
+    // From one screen of the course to another nothing is waited for.
+    if (kind !== 'course' || !courseNow || anew) { app.className = ''; app.replaceChildren(h('p', { class: 'quiet' }, 'Reading…')) }
     try {
-      screen = await (view === 'home' ? home() : view === 'version' ? version() : printing(view.slice(2)))
+      if (anew) courseNow = null
+      if (kind !== 'course' && !document.getElementById('where').textContent) await readCourse().catch(() => {})
+      if (view === '/' && !courseNow) await readCourse()
+      const start = view === '/' ? allClasses(courseNow.course)[0]?.id : null
+      screen = await (kind === 'course' ? courseScreen(start ? `c/${start}` : view) : kind === 'quiz' ? editor(decodeURIComponent(what)) : kind === 'scans' ? scans() : kind === 'version' ? version() : printing(what))
       screen.nodes = screen.nodes.flat(Infinity).filter(child => child != null && child !== false)
-      if (view === 'home') kept = screen
+      if (kind === 'scans') kept = screen
     } catch (error) {
-      if (view === 'home') kept = null
-      screen = { nodes: [h('p', { class: 'error' }, error.message), h('p', { class: 'row' }, h('a', { href: '#' }, '← All papers'), h('button', { onclick: () => show(true) }, 'Read it again'))] }
+      if (kind === 'scans') kept = null
+      screen = { nodes: [h('p', { class: 'error' }, error.message), h('p', { class: 'row' }, h('a', { href: '#q' }, 'All quizzes'), h('a', { href: '#s' }, 'Scans and grades'), h('button', { onclick: () => show(true) }, 'Read it again'))] }
     }
   }
   if (mine !== asked) return
+  current = screen
   onDrop = screen.drop ?? null
+  app.className = `${screen.wide ? 'wide' : ''}${screen.two ? ' two' : ''}`
   app.replaceChildren(...screen.nodes)
   if (screen.shown) void screen.shown()
 }
+// A page put out of sight may be closed next, so what is yet to be saved is saved then.
+addEventListener('visibilitychange', () => { if (document.hidden) current?.hide?.() })
+// While something is not saved yet, the browser asks before it closes the page.
+addEventListener('beforeunload', event => { if (current?.unsaved?.()) event.preventDefault() })
 addEventListener('hashchange', () => show())
 show()
 </script>
