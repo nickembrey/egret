@@ -1,16 +1,22 @@
-import { homedir } from 'node:os'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { pdfPages } from './pdf'
 import { examRequest, headingLines, readFiles, regradeSaid } from './commands'
+import { readable } from './folder'
 import { modelFolder, NAME_MODEL } from './names'
 import { createPrinting, existingPrintings, listQuizSlugs, loadQuiz, printingFolder, type Printing } from './printing'
 import { gradePrinting, gradesCsv } from './results'
 import { serve } from './server'
+import type { Told } from './start'
+import { said, updater } from './update'
+import { choose, chosen, FIRST } from './versions'
 
 const HELP = `Egret: paper quizzes on your own computer
 
-Run from the egret folder after npm install and npm run build:
+It needs Node.js 22.13 or later from nodejs.org, which brings npm, and no developer tools or git.
+Run from the egret folder after npm ci and npm run build:
 
   node dist/egret.mjs serve [--port N]            open Egret as a page on this computer (port 4725 unless given);
                                                   anyone using this computer can open it while it runs, no one elsewhere
@@ -34,6 +40,13 @@ Run from the egret folder after npm install and npm run build:
                                                     formula:<value>="<formula>"       the formula of a calculated value
                                                   as in  regrade K7AF loops points:q2=3 formula:count="ceil(limit / step)"
 
+  node dist/egret.mjs update                      say which version of Egret runs, and the branches of the copy of its code on
+                                                  GitHub that it can be updated from
+  node dist/egret.mjs update <branch>             fetch that branch, build it beside this version and use it from now on
+  node dist/egret.mjs update --copy <owner/name>  use another copy on GitHub. Its code runs on this computer beside your students'
+                                                  names and grades: name only one whose owner you trust with them
+  node dist/egret.mjs back                        go back to the version used before
+
   --data <folder>   where quizzes and printings are kept (default: egret-data in your home folder)
 
 Names are read by a model that runs on this computer, as suggestions for you to confirm. It needs the optional
@@ -41,6 +54,9 @@ package onnxruntime-web, and fetches its model (${NAME_MODEL.megabytes} MB, from
 ${modelFolder()}
 (set EGRET_MODELS to keep it elsewhere). Without either, no names are read.
 `
+
+/** Tells the starter, which runs this program under it. */
+const tell = (told: Told) => new Promise<void>(done => { if (process.send) process.send(told, () => done()); else done() })
 
 async function main() {
   const made = (printing: Printing) => {
@@ -51,14 +67,52 @@ async function main() {
 
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
     data: { type: 'string', default: join(homedir(), 'egret-data') }, copies: { type: 'string' },
-    title: { type: 'string' }, port: { type: 'string', default: '4725' },
+    title: { type: 'string' }, copy: { type: 'string' }, port: { type: 'string', default: '4725' },
     duplex: { type: 'boolean', default: false }, 'no-names': { type: 'boolean', default: false }, help: { type: 'boolean', short: 'h', default: false },
   } })
   const data = resolve(values.data!), [command, ...rest] = positionals
   if (values.help || !command) { process.stdout.write(HELP); return }
+  const first = process.env.EGRET_FIRST, running = process.env.EGRET_VERSION ?? FIRST
+  const updates = first ? updater(data, { first, running, trouble: process.env.EGRET_TROUBLE ?? '' }) : null
+  if (command === 'update') {
+    if (!updates) throw new Error('start Egret with node dist/egret.mjs to update it')
+    if (rest.length > 1 || (rest.length && values.copy !== undefined)) throw new Error('usage: node dist/egret.mjs update [<branch>] or update --copy <owner/name>')
+    if (values.copy !== undefined) { console.log(`Egret is updated from github.com/${await updates.useCopy(values.copy)} from now on.`); return }
+    const state = await updates.state()
+    if (!rest.length) {
+      console.log(`Running: ${said(state.running)}`)
+      if (!state.copy) { console.log('No copy on GitHub is chosen to update from. Name one with update --copy <owner/name>.'); return }
+      console.log(`Updates come from: github.com/${state.copy}`)
+      for (const branch of await updates.branches()) console.log(`${branch.name}\t${branch.commit.slice(0, 7)}${branch.commit === state.running.commit ? '\t(running)' : ''}`)
+      return
+    }
+    const newest = await updates.newest(rest[0]!), wanted = { id: newest.commit, copy: state.copy, branch: rest[0]!, ...newest }
+    if (newest.commit === running) { console.log(`This version runs already: ${said(state.running)}`); return }
+    console.log(`Fetching and building ${said(wanted)}`)
+    await updates.prepare(state.copy!, rest[0]!, newest.commit)
+    await choose(first!, { current: newest.commit, previous: (await chosen(first!)).current })
+    console.log('Egret uses this version from now on. If it is open, stop it and start it again. To go back: node dist/egret.mjs back')
+    return
+  }
+  await readable(data)
+  // What an update asks of a version before using it: that it starts, on an empty folder, and can read this data folder. It changes nothing there.
+  if (command === 'check') {
+    const empty = await mkdtemp(join(tmpdir(), 'egret-check-'))
+    try {
+      const { server, link } = await serve(empty, 0)
+      const run = ((await (await fetch(`${link}api/run`)).json()) as { run: string }).run
+      for (const path of ['', 'api/quizzes', 'api/printings']) if (!(await fetch(`${link}${path}`, { headers: { 'x-egret': run } })).ok) throw new Error('its page does not open')
+      server.close()
+      server.closeAllConnections()
+    } finally { await rm(empty, { recursive: true, force: true }) }
+    return
+  }
   if (command === 'serve') {
     if (rest.length || !/^\d{1,5}$/.test(values.port!) || Number(values.port) > 65535) throw new Error('usage: node dist/egret.mjs serve [--port N]')
-    const { link } = await serve(data, Number(values.port))
+    const { link } = await serve(data, Number(values.port), undefined, updates && process.send ? { updater: updates, leave: id => { void tell({ switch: id }).then(() => process.exit()) } } : undefined)
+    // Without its starter this program could neither be stopped from there nor replaced.
+    if (process.send) process.once('disconnect', () => process.exit())
+    await tell({ open: Number(new URL(link).port || 80) })
     console.log(`Egret is open at ${link}\nAnyone using this computer can open that page while Egret runs; no other computer can.\nData folder: ${data}\nPress Ctrl+C to stop.`)
   } else if (command === 'quizzes') {
     // A quiz that cannot be read is listed with the reason; the others still are.
@@ -99,4 +153,9 @@ async function main() {
   } else throw new Error(`unknown command: ${command}\n\n${HELP}`)
 }
 
-main().catch(error => { console.error(`egret: ${error instanceof Error ? error.message : String(error)}`); process.exitCode = 1 })
+main().catch(async (error: unknown) => {
+  const failed = error instanceof Error ? error.message : String(error)
+  console.error(`egret: ${failed}`)
+  process.exitCode = 1
+  await tell({ failed })
+})

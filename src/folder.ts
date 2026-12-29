@@ -1,5 +1,20 @@
-import { lstat, mkdir, realpath } from 'node:fs/promises'
+import { lstat, mkdir, readFile, realpath } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative } from 'node:path'
+
+/** What this Egret can read of a data folder. A later Egret that keeps something in a way this one would misread or
+ * damage raises the number and writes it to the folder's `folder.json` as `{ "needs": <number> }`. No Egret yet has
+ * had to, so a folder without that file needs 1. */
+const READS = 1
+
+/** Refuses a data folder that only a later Egret can read, before anything in it is read or changed. */
+export async function readable(data: string): Promise<void> {
+  const text = await readFile(join(data, 'folder.json'), 'utf8').catch((error: NodeJS.ErrnoException) => { if (error.code === 'ENOENT') return null; throw error })
+  if (text === null) return
+  let needs: unknown
+  try { needs = (JSON.parse(text) as { needs?: unknown } | null)?.needs } catch { needs = undefined }
+  if (!Number.isInteger(needs)) throw new Error(`${join(data, 'folder.json')} does not say which Egret can read this folder; nothing was changed`)
+  if ((needs as number) > READS) throw new Error(`a later Egret has used the data folder ${data} and keeps it in a way this one cannot read; nothing was changed`)
+}
 
 /** A path inside the data folder that is about to be written. Egret
  * keeps what it records only in the folder it is started with, so a folder on

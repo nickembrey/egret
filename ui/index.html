@@ -12,6 +12,7 @@
   body { font: 16px/1.5 system-ui, sans-serif; margin: 0; background: var(--ground); color: var(--ink); }
   header { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 8px 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
   header a { display: flex; gap: 14px; align-items: center; font-weight: 700; font-size: 24px; letter-spacing: -.01em; color: inherit; text-decoration: none; }
+  header a.about { margin-left: auto; font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--accent); text-decoration: underline; }
   header span { color: var(--dim); font-size: 13px; overflow-wrap: anywhere; }
   main { max-width: 960px; margin: 0 auto; padding: 20px 24px 80px; }
   h1 { margin: 6px 0 2px; font-size: 26px; line-height: 1.25; letter-spacing: -.01em; }
@@ -21,6 +22,7 @@
   a { color: var(--accent); }
   input, button { font: inherit; }
   input[type=number], input[type=text] { padding: 6px 10px; border: 1px solid var(--edge); border-radius: 8px; background: var(--panel); color: inherit; }
+  select { font: inherit; padding: 6px 10px; border: 1px solid var(--edge); border-radius: 8px; background: var(--panel); color: inherit; max-width: 100%; }
   input[type=number] { width: 5em; } input[type=text] { width: 15em; max-width: 100%; } input[type=text].cells { width: 7em; }
   input[type=checkbox] { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); vertical-align: -3px; }
   input[type=file] { display: none; }
@@ -37,6 +39,7 @@
   button:disabled { opacity: .5; cursor: default; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .error { color: var(--bad); white-space: pre-wrap; } .good { color: var(--good); }
+  .printed { overflow-wrap: anywhere; }
   [hidden] { display: none !important; }
   fieldset.all { border: 0; padding: 0; margin: 0; min-width: 0; }
   .row { display: flex; gap: 10px 14px; align-items: center; flex-wrap: wrap; }
@@ -108,6 +111,7 @@ Egret</a><span id="where"></span></header>
 const app = document.getElementById('app')
 // The bird of the header is the browser tab's picture too.
 document.getElementById('icon').href = `data:image/svg+xml,${encodeURIComponent(document.getElementById('egret').outerHTML)}`
+document.querySelector('header').append(h('a', { class: 'about', href: '#version' }, 'Version and updates'))
 /** The run of Egret this page was opened on. Before anything else is asked for or sent, the page asks which run
  * is answering at its address, and goes on only when it is that one: Egret started again, perhaps on another
  * folder, is not the one this page shows. */
@@ -601,6 +605,88 @@ async function printing(code) {
     all] }
 }
 
+/** The screen that says which version of Egret runs and puts another in its place: a branch of the copy of Egret's code
+ * on GitHub, or a version kept here. GitHub is asked for nothing until a button here is pressed, and what would be
+ * fetched is said before it is. */
+async function version() {
+  const state = await api('/api/update'), pause = () => new Promise(done => setTimeout(done, 500))
+  const day = when => new Date(when).toLocaleDateString([], { dateStyle: 'medium' })
+  const told = one => h('div', {}, h('div', { class: 'title' }, one.branch ? `${one.branch} of ${one.copy}` : 'The version first installed here'),
+    one.commit && h('div', { class: 'quiet' }, `Commit ${one.commit.slice(0, 7)}${one.committed ? ` of ${day(one.committed)}: ${one.title}` : ''}`))
+  /** Does what puts another version in this one's place. When it fails, that is said in a sentence, with what the
+   * failing program printed behind it for whoever wrote that version. */
+  const replacing = (said, action) => attempt(said, async () => {
+    try { return await action() } catch (error) {
+      const [why, ...printed] = error.message.split('\n')
+      return [h('p', { class: 'error' }, why), printed.length ? h('details', {}, h('summary', {}, 'What went wrong, in full'), h('p', { class: 'error quiet printed' }, printed.join('\n'))) : null]
+    }
+  })
+  /** Starts the other version, and opens this page again once a new run answers at its address. That run is the version
+   * before when the other did not open; the screen then says so. */
+  const change = async to => {
+    const before = run
+    await send('/api/update/switch', 'POST', { to })
+    for (let tries = 0; tries < 180; tries++) {
+      await pause()
+      const now = await fetch('/api/run').then(response => response.json()).then(said => said.run, () => before)
+      if (now !== before) { location.reload(); return new Promise(() => {}) }
+    }
+    throw new Error('Egret has not come back. Look in the window it was started from, start it again there, and open this page again.')
+  }
+
+  const found = h('div'), foundSaid = h('div')
+  const look = attempt(foundSaid, async () => {
+    found.replaceChildren()
+    const branches = await send('/api/update/branches', 'POST', {})
+    if (!branches.length) throw new Error('That copy has no branches.')
+    const choice = h('select', { 'aria-label': 'Branch' }, h('option', { value: '' }, 'Choose a branch'), branches.map(({ name, commit }) => h('option', { value: name }, name, commit === state.running.commit && ' (running now)')))
+    const offer = h('div'), offerSaid = h('div')
+    choice.addEventListener('change', () => { offer.replaceChildren(); if (choice.value) void describe(choice.value) })
+    const describe = branch => attempt(offerSaid, async () => {
+      const newest = await send('/api/update/newest', 'POST', { branch }), one = { copy: state.copy, branch, ...newest }
+      if (newest.commit === state.running.commit) return h('p', {}, 'This is the version that is running.')
+      const step = h('p', { class: 'quiet', role: 'status' }), said = h('div')
+      offer.replaceChildren(h('div', { class: 'line' }, told(one), h('button', { class: 'primary', onclick: replacing(said, async () => {
+        const telling = setInterval(() => void api('/api/update').then(now => { step.textContent = now.step ? `${now.step}…` : '' }, () => {}), 700)
+        try { await send('/api/update/prepare', 'POST', { copy: state.copy, branch, commit: newest.commit }) } finally { clearInterval(telling); step.textContent = '' }
+        step.textContent = 'Starting it…'
+        try { await change(newest.commit) } finally { step.textContent = '' }
+      }) }, 'Update to this version')), step, said)
+    })()
+    found.replaceChildren(h('p', {}, choice), offer, offerSaid)
+  })
+
+  const other = h('input', { type: 'text', placeholder: 'owner/name', 'aria-label': 'The copy on GitHub', ...TYPED }), asking = h('div'), askingSaid = h('div')
+  /** Another copy is used only after its own confirmation: whoever owns it decides what the next update runs here. */
+  const ask = attempt(askingSaid, async () => {
+    const copy = other.value.trim()
+    if (!copy) throw new Error('Type the copy as owner/name first.')
+    const said = h('div')
+    asking.replaceChildren(h('div', { class: 'panel' }, h('p', {}, h('strong', {}, `Take updates from ${copy}?`)),
+      h('p', {}, 'Whoever can change that copy decides what the next update runs on this computer, where it can read your students’ names and grades. Use it only if you know who that is and trust them.'),
+      h('div', { class: 'row' }, h('button', { class: 'primary', onclick: attempt(said, async () => { await send('/api/update/copy', 'POST', { copy }); await show(true) }) }, `Use ${copy}`), h('button', { onclick: () => asking.replaceChildren() }, 'Cancel')), said))
+  })
+  other.addEventListener('input', () => asking.replaceChildren())
+  const copyForm = h('div', {}, h('div', { class: 'row' }, other, h('button', { onclick: ask }, 'Continue')), askingSaid, asking)
+
+  return { nodes: [
+    h('p', {}, h('a', { href: '#' }, '← All papers')),
+    h('h1', {}, 'Version and updates'),
+    state.trouble && h('p', { class: 'error' }, state.trouble),
+    h('section', { class: 'panel' }, h('h2', {}, 'Running now'), h('div', { class: 'line' }, told(state.running))),
+    h('section', { class: 'panel' }, h('h2', {}, 'Update'),
+      state.copy ? [
+        h('p', {}, 'Updates come from ', h('a', { href: `https://github.com/${state.copy}`, target: '_blank', rel: 'noreferrer' }, `github.com/${state.copy}`), '.'),
+        h('p', { class: 'quiet' }, 'Egret fetches the version you choose, builds it beside this one, and starts again with it. That usually takes a minute or two. If anything goes wrong, this version stays. Your quizzes, papers and scans are not changed. If Egret is open in another tab or window, save what you have entered there first.'),
+        h('button', { onclick: look }, 'See its branches'), foundSaid, found,
+        h('details', { class: 'read' }, h('summary', {}, 'Use another copy on GitHub'), copyForm)]
+        : [h('p', {}, 'Egret has not been told which copy of its code on GitHub to update from.'), copyForm]),
+    state.others.length > 0 && h('section', { class: 'panel' }, h('h2', {}, 'Other versions on this computer'), state.others.map(one => {
+      const said = h('div')
+      return h('div', { class: 'line' }, h('div', {}, told(one), one.id === state.previous && h('div', { class: 'quiet' }, 'Used before this one'), said), h('button', { onclick: replacing(said, () => change(one.id)) }, 'Use this version'))
+    }))] }
+}
+
 /** A button that reads its screen anew from the folder, for a quiz added or changed since. What is entered on the
  * screen is cleared by that: the button's title says so, and so does a printing's screen while anything is. */
 const again = label => h('button', { class: 'plain', onclick: () => show(true), title: 'What is entered on this screen is cleared.' }, label)
@@ -613,7 +699,7 @@ const again = label => h('button', { class: 'plain', onclick: () => show(true), 
 let asked = 0, showing = null, kept = null
 async function show(anew = false) {
   // The view, and after the first slash the whole of what it is asked for.
-  const [named, ...rest] = location.hash.slice(1).split('/'), view = named === 'p' ? `p/${rest.join('/')}` : 'home'
+  const [named, ...rest] = location.hash.slice(1).split('/'), view = named === 'p' ? `p/${rest.join('/')}` : named === 'version' ? 'version' : 'home'
   if (view === showing && !anew) return
   const mine = ++asked
   showing = view
@@ -624,7 +710,7 @@ async function show(anew = false) {
   if (!screen) {
     app.replaceChildren(h('p', { class: 'quiet' }, 'Reading…'))
     try {
-      screen = await (view === 'home' ? home() : printing(view.slice(2)))
+      screen = await (view === 'home' ? home() : view === 'version' ? version() : printing(view.slice(2)))
       screen.nodes = screen.nodes.flat(Infinity).filter(child => child != null && child !== false)
       if (view === 'home') kept = screen
     } catch (error) {

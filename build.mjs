@@ -11,9 +11,11 @@ const outdir = join(here, tests ? 'dist-test' : 'dist')
 // Nothing is deleted: each bundle is written over in place.
 mkdirSync(outdir, { recursive: true })
 if (lstatSync(outdir).isSymbolicLink()) throw new Error(`${outdir} is a link; build into a folder of Egret's own`)
+// The starter is tested as a program of its own, so it is built beside the tests.
 const entries = tests
-  ? Object.fromEntries(readdirSync(join(here, 'tests')).filter(name => name.endsWith('.test.ts')).map(name => [basename(name, '.ts'), join(here, 'tests', name)]))
-  : { 'egret': 'src/cli.ts' }
+  ? { start: 'src/start.ts', ...Object.fromEntries(readdirSync(join(here, 'tests')).filter(name => name.endsWith('.test.ts')).map(name => [basename(name, '.ts'), join(here, 'tests', name)])) }
+  // What is started, and the program it starts, which after an update is that of another version.
+  : { egret: 'src/egret.ts', program: 'src/cli.ts' }
 const result = await build({
   absWorkingDir: here,
   entryPoints: entries,
@@ -39,7 +41,7 @@ for (const file of result.outputFiles) {
 }
 // The tests run are exactly the ones just built, never an older bundle left in the folder.
 if (tests) {
-  const built = Object.keys(entries).map(name => join(outdir, `${name}.mjs`))
+  const built = Object.keys(entries).filter(name => name.endsWith('.test')).map(name => join(outdir, `${name}.mjs`))
   const run = spawnSync(process.execPath, ['--test', ...built], { stdio: 'inherit' })
   process.exitCode = run.status ?? 1
 }

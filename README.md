@@ -11,7 +11,16 @@ npm run typecheck
 npm test
 ```
 
-Egret needs Node.js 22.13 or later.
+Egret needs Node.js 22.13 or later, from [nodejs.org](https://nodejs.org). It
+needs no git and no developer tools.
+
+## Updating
+
+"Version and updates" on Egret's page, or `node dist/egret.mjs update`, lists the
+branches of this repository, builds the one you choose beside the version you
+have, and changes to it. `node dist/egret.mjs back` returns to the version before.
+Egret asks GitHub for something only when you ask it to, and an update leaves your
+quizzes, papers and scans as they are.
 
 The quizzes and classes in `tests` and `example` are made up. Please put nothing
 about a real course or student in this repository or its issues.

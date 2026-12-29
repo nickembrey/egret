@@ -7,6 +7,7 @@ import { loadRoster, nameSuggestions, namesReport, readNames, type NameReader } 
 import { createPrinting, existingPrintings, listQuizSlugs, loadPrinting, loadQuiz, PRINTING_CODE } from './printing'
 import { SLUG } from './quiz'
 import { NAME_CROP, cropName, gradePrinting, gradesCsv, loadResults, readScan, updatePaper } from './results'
+import type { Updater } from './update'
 import { scansIn } from './zip'
 
 /** A request the page's server will not do, with the HTTP status it answers. */
@@ -116,6 +117,8 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
   turns = turn
   return turn
 }
+/** Waits for the change in hand, and lets no other begin after it: this run of Egret is about to end. */
+const settled = () => new Promise<void>(done => { void inTurn(() => { done(); return new Promise<never>(() => undefined) }) })
 /** Refuses a change sent from a screen that no longer shows its printing as it is. */
 async function sameState(data: string, code: string, state: unknown): Promise<void> {
   if (typeof state !== 'string') refuse('say the state of the printing the screen read')
@@ -132,14 +135,46 @@ async function printingAt(data: string, code: string | undefined): Promise<strin
 /** What is asked of the page's server: by what method, and what is sent with it, up to a number of bytes. */
 export interface Asked { method: string; body(limit: number): Promise<Buffer> }
 
+const json = (value: unknown): Answer => ({ type: 'application/json', body: JSON.stringify(value) })
+async function sentObject(request: Asked): Promise<Record<string, unknown>> {
+  const sent: unknown = JSON.parse((await request.body(5_000_000)).toString('utf8') || '{}')
+  return (typeof sent === 'object' && sent !== null && !Array.isArray(sent) ? sent : refuse('send an object')) as Record<string, unknown>
+}
+
+/** Updating, as far as the page needs it: the updater, and what puts another version in this one's place. */
+export interface Updating { updater: Updater; leave: (id: string) => void }
+
+/** Does what the version screen asks for, at the addresses under /api/update. GitHub is asked for something only by
+ * the last three: the branches, one branch's newest commit, and that commit's files. */
+async function updateRoute({ updater }: Updating, request: Asked, url: URL): Promise<Answer> {
+  const asked = `${request.method} ${url.pathname.slice('/api/update'.length)}`
+  const texts = async (...names: string[]) => {
+    const sent = await sentObject(request)
+    if (Object.keys(sent).length !== names.length || !names.every(name => typeof sent[name] === 'string')) refuse(`send ${names.join(', ')}`)
+    return names.map(name => sent[name] as string)
+  }
+  if (asked === 'GET ') return json(await updater.state())
+  if (asked === 'POST /copy') return json({ copy: await updater.useCopy((await texts('copy'))[0]!) })
+  if (asked === 'POST /switch') {
+    const [to] = await texts('to')
+    await updater.usable(to!)
+    await settled()
+    return json({ to })
+  }
+  if (asked === 'POST /branches') return json(await updater.branches())
+  if (asked === 'POST /newest') return json(await updater.newest((await texts('branch'))[0]!))
+  if (asked === 'POST /prepare') {
+    const [copy, branch, commit] = await texts('copy', 'branch', 'commit')
+    await updater.prepare(copy!, branch!, commit!)
+    return json({ ready: commit })
+  }
+  return refuse('not found', 404)
+}
+
 /** Does what the page asks for at an address. */
 export async function route(data: string, page: Buffer, run: string, load: (() => Promise<NameReader>) | undefined, request: Asked, url: URL): Promise<Answer> {
-  const json = (value: unknown): Answer => ({ type: 'application/json', body: JSON.stringify(value) })
   const path = url.pathname.split('/').filter(Boolean).map(decodeURIComponent), method = request.method
-  const input = async () => {
-    const sent: unknown = JSON.parse((await request.body(5_000_000)).toString('utf8') || '{}')
-    return (typeof sent === 'object' && sent !== null && !Array.isArray(sent) ? sent : refuse('send an object')) as Record<string, unknown>
-  }
+  const input = () => sentObject(request)
   if (method === 'GET' && !path.length) return { type: 'text/html; charset=utf-8', body: page }
   if (path[0] === 'files' && path[1] === 'printings' && PRINTING_CODE.test(path[2] ?? '') && path[3] === 'papers.pdf' && path.length === 4 && method === 'GET') {
     return { type: 'application/pdf', body: await readFile(join(data, 'printings', path[2]!, 'papers.pdf')) }
@@ -235,8 +270,8 @@ export async function route(data: string, page: Buffer, run: string, load: (() =
  * reached under another name does not; any request but a GET must carry a header that a browser lets only this
  * page's own scripts set; and all but the page itself names this run of Egret, which the page asks for first; and every answer tells the browser not to show it in another site's frame nor hand it to
  * another site's page as a picture or script. Port 0 takes any free port. `load` stands in for the name reader in
- * the tests. */
-export async function serve(data: string, port: number, load?: () => Promise<NameReader>): Promise<{ server: Server; link: string }> {
+ * the tests. Without `updating`, this Egret offers no updates. */
+export async function serve(data: string, port: number, load?: () => Promise<NameReader>, updating?: Updating): Promise<{ server: Server; link: string }> {
   // The page is read once, when the server starts.
   const page = await readFile(new URL('../ui/index.html', import.meta.url))
   // This run of Egret, which it tells whoever asks. A page keeps the run it was opened on and names it in all it
@@ -253,7 +288,12 @@ export async function serve(data: string, port: number, load?: () => Promise<Nam
       // the page's scripts send or, for a link the page shows, in its address.
       const open = request.method === 'GET' && (url.pathname === '/' || url.pathname === '/api/run')
       if (!open && (sent ?? url.searchParams.get('run')) !== run) refuse('Egret has been started again since this page was opened, perhaps on another folder; open the page again', 409)
-      return route(data, page, run, load, { method: request.method ?? 'GET', body: limit => body(request, limit) }, url)
+      const asked: Asked = { method: request.method ?? 'GET', body: limit => body(request, limit) }
+      if (!updating || !/^\/api\/update(\/|$)/.test(url.pathname)) return route(data, page, run, load, asked, url)
+      const answer = await updateRoute(updating, asked, url)
+      // The page hears that the other version comes before this one ends.
+      if (url.pathname === '/api/update/switch') response.once('close', () => updating.leave((JSON.parse(String(answer.body)) as { to: string }).to))
+      return answer
     }).then(result => { response.writeHead(result.status, { 'content-type': result.type, ...GUARDS }).end(result.body) })
   })
   await new Promise<void>((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve) })
