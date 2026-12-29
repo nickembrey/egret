@@ -1,0 +1,45 @@
+// Bundles Egret into one file.
+import { build } from 'esbuild'
+import { spawnSync } from 'node:child_process'
+import { lstatSync, mkdirSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const tests = process.argv.includes('--tests')
+const outdir = join(here, tests ? 'dist-test' : 'dist')
+// Nothing is deleted: each bundle is written over in place.
+mkdirSync(outdir, { recursive: true })
+if (lstatSync(outdir).isSymbolicLink()) throw new Error(`${outdir} is a link; build into a folder of Egret's own`)
+const entries = tests
+  ? Object.fromEntries(readdirSync(join(here, 'tests')).filter(name => name.endsWith('.test.ts')).map(name => [basename(name, '.ts'), join(here, 'tests', name)]))
+  : { 'egret': 'src/cli.ts' }
+const result = await build({
+  absWorkingDir: here,
+  entryPoints: entries,
+  outdir,
+  outExtension: { '.js': '.mjs' },
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node22',
+  sourcemap: true,
+  // Packages with native code or data files stay outside the bundle.
+  external: ['@napi-rs/canvas', 'pdfjs-dist', 'pdfkit', 'fontkit', 'dejavu-fonts-ttf'],
+  banner: { js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);" },
+  logLevel: 'warning',
+  write: false,
+})
+// Each file is written beside its place and moved into it, so an older file there is replaced, never written through.
+for (const file of result.outputFiles) {
+  // The new file is made afresh ('wx' refuses a name already there, link or not) and then moved over the old one.
+  const fresh = `${file.path}.${process.pid}.${Date.now()}.new`
+  writeFileSync(fresh, file.contents, { flag: 'wx' })
+  renameSync(fresh, file.path)
+}
+// The tests run are exactly the ones just built, never an older bundle left in the folder.
+if (tests) {
+  const built = Object.keys(entries).map(name => join(outdir, `${name}.mjs`))
+  const run = spawnSync(process.execPath, ['--test', ...built], { stdio: 'inherit' })
+  process.exitCode = run.status ?? 1
+}

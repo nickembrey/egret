@@ -1,0 +1,16 @@
+{
+  "variables": [
+    { "name": "limit", "label": "Loop limit", "kind": "number", "min": 9, "max": 15, "step": 1 },
+    { "name": "step", "label": "Loop step", "kind": "number", "min": 2, "max": 4, "step": 1 },
+    { "name": "count", "label": "Times the body runs", "kind": "calculated", "formula": "ceil(limit / step)" },
+    { "name": "last", "label": "Last value of i", "kind": "calculated", "formula": "(count - 1) * step" },
+    { "name": "dividend", "label": "Dividend", "kind": "number", "min": 17, "max": 29, "step": 1 },
+    { "name": "quotient", "label": "Quotient", "kind": "calculated", "formula": "floor(dividend / 5)" }
+  ],
+  "introduction": "",
+  "questions": {
+    "loop-count": { "answerVariable": "count" },
+    "loop-last": { "answerVariable": "last" },
+    "division": { "prompt": "What is the value of the C++ expression [[dividend]] / 5?", "answerVariable": "quotient" }
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "name": "egret",
+  "private": true,
+  "version": "0.1.0",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "author": "Nick Embrey",
+  "type": "module",
+  "description": "Print randomized paper quizzes, read the scans and grade them, on the instructor's own computer.",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p example",
+    "test": "node build.mjs --tests && rm -rf dist-test/example && node example/build.mjs dist-test/example",
+    "example": "node example/build.mjs",
+    "start": "node build.mjs && node dist/egret.mjs"
+  },
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "dejavu-fonts-ttf": "^2.37.3",
+    "fflate": "^0.8.4",
+    "fontkit": "^3.0.0",
+    "jsqr": "^1.4.0",
+    "micromark-util-decode-string": "^2.0.1",
+    "pdfjs-dist": "^6.5.438",
+    "pdfkit": "^0.21.0",
+    "qrcode": "^1.5.4",
+    "remark-directive": "^4.0.0",
+    "remark-gfm": "^4.0.1",
+    "remark-math": "^6.0.0",
+    "remark-parse": "^11.0.0",
+    "unified": "^11.0.5",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@fontsource/caveat": "^6.0.1",
+    "@noble/hashes": "^2.5.1",
+    "@types/mdast": "^4.0.4",
+    "@types/node": "^22.20.7",
+    "@types/pdfkit": "^0.17.7",
+    "@types/qrcode": "^1.5.6",
+    "buffer": "^6.0.3",
+    "esbuild": "^0.28.2",
+    "events": "^3.3.0",
+    "memfs": "^4.80.1",
+    "path-browserify": "^1.0.1",
+    "readable-stream": "^4.8.0",
+    "typescript": "^5.9.3"
+  },
+  "optionalDependencies": {
+    "onnxruntime-web": "^1.31.1"
+  }
+}

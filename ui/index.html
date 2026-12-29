@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Egret</title>
+<link rel="icon" id="icon">
+<style>
+  :root { color-scheme: light dark; --ground: #f7f5f0; --tile: #4a4640; --panel: #fffefb; --ink: #23272f; --dim: #5d616a; --line: #ddd8cc; --edge: #8b8778; --accent: #4a4640; --on-accent: #fff; --wash: #eeeae1; --bad: #a92a20; --good: #1d6b3a; --wait: #825200; --wait-wash: #f8ecd3; }
+  @media (prefers-color-scheme: dark) { :root { --ground: #211f1c; --tile: #5d574e; --panel: #2c2925; --ink: #f4efe4; --dim: #c0b9ac; --line: #47423b; --edge: #8f887c; --accent: #d9d0c0; --on-accent: #25221e; --wash: #403b34; --bad: #ff9c92; --good: #92dbae; --wait: #e8c77f; --wait-wash: #4a3d22; } }
+  * { box-sizing: border-box; }
+  body { font: 16px/1.5 system-ui, sans-serif; margin: 0; background: var(--ground); color: var(--ink); }
+  header { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; padding: 8px 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header a { display: flex; gap: 14px; align-items: center; font-weight: 700; font-size: 24px; letter-spacing: -.01em; color: inherit; text-decoration: none; }
+  header span { color: var(--dim); font-size: 13px; overflow-wrap: anywhere; }
+  main { max-width: 960px; margin: 0 auto; padding: 20px 24px 80px; }
+  h1 { margin: 6px 0 2px; font-size: 26px; line-height: 1.25; letter-spacing: -.01em; }
+  h2 { margin: 0; font-size: 19px; line-height: 1.3; }
+  p { margin: 8px 0; }
+  .quiet { color: var(--dim); font-size: 14px; }
+  a { color: var(--accent); }
+  input, button { font: inherit; }
+  input[type=number], input[type=text] { padding: 6px 10px; border: 1px solid var(--edge); border-radius: 8px; background: var(--panel); color: inherit; }
+  input[type=number] { width: 5em; } input[type=text] { width: 15em; max-width: 100%; } input[type=text].cells { width: 7em; }
+  input[type=checkbox] { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); vertical-align: -3px; }
+  input[type=file] { display: none; }
+  .drop { text-align: center; padding: 24px 16px; border: 2px dashed var(--edge); border-radius: 12px; background: var(--ground); }
+  .drop .row { justify-content: center; }
+  body.dragging .drop { border-color: var(--accent); background: var(--wash); }
+  button, .button { font: inherit; font-weight: 550; padding: 6px 14px; border: 1px solid var(--edge); border-radius: 8px; background: var(--panel); color: inherit; cursor: pointer; }
+  .button { display: inline-block; text-decoration: none; white-space: nowrap; }
+  button:hover, .button:hover { background: var(--wash); }
+  .primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  button.primary:hover, .button.primary:hover { background: var(--accent); filter: brightness(1.1); }
+  button.plain { border-color: transparent; background: none; color: var(--accent); padding-inline: 0; text-decoration: underline; text-underline-offset: 3px; }
+  button.plain:hover { background: none; text-decoration-thickness: 2px; }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .error { color: var(--bad); white-space: pre-wrap; } .good { color: var(--good); }
+  [hidden] { display: none !important; }
+  fieldset.all { border: 0; padding: 0; margin: 0; min-width: 0; }
+  .row { display: flex; gap: 10px 14px; align-items: center; flex-wrap: wrap; }
+  .row > span:empty { display: none; }
+  .ends { justify-content: space-between; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin: 16px 0; }
+  .line { display: flex; gap: 10px 20px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: 14px 0; border-top: 1px solid var(--line); }
+  .line:first-child { border-top: 0; }
+  .line .title { font-weight: 600; }
+  /* The first screen's three steps, in the order they are done. */
+  .step { display: flex; gap: 14px; align-items: flex-start; }
+  .step > :last-child { flex: 1; min-width: 0; }
+  .number { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--wash); color: var(--accent); font-weight: 700; text-align: center; line-height: 28px; }
+  .read { margin: 10px 0; } summary { cursor: pointer; }
+  .tag { display: inline-block; font-size: 13px; font-weight: 550; line-height: 1.4; border-radius: 20px; padding: 1px 10px; background: var(--wash); white-space: nowrap; }
+  .status-correct { color: var(--good); } .status-wrong { color: var(--bad); } .status-check { color: var(--wait); background: var(--wait-wash); }
+  .risk { position: sticky; top: 8px; z-index: 1; background: var(--wait-wash); color: var(--wait); border-radius: 8px; padding: 8px 14px; }
+  /* How a printing stands, over its papers. */
+  .facts { display: flex; flex-wrap: wrap; gap: 8px 36px; margin: 16px 0; }
+  .facts strong { display: block; font-size: 24px; line-height: 1.2; }
+  /* An answer: its picture with the right answer next to it, close enough to compare at a glance. The picture is shown no
+     larger than it is. A tall picture keeps the right answer in sight, and a long right answer runs on to more lines. */
+  .answer { padding: 16px 0; border-top: 1px solid var(--line); }
+  .answer:first-child { border-top: 0; }
+  .beside { display: flex; gap: 18px; align-items: flex-start; margin: 10px 0; }
+  .seen { flex: 0 1 auto; min-width: 0; }
+  .seen img { display: block; max-width: 100%; background: #fff; border-radius: 4px; }
+  .short { max-height: 300px; overflow: hidden; border-bottom: 1px dashed var(--edge); }
+  .right-answer { flex: 0 1 auto; min-width: 5.5em; max-width: 36%; overflow-wrap: anywhere; position: sticky; top: 8px; background: var(--wash); border-radius: 8px; padding: 8px 16px; text-align: center; }
+  .right-answer small { display: block; font-size: 13px; color: var(--dim); }
+  .right-answer strong { font: 700 26px/1.2 ui-monospace, Menlo, monospace; }
+  .right-answer.words { text-align: left; } .right-answer.words strong { font: 600 16px/1.4 system-ui, sans-serif; }
+  /* A tile is 330 pixels wide at least where the window has them, and never wider than the window. */
+  .sheet { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); gap: 10px; margin: 10px 0 18px; }
+  .tile { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .tile.off { opacity: .5; }
+  .tile .right-answer strong { font-size: 20px; } .tile .right-answer { padding: 4px 10px; min-width: 0; }
+  .sheet > .answer { grid-column: 1 / -1; border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  .group { margin: 14px 0 0; } .group strong { font: 700 20px/1.2 ui-monospace, Menlo, monospace; }
+  .name { display: flex; gap: 10px 18px; align-items: center; flex-wrap: wrap; padding: 14px 0; border-top: 1px solid var(--line); }
+  .name:first-child { border-top: 0; }
+  .name .seen { flex: 0 1 340px; } .name .row { flex: 1 1 320px; }
+  .name .quiet { flex-basis: 100%; } .name .quiet.of { flex-basis: auto; } .name .quiet:empty { display: none; }
+  /* One paper on one line, opened to see its answers. */
+  .paper { border-top: 1px solid var(--line); } .paper:first-child { border-top: 0; }
+  .paper > summary { display: flex; gap: 6px 14px; align-items: center; flex-wrap: wrap; padding: 12px 4px; cursor: pointer; list-style: none; }
+  .paper > summary::-webkit-details-marker { display: none; }
+  .paper > summary::before { content: '›'; width: 12px; font-size: 20px; line-height: 1; color: var(--dim); transition: transform .1s; }
+  .paper[open] > summary::before { transform: rotate(90deg); }
+  .paper > summary:hover .who { text-decoration: underline; }
+  .paper .who { flex: 1 1 11em; font-weight: 600; } .paper .who .quiet { font-weight: 400; margin-left: 8px; }
+  .paper .points { flex: 0 1 auto; min-width: 9em; text-align: right; }
+  .paper .inside { padding: 0 4px 10px 30px; }
+  .marks { display: flex; gap: 4px; flex-wrap: wrap; }
+  .mark { width: 24px; height: 24px; border-radius: 6px; background: var(--wash); font-size: 14px; font-weight: 700; line-height: 24px; text-align: center; }
+  .mark.status-missing { color: var(--dim); }
+  @media (max-width: 600px) { main { padding: 12px 14px 60px; } .panel { padding: 14px; } .step { flex-direction: column; gap: 8px; } .step > :last-child { width: 100%; } .right-answer { padding: 6px 10px; } .paper .inside { padding-left: 4px; } }
+</style>
+</head>
+<body>
+<header><a href="#">
+<svg id="egret" aria-hidden="true" width="46" height="46" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" stroke-linecap="round" stroke-linejoin="round">
+<rect width="64" height="64" rx="14" fill="var(--tile, #4a4640)"/>
+<g transform="translate(6.500 5) scale(.82)" fill="#fff" stroke="#fff"><path stroke-width=".6" d="M49 7.5L36.5 4.5C33 2.3 29 4 28.8 8C28.6 13 34 15.5 34 21C34 25 31 26.500 28.500 28.500C21 34 16 41.500 13 51C18.500 48 23 46.500 27 44C34.500 39.500 38.800 32.500 38.500 25C38.200 17.500 32.700 14 32.500 10.300C32.400 8.500 34.300 8 36.500 8Z"/><path stroke-width="2" d="M27.500 43.800V62M24.300 62H32.500"/></g>
+</svg>
+Egret</a><span id="where"></span></header>
+<main id="app"></main>
+<script>
+const app = document.getElementById('app')
+// The bird of the header is the browser tab's picture too.
+document.getElementById('icon').href = `data:image/svg+xml,${encodeURIComponent(document.getElementById('egret').outerHTML)}`
+/** The run of Egret this page was opened on. Before anything else is asked for or sent, the page asks which run
+ * is answering at its address, and goes on only when it is that one: Egret started again, perhaps on another
+ * folder, is not the one this page shows. */
+let run = null
+async function answering() {
+  const stopped = 'Egret is not answering here as it was when this page was opened: it has been stopped or started again. Open the page again.'
+  const now = await fetch('/api/run').then(response => response.ok ? response.json() : null).then(said => said && typeof said.run === 'string' ? said.run : null, () => null)
+  if (now === null || (run !== null && now !== run)) throw new Error(stopped)
+  run = now
+}
+async function api(path, options = {}) {
+  await answering()
+  const response = await fetch(path, { ...options, headers: { 'x-egret': run, ...(options.headers || {}) } })
+  const text = await response.text()
+  let value
+  try { value = JSON.parse(text) } catch { value = text }
+  if (!response.ok) throw Object.assign(new Error(value && value.error ? value.error : text), { status: response.status })
+  return value
+}
+/** The address of something to open or save, naming the run this page was opened on. */
+const linked = path => `${path}?run=${run}`
+const send = (path, method, value) => api(path, { method, body: JSON.stringify(value) })
+/** Builds an element: h('button', { onclick }, 'Print'). Text is always set as text, never as HTML. */
+function h(tag, attributes = {}, ...children) {
+  const element = document.createElement(tag)
+  for (const [key, value] of Object.entries(attributes)) {
+    if (key.startsWith('on')) element.addEventListener(key.slice(2), value)
+    else if (value === true) element.setAttribute(key, '')
+    else if (value !== false && value != null) element.setAttribute(key, value)
+  }
+  element.append(...children.flat(Infinity).filter(child => child != null && child !== false))
+  return element
+}
+/** Runs a button's work once at a time, and says what came of it in `said`, which stands beside the button: nothing
+ * while it runs, then the error, or what `action` gives to show. */
+let working = 0
+function attempt(said, action) {
+  return async event => {
+    if (event) event.preventDefault()
+    const button = event && event.currentTarget instanceof HTMLButtonElement ? event.currentTarget : null
+    if (button) button.disabled = true
+    // While a button's work runs, nothing on the page can be pressed, followed or opened: one thing is done at a time.
+    working++
+    document.body.inert = true
+    said.replaceChildren()
+    said.className = ''
+    try { said.replaceChildren(...[await action()].flat().filter(shown => shown != null)) } catch (error) {
+      said.className = 'error'
+      said.textContent = error.message
+    } finally {
+      if (button) button.disabled = false
+      if (!--working) document.body.inert = false
+    }
+  }
+}
+const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`
+/** The copies and two-sided controls with the button that makes papers of a quiz. Beside the button it says the
+ * printing that was made, with its papers to print, or why none was; `then` runs after one is made. */
+function printRow(quiz, then) {
+  const copies = h('input', { type: 'number', min: 1, max: 500, value: 30 }), duplex = h('input', { type: 'checkbox' }), said = h('span')
+  return h('div', { class: 'row' }, h('label', {}, copies, ' papers'), h('label', {}, duplex, ' two-sided'), h('button', { class: 'primary', onclick: attempt(said, async () => {
+    const printing = await send('/api/print', 'POST', { quiz, copies: Number(copies.value), duplex: duplex.checked })
+    await then()
+    return [h('span', { class: 'good' }, `${plural(printing.papers, 'paper is', 'papers are')} made, with the code ${printing.code}. `), h('a', { href: linked(`/files/printings/${printing.code}/papers.pdf`), target: '_blank' }, 'Open them to print (PDF)')]
+  }) }, 'Make papers'), said)
+}
+
+/** The printings, newest first, each with what is left to do in it, its papers to print and its grades. */
+function printingsList(printings) {
+  if (!printings.length) return h('p', { class: 'quiet' }, 'Papers you make are listed here.')
+  return h('div', {}, printings.map(printing => {
+    if (printing.error) return h('div', { class: 'line error' }, `The papers ${printing.code} cannot be read: ${printing.error}`)
+    const open = printing.open, at = `#p/${printing.code}`
+    return h('div', { class: 'line' },
+      h('div', {}, h('a', { class: 'title', href: at }, printing.title),
+        h('div', { class: 'quiet' }, `${printing.code} · made ${new Date(printing.createdAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`),
+        // A paper with a page still to scan is said: its answers on that page have no grade yet.
+        h('div', { class: 'quiet' }, `${printing.scanned} of ${plural(printing.papers, 'paper', 'papers')} scanned${printing.partly ? `, ${printing.partly} of them with a page not scanned` : ''}`)),
+      h('div', { class: 'row' },
+        h('a', { href: linked(`/files/printings/${printing.code}/papers.pdf`), target: '_blank' }, 'Papers (PDF)'),
+        h('a', { href: linked(`/api/printings/${printing.code}/grades.csv`), download: `${printing.code}-grades.csv` }, 'Grades (CSV)'),
+        h('a', { class: `button${open ? ' primary' : ''}`, href: at }, open ? `Check ${plural(open, 'answer', 'answers')}` : 'See the papers')))
+  }))
+}
+
+/** One of the first screen's three steps. */
+const step = (number, title, ...inside) => h('section', { class: 'panel step' }, h('div', { class: 'number', 'aria-hidden': 'true' }, number), h('div', {}, h('h2', {}, title), inside))
+
+/** What the first screen does with what is dropped on the page; nothing on any other screen. */
+let onDrop = null
+const hidden = name => name.split('/').some(part => part.startsWith('.') || part === '__MACOSX')
+/** The files dropped, those in dropped folders too, each by its place in what was dropped. */
+async function filesIn(entries) {
+  const found = []
+  const into = async entry => {
+    if (entry instanceof File) return void found.push({ name: entry.name, file: entry })
+    if (hidden(entry.name)) return
+    if (entry.isFile) return void found.push({ name: entry.fullPath.replace(/^\//, ''), file: await new Promise((resolve, reject) => entry.file(resolve, reject)) })
+    // A browser gives a folder's files some at a time, and none once all are given.
+    const reader = entry.createReader()
+    for (;;) {
+      const some = await new Promise((resolve, reject) => reader.readEntries(resolve, reject))
+      if (!some.length) return
+      for (const one of some) await into(one)
+    }
+  }
+  for (const entry of entries) await into(entry)
+  return found.sort((one, other) => one.name.localeCompare(other.name, undefined, { numeric: true }))
+}
+// A file dropped anywhere on the first screen is read. On no screen does the browser open it in place of the page,
+// which would lose what is entered.
+const dragsFiles = event => event.dataTransfer && [...event.dataTransfer.types].includes('Files')
+addEventListener('dragover', event => {
+  if (!dragsFiles(event)) return
+  event.preventDefault()
+  const takes = onDrop !== null && !working
+  event.dataTransfer.dropEffect = takes ? 'copy' : 'none'
+  document.body.classList.toggle('dragging', takes)
+})
+addEventListener('dragleave', event => { if (!event.relatedTarget) document.body.classList.remove('dragging') })
+addEventListener('drop', event => {
+  if (!dragsFiles(event)) return
+  event.preventDefault()
+  document.body.classList.remove('dragging')
+  // What was dropped can be asked for only now, before anything is waited for.
+  const entries = [...event.dataTransfer.items].map(item => { const entry = item.webkitGetAsEntry(); return entry?.isDirectory ? entry : item.getAsFile() }).filter(Boolean)
+  if (onDrop && !working) onDrop(entries)
+})
+
+/** The first screen: the quizzes with a row to make papers of each, scans to read, and the printings. */
+async function home() {
+  const { data, quizzes } = await api('/api/quizzes')
+  document.getElementById('where').textContent = data
+  const printings = h('div', {}, h('p', { class: 'quiet' }, 'Reading…'))
+  // Only the list of printings is read again after papers are made or scans read; the rest of the screen stays as it
+  // is. Of two readings under way, the one asked for last is the one shown.
+  let listing = 0
+  const listAgain = async () => {
+    const mine = ++listing
+    const listed = await api('/api/printings').then(printingsList, error => h('p', { class: 'error' }, error.message))
+    if (mine === listing) printings.replaceChildren(listed)
+  }
+  const report = h('div'), scanSaid = h('div')
+  /** Reads the files given, one after another: one that cannot be read is said in its place, and the files after it are
+   * still read. A zip file is opened by Egret itself. */
+  const read = give => attempt(scanSaid, async () => {
+    report.replaceChildren()
+    const given = await give(), scans = given.filter(({ name }) => /\.(pdf|png|jpe?g|zip)$/i.test(name)), others = given.length - scans.length
+    if (!scans.length) throw new Error(given.length ? 'There is no PDF, PNG, JPEG or zip file in that.' : 'There is no file in that.')
+    const passedOver = count => count ? h('div', { class: 'quiet' }, `${plural(count, 'file of another kind was', 'files of other kinds were')} passed over.`) : null
+    const pagesOf = pages => {
+      const read = pages.filter(page => !page.error && !page.blank), blank = pages.filter(page => page.blank).length
+      return [read.length ? h('details', {}, h('summary', { class: 'good' }, `${plural(read.length, 'page', 'pages')} read${blank ? `, ${blank} blank` : ''}`), read.map(page => h('div', { class: 'quiet' }, `Page ${page.page}: paper ${page.paper}`))) : blank ? h('div', { class: 'quiet' }, `${plural(blank, 'blank page', 'blank pages')}`) : null,
+        pages.filter(page => page.error).map(page => h('div', { class: 'error' }, `Page ${page.page} was not read: ${page.error}`))]
+    }
+    const notRead = error => h('div', { class: 'error' }, `This file was not read: ${error}`)
+    const fileOf = (name, ...found) => h('div', { class: 'read' }, h('strong', {}, name), ...found)
+    try {
+      for (const [index, { name, file }] of scans.entries()) {
+        const line = fileOf(name, h('div', { class: 'quiet' }, `Reading… (${index + 1} of ${scans.length})`))
+        report.append(line)
+        const found = /\.zip$/i.test(name)
+          ? await api('/api/zips', { method: 'POST', body: file }).then(({ files, others }) => [...files.map(one => fileOf(one.name, one.error ? notRead(one.error) : pagesOf(one.pages))), files.length ? null : fileOf(name, notRead('it has no PDF, PNG or JPEG file in it')), passedOver(others)], error => fileOf(name, notRead(error.message)))
+          : await api(`/api/scans?name=${encodeURIComponent(file.name)}`, { method: 'POST', body: file }).then(pages => fileOf(name, pagesOf(pages)), error => fileOf(name, notRead(error.message)))
+        line.replaceWith(...[found].flat().filter(Boolean))
+      }
+      report.append(...[passedOver(others)].filter(Boolean))
+    } finally { await listAgain() }
+  })()
+  /** A button that opens the browser's own choice of files, or of a folder, and reads what is chosen. */
+  const choose = (label, main, options) => {
+    const input = h('input', { type: 'file', ...options, onchange: () => {
+      const chosen = [...input.files].map(file => ({ name: file.webkitRelativePath || file.name, file })).filter(({ name }) => !hidden(name))
+      input.value = ''
+      if (chosen.length) void read(() => chosen)
+    } })
+    return [input, h('button', { class: main ? 'primary' : null, onclick: () => input.click() }, label)]
+  }
+  return { shown: listAgain, drop: items => read(() => filesIn(items)), nodes: [
+    step(1, 'Make the papers',
+      quizzes.length ? h('div', {}, quizzes.map(quiz => h('div', { class: 'line' },
+        h('div', {}, h('div', { class: 'title' }, quiz.title), quiz.title !== quiz.slug && h('div', { class: 'quiet' }, quiz.slug), quiz.randomized && h('div', { class: 'quiet' }, 'Every paper gets its own numbers.')),
+        quiz.error ? h('div', { class: 'error' }, quiz.error) : printRow(quiz.slug, listAgain))))
+        : h('p', { class: 'quiet' }, `No quizzes yet. Put a quiz folder in ${data}/quizzes.`),
+      h('p', { class: 'row quiet' }, again('Look for new quizzes'), 'To make an exam from several quizzes, use the exam command.')),
+    step(2, 'Read the scanned papers',
+      h('p', { class: 'quiet' }, 'Scan them with a document scanner, in any order. Egret finds each paper by its code, and keeps every scan in its folder.'),
+      h('div', { class: 'drop' }, h('strong', {}, 'Drop your scans here'), h('div', { class: 'quiet' }, 'A PDF, PNG or JPEG file, a zip file, or a whole folder'),
+        h('p', { class: 'row' }, choose('Choose files', true, { multiple: true, accept: '.pdf,.png,.jpg,.jpeg,.zip' }), choose('Choose a folder', false, { webkitdirectory: true }))),
+      scanSaid,
+      report),
+    step(3, 'Check and get the grades', printings)] }
+}
+
+/** For a box a student's name or answer is typed in: the browser is asked to leave what is typed alone. Its spelling
+ * check, which in some browsers sends the text to the browser's maker, its completion and its correction are off. */
+const TYPED = { spellcheck: 'false', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off' }
+
+/** A printing's screen: its readings to check and its papers. Each answer, and each paper's name, stands in one place
+ * on it. One thing is saved at a time: while it is, nothing else on the screen can be pressed or changed. What is
+ * saved changes only its own place, the counts at the top and each paper's line; nothing else is drawn again, so what is being
+ * entered elsewhere stays as it is. The screen is read anew each time it is opened, so it shows the printing as it is
+ * then; what is entered on it and not saved is said at its top, since leaving it drops that. */
+async function printing(code) {
+  if (!/^[A-HJ-NP-Z2-9]{4}$/.test(code)) throw new Error('That is no printing\'s code.')
+  const read = () => api(`/api/printings/${code}`), view = await read()
+  // The state of the printing as this screen shows it. Everything saved from the screen is sent with it, and Egret
+  // makes the change only if the printing is still in that state, checking and changing in one step. When it is not, by
+  // a scan or by something said elsewhere, the screen says so and is held still until it is read again, so that nothing
+  // on it is said of what it no longer shows. What is saved is answered with the printing as it then is.
+  let state = view.state
+  const stale = h('p', { class: 'error', hidden: true }, 'These papers have changed since this page was opened: one was scanned, or an answer was changed elsewhere. ', again('Show it as it is now'))
+  /** A picture of a paper, of the scan the screen read of: asked for by that scan, it is given only while its page has
+   * not been scanned again, so a picture is never shown beside a reading of another scan. What cannot be shown says so. */
+  const picture = (paper, file, scan, alt) => {
+    if (scan === null) return h('div', { class: 'quiet' }, 'No picture: this page has not been scanned.')
+    const image = h('img', { src: `${linked(`/files/printings/${code}/crops/${paper.number}/${encodeURIComponent(file)}`)}&scan=${encodeURIComponent(scan)}`, alt, loading: 'lazy' })
+    image.addEventListener('error', () => image.replaceWith(h('div', { class: 'error' }, 'This picture cannot be shown: its page has been scanned again since this page was opened, or the picture could not be had. Reload to see it as it is now.')))
+    return image
+  }
+  /** The handwriting. A picture much taller than most, as of the last question on a page, which takes in the paper below
+   * it, is first shown in part, with a button for the rest. */
+  const seen = (paper, answer) => {
+    const image = picture(paper, answer.picture, answer.scan, 'the answer as written'), box = h('div', { class: 'seen' }, image)
+    if (image instanceof HTMLImageElement) image.addEventListener('load', () => {
+      if (image.offsetHeight < 420) return
+      const shown = h('div', { class: 'short' })
+      image.replaceWith(shown)
+      shown.append(image)
+      const more = h('button', { class: 'plain', onclick: () => { shown.className = ''; more.remove() } }, 'Show the rest of this picture')
+      box.append(more)
+    }, { once: true })
+    return box
+  }
+  const kept = fresh => { state = fresh.state; return fresh }
+  const save = async (paper, change) => kept(await send(`/api/printings/${code}/papers/${paper.number}`, 'POST', { ...change, state }))
+  const all = h('fieldset', { class: 'all' })
+  /** A button's work on this screen, as `attempt` does it, with the whole screen held still until it is done; `then`
+   * runs after the button is free again. */
+  const doing = (said, action, then) => async event => {
+    await attempt(said, async () => {
+      try { return await action() } catch (error) {
+        if (error.status === 409) { stale.hidden = false; all.disabled = true }
+        throw error
+      }
+    })(event)
+    if (then) then()
+    atRisk()
+  }
+  /** What is entered on this screen and not saved, said at its top for as long as there is any: a box changed from how
+   * the screen set it, a number or a name typed and not saved. Leaving the screen drops it, and the line says so. */
+  const risk = h('p', { class: 'risk', hidden: true }), aside = new Set()
+  const atRisk = () => {
+    // A reading set aside from its group is entered too: it is out of what the group's button will say, and nothing of that is saved.
+    const entered = aside.size + [...all.querySelectorAll('input')].filter(control => control.type === 'checkbox' ? control.checked !== control.defaultChecked : control.value !== control.defaultValue).length
+    risk.hidden = !entered
+    risk.textContent = `${plural(entered, 'change is', 'changes are')} not saved. Leaving or reloading this page drops ${entered === 1 ? 'it' : 'them'}.`
+  }
+  all.addEventListener('input', atRisk)
+  all.addEventListener('change', atRisk)
+  // Each paper's marks and points on its line, by paper number, to say again after anything is saved.
+  const lines = new Map()
+  const points = paper => !paper.scanned ? 'not scanned' : `${paper.earned} of ${paper.possible}${paper.open || paper.unscanned.length ? ' so far' : ''}`
+  /** What stands for each answer on its paper's line, in the order they are printed; its question and what it says are its title. */
+  const MARKS = { correct: ['✓', 'right'], wrong: ['✕', 'wrong'], blank: ['–', 'left blank'], check: ['?', 'to check'], missing: ['·', 'not scanned'] }
+  const marks = paper => paper.answers.map(answer => { const [sign, said] = MARKS[answer.status], title = `${answer.prompt}: ${said}`; return h('span', { class: `mark status-${answer.status}`, role: 'img', title, 'aria-label': title }, sign) })
+  const facts = h('div', { class: 'facts' })
+  const sayPoints = fresh => {
+    for (const paper of fresh.papers) {
+      const line = lines.get(paper.number)
+      line?.points.replaceChildren(points(paper))
+      line?.marks.replaceChildren(...marks(paper))
+    }
+    const scanned = fresh.papers.filter(paper => paper.scanned), partly = scanned.filter(paper => paper.unscanned.length).length
+    const fact = (value, said) => h('div', {}, h('strong', {}, value), said)
+    facts.replaceChildren(fact(`${scanned.length} of ${fresh.papers.length}`, `scanned${partly ? `, ${partly} in part` : ''}`), fact(scanned.reduce((sum, paper) => sum + paper.answers.filter(answer => answer.status === 'check').length, 0), 'still to check'),
+      fact(scanned.filter(paper => paper.name).length, 'with a name'))
+  }
+  const asNow = (fresh, paper, answer) => { const now = fresh.papers.find(one => one.number === paper.number); return [now, now.answers.find(one => one.key === answer.key)] }
+
+  /** How sure the reader was, never said as more than it was: 99.9% is not 100%. */
+  const sure = reading => `${Math.floor(reading.confidence * 1000) / 10}% sure`
+  /** The right answer as the paper has it: for a question with boxes, the box by its place and its words, since the
+   * grader goes by the box and two boxes may carry the same words. */
+  const right = answer => answer.expectedBox === null ? answer.expected : `box ${answer.expectedBox + 1} “${answer.expected}”`
+  /** How a reading of tick boxes is said: each box ticked by its place among the printed boxes and its words in quotes,
+   * one after another, so that two boxes ticked never read as one box whose own words say both. */
+  const ticked = (answer, text) => text.split(',').map(place => `box ${Number(place) + 1} “${answer.options[Number(place)] ?? '?'}”`).join('; ')
+  /** One answer: its picture beside the right answer, what was read, what the instructor said, and the controls to say
+   * what the box holds or take that back. The grade follows from that by the quiz's own rules. After a save the card
+   * is replaced, where it stands, by the same answer as it then is. */
+  function answerCard(paper, answer, alone = true) {
+    const reading = answer.reading, said = h('div')
+    const wasRead = !reading ? null : reading.state === 'blank' ? 'nothing written' : answer.kind === 'numeric' ? `${reading.text || '?'} (${sure(reading)})`
+      : reading.state === 'read' ? ticked(answer, reading.text) : `${reading.text ? `${ticked(answer, reading.text)}, with ` : ''}a mark the reader was not sure of`
+    const does = value => doing(said, async () => {
+      const fresh = await save(paper, { corrections: { [answer.key]: value() } })
+      aside.delete(`${paper.number}:${answer.key}`)
+      sayPoints(fresh)
+      card.replaceWith(answerCard(...asNow(fresh, paper, answer), alone))
+    })
+    // The controls start from what the instructor said before, or else from what was read, sure or not.
+    const start = answer.corrected ? answer.said : reading && reading.state !== 'blank' ? reading.text : ''
+    const undo = answer.corrected && h('button', { class: 'plain', onclick: does(() => null) }, 'Undo my change')
+    let controls
+    if (answer.kind === 'numeric') {
+      const written = h('input', { type: 'text', maxlength: 6, value: start, class: 'cells', ...TYPED })
+      const typed = () => { if (!written.value.trim()) throw new Error('Type what is written, or press “Nothing is written”.'); return written.value }
+      controls = h('div', { class: 'row' }, h('label', {}, 'What is written? ', written), h('button', { class: 'primary', onclick: does(typed) }, 'Save'), h('button', { onclick: does(() => '') }, 'Nothing is written'))
+    } else {
+      // Any of the printed boxes may be ticked, also more than one. That none is ticked is said with its own button.
+      const places = start.split(','), boxes = answer.options.map((option, index) => ({ box: h('input', { type: 'checkbox', checked: places.includes(String(index)) }), option }))
+      const chosen = () => {
+        const marked = boxes.flatMap(({ box }, index) => box.checked ? [index] : []).join(',')
+        if (!marked) throw new Error('Tick the boxes that are ticked on the paper, or press “None is ticked”.')
+        return marked
+      }
+      controls = h('div', { class: 'row' }, 'Which boxes are ticked?', boxes.map(({ box, option }) => h('label', {}, box, ` ${option}`)),
+        h('button', { class: 'primary', onclick: does(chosen) }, 'Save'), h('button', { onclick: does(() => '') }, 'None is ticked'))
+    }
+    // An answer that waits shows its controls; one that is graded shows them when asked, so a class reads as answers, not as forms.
+    if (answer.status !== 'check') {
+      const asks = controls, change = h('button', { class: 'plain', onclick: () => { asks.hidden = false; change.remove() } }, answer.corrected ? 'Change what I said' : 'Egret misread this')
+      asks.hidden = true
+      controls = [h('div', { class: 'row' }, change, undo), asks]
+    }
+    const words = answer.expectedBox !== null
+    const card = h('div', { class: 'answer' },
+      h('div', { class: 'row ends' }, h('div', { title: answer.key }, alone && h('span', { class: 'quiet' }, `Paper ${paper.label} · `), h('strong', {}, answer.prompt)),
+        h('span', { class: `tag status-${answer.status}` }, MARKS[answer.status][1], answer.earned != null && ` · ${answer.earned} of ${answer.points}`)),
+      // The right answer always stands beside the handwriting, so the two are compared at a glance.
+      h('div', { class: 'beside' }, seen(paper, answer), h('div', { class: `right-answer${words ? ' words' : ''}` }, h('small', {}, 'Right answer'), h('strong', {}, right(answer)))),
+      h('div', { class: 'row' }, h('span', { class: 'quiet' }, wasRead && `Read as ${wasRead}`, answer.corrected && ` · You said: ${answer.said === '' ? 'nothing' : answer.kind === 'numeric' ? answer.said : ticked(answer, answer.said)}`)),
+      controls, said)
+    return card
+  }
+
+  /** The numbers the reader read but was not sure of, in groups by what it read. The instructor looks over a group
+   * beside each paper's right answer, takes the tick off any that say something else, and says of the rest in one step
+   * that they say what was read. Each is recorded as that answer's own correction, and then stands in its place as a card. */
+  function checkSheet(waiting) {
+    const groups = new Map()
+    for (const [paper, answer] of waiting) groups.set(answer.reading.text, [...(groups.get(answer.reading.text) ?? []), [paper, answer]])
+    return [...groups.keys()].sort((a, b) => Number(a) - Number(b) || a.localeCompare(b)).map(text => {
+      // Those whose reading the quiz's rules grade as wrong come first: there a slip of the eye would cost a student.
+      const members = groups.get(text).sort(([, a], [, b]) => (a.readRight === true) - (b.readRight === true))
+      const ticks = [], count = h('span', { class: 'quiet' }), said = h('span')
+      // The button can be pressed only while a tile of the group is ticked; a group with no tile left has none.
+      const say = () => {
+        count.textContent = ticks.length ? `${ticks.filter(tick => tick.box.checked).length} of ${ticks.length} ticked` : 'none left here'
+        confirm.disabled = !ticks.some(tick => tick.box.checked)
+        confirm.hidden = !ticks.length
+      }
+      const confirm = h('button', { class: 'primary', onclick: doing(said, async () => {
+        const chosen = ticks.filter(tick => tick.box.checked), papers = new Map()
+        for (const { paper, answer } of chosen) papers.set(paper, { ...(papers.get(paper) ?? {}), [answer.key]: text })
+        // Paper by paper, each sent with the state the one before it left.
+        let fresh = null
+        for (const [paper, corrections] of papers) fresh = await save(paper, { corrections })
+        sayPoints(fresh)
+        for (const tick of chosen) {
+          ticks.splice(ticks.indexOf(tick), 1)
+          tick.tile.replaceWith(answerCard(...asNow(fresh, tick.paper, tick.answer)))
+        }
+      }, () => say()) }, members.length === 1 ? `It says ${text}` : `The ticked ones say ${text}`)
+      const tiles = members.map(([paper, answer]) => {
+        const box = h('input', { type: 'checkbox', checked: true }), tick = { box, paper, answer }
+        ticks.push(tick)
+        tick.tile = h('div', { class: 'tile' },
+          h('label', { class: 'row' }, box, h('span', {}, `Paper ${paper.label}`),
+            h('span', { class: `tag ${answer.readRight ? 'status-correct' : 'status-wrong'}` }, answer.readRight ? 'would be right' : 'would be wrong')),
+          h('div', { class: 'quiet' }, answer.prompt),
+          h('div', { class: 'beside' }, seen(paper, answer), h('div', { class: 'right-answer' }, h('small', {}, 'Right answer'), h('strong', {}, right(answer)))),
+          h('div', { class: 'row' }, h('span', { class: 'quiet' }, sure(answer.reading)),
+            // Said to be something else, it leaves the group and is said by itself.
+            h('button', { onclick: () => { aside.add(`${paper.number}:${answer.key}`); ticks.splice(ticks.indexOf(tick), 1); tick.tile.replaceWith(answerCard(paper, answer)); say(); atRisk() } }, 'Something else')))
+        box.addEventListener('change', () => { tick.tile.classList.toggle('off', !box.checked); say() })
+        return tick.tile
+      })
+      say()
+      return h('div', {}, h('div', { class: 'row group' }, h('span', {}, 'Egret read ', h('strong', {}, text)), count, confirm, said), h('div', { class: 'sheet' }, tiles))
+    })
+  }
+
+  /** What was read of a paper's name, and the name from the list to put in its box, if Egret suggests one. */
+  const nameRead = (names, roster, paper) => {
+    const guess = names.names[paper.number], read = paper.nameRead
+    // What was read stays shown also once the paper has a name; a suggestion is for a paper that has none.
+    return { suggested: guess && guess.match ? guess.match : '', said: read === null ? paper.name ? '' : 'Egret has not read this name.' : read === '' ? 'Egret found nothing it could read here.'
+      : `Read as “${read}”.` + (paper.name || !guess ? '' : guess.match ? ` Suggested from your list: ${guess.match}.` : roster.length ? ' No name on your list is exactly this.' : ' There is no roster.txt to suggest a name from.') }
+  }
+  // Each paper's name box on the screen and the line under it, by paper number, for names read while the screen is open.
+  const nameParts = new Map()
+  /** The place a paper's name is set, the only one on the screen: among the names to set, or in the paper itself when
+   * it had a name already or has no page scanned. A paper has no name until the instructor sets one. What was read is
+   * shown as read; a name from the list is put in the box only when Egret suggests one, to accept or change. */
+  function nameOf(paper) {
+    const was = nameRead(view.names, view.roster, paper), said = h('span')
+    // The box offers no names as the instructor types: a name is suggested only as Egret read it.
+    const input = h('input', { type: 'text', value: paper.name || was.suggested, placeholder: 'Student name', 'aria-label': `The name on paper ${paper.label}`, 'data-paper': paper.number, ...TYPED })
+    const under = h('div', { class: 'quiet' }, paper.scanned ? was.said : null)
+    nameParts.set(paper.number, { input, under, read: paper.nameRead !== null })
+    // A name is set by its button alone: the Enter key also serves a keyboard that composes characters, and is left to it.
+    const set = doing(said, async () => {
+      // The name sent is the name then shown.
+      const name = input.value.trim()
+      if (!name) throw new Error('Type the name first.')
+      const fresh = await save(paper, { name })
+      lines.get(paper.number).who.textContent = name
+      // The box then holds the name as it was saved, the spaces around it gone.
+      input.value = input.defaultValue = name
+      // With a name set, what is said of the names is read again: this paper is no longer one whose name waits to be read.
+      const now = fresh.papers.find(one => one.number === paper.number)
+      if (now.scanned) under.textContent = nameRead(fresh.names, fresh.roster, now).said
+      waitingNames(fresh)
+      sayPoints(fresh)
+      return h('span', { class: 'good' }, 'Saved')
+    })
+    // Among the names to add, each row says which paper it is of; in a paper of its own, that stands on the paper's line.
+    return h('div', { class: 'name' }, unnamed(paper) ? h('span', { class: 'quiet of' }, `Paper ${paper.label}`) : null, paper.scanned ? h('div', { class: 'seen' }, picture(paper, view.namePicture, paper.nameScan, 'the name as written')) : null,
+      h('div', { class: 'row' }, input, h('button', { class: paper.name ? null : 'primary', onclick: set }, 'Save name'), said), under)
+  }
+  const unnamed = paper => paper.scanned && !paper.name
+  /** One paper on one line: its name, what each answer came to and its points. Opened, it shows its answers that were
+   * not waiting when the screen was read; those that were stand above, to be checked. */
+  function paperLine(paper) {
+    const line = { who: h('span', {}, paper.name || 'No name yet'), marks: h('div', { class: 'marks' }, marks(paper)), points: h('span', { class: 'points' }, points(paper)) }
+    lines.set(paper.number, line)
+    const here = paper.answers.filter(answer => answer.status !== 'check' && answer.status !== 'missing'), above = paper.answers.filter(answer => answer.status === 'check').length
+    return h('details', { class: 'paper' }, h('summary', {}, h('span', { class: 'who' }, line.who, h('span', { class: 'quiet' }, paper.label)), line.marks, line.points),
+      h('div', { class: 'inside' },
+        unnamed(paper) ? null : nameOf(paper),
+        above ? h('p', { class: 'quiet' }, `${plural(above, 'answer', 'answers')} of this paper ${above === 1 ? 'is' : 'are'} in the list at the top of this page.`) : null,
+        paper.unscanned.length ? h('p', { class: 'quiet' }, `Not scanned: page ${paper.unscanned.join(', ')}.`) : null,
+        here.map(answer => answerCard(paper, answer, false))))
+  }
+
+  const scanned = view.papers.filter(paper => paper.scanned)
+  const waiting = scanned.flatMap(paper => paper.answers.filter(answer => answer.status === 'check').map(answer => [paper, answer]))
+  // A number that was read can be confirmed with others read the same; anything else is said one at a time.
+  const together = ([, answer]) => answer.kind === 'numeric' && answer.reading && answer.reading.state === 'read'
+  const grouped = waiting.filter(together), single = waiting.filter(pair => !together(pair))
+  const namesSaid = h('span'), unread = h('span')
+  const waitingNames = from => {
+    unread.textContent = from.names.waiting ? `Egret can try to read ${from.names.waiting === 1 ? 'one name' : `${from.names.waiting} names`} for you to confirm.` : ''
+    readButton.hidden = !from.names.waiting
+  }
+  const readButton = h('button', { onclick: doing(namesSaid, async () => {
+      // The first time, the name reader's model is fetched from huggingface.co; nothing is sent. What is read is shown
+      // under each paper that has no name yet, and a suggestion is put in its box only if nothing has been typed there.
+      const names = await send('/api/names', 'POST', { printings: [code], state }), fresh = kept(names.view)
+      for (const paper of fresh.papers) {
+        const part = nameParts.get(paper.number)
+        if (!part) continue
+        const was = nameRead(fresh.names, fresh.roster, paper)
+        if (paper.scanned) part.under.textContent = was.said
+        // A suggestion is put in the box of a paper whose name box was read just now, and only if nothing is typed there:
+        // a box whose reading the screen already showed is left as the instructor has it, emptied or not.
+        if (!part.read && paper.nameRead !== null && was.suggested && !paper.name && part.input.value === '') part.input.value = part.input.defaultValue = was.suggested
+        part.read = paper.nameRead !== null
+      }
+      // The line counts the name boxes that can be read and have not been; with none, there is nothing for the button to do.
+      waitingNames(fresh)
+      return names.lines.map(line => h('div', { class: /NOT READ|has not been scanned/.test(line) ? 'error' : '' }, line))
+    }) }, 'Read the names')
+  const readNames = h('p', { class: 'row' }, unread, readButton, namesSaid)
+  waitingNames(view)
+  const toName = view.papers.filter(unnamed)
+  all.append(...[
+    waiting.length ? h('section', { class: 'panel' }, h('h2', {}, 'Answers to check'),
+      h('p', { class: 'quiet' }, 'Egret was not sure what is written here. Say what you see, and it does the grading.'),
+      grouped.length ? h('p', { class: 'quiet' }, 'Answers it read as the same number are together. Untick any that say something else, then confirm the rest in one go.') : null,
+      grouped.length ? checkSheet(grouped) : null,
+      h('div', {}, single.map(([paper, answer]) => answerCard(paper, answer)))) : null,
+    toName.length ? h('section', { class: 'panel' }, h('h2', {}, 'Names to add'),
+      readNames,
+      h('div', {}, toName.map(nameOf))) : null,
+    h('section', { class: 'panel' }, h('h2', {}, 'Papers'),
+      scanned.length ? null : h('p', { class: 'quiet' }, 'None has been scanned yet. Read the scans on the first page.'),
+      h('div', {}, view.papers.map(paperLine)))].filter(Boolean))
+  sayPoints(view)
+  return { nodes: [
+    h('p', { class: 'row ends' }, h('a', { href: '#' }, '← All papers'), again('Reload')),
+    h('h1', {}, view.printing.title),
+    h('div', { class: 'quiet' }, `Code ${code}`),
+    facts,
+    h('p', { class: 'row' }, h('a', { class: 'button', href: linked(`/api/printings/${code}/grades.csv`), download: `${code}-grades.csv` }, 'Download the grades (CSV)'),
+      h('a', { class: 'button', href: linked(`/files/printings/${code}/papers.pdf`), target: '_blank' }, 'Open the papers (PDF)')),
+    risk,
+    stale,
+    all] }
+}
+
+/** A button that reads its screen anew from the folder, for a quiz added or changed since. What is entered on the
+ * screen is cleared by that: the button's title says so, and so does a printing's screen while anything is. */
+const again = label => h('button', { class: 'plain', onclick: () => show(true), title: 'What is entered on this screen is cleared.' }, label)
+
+/** Shows the screen the address asks for: the first screen, or a printing's. The first screen once read is kept as
+ * it is, with all that is entered on it, and shown as it was when it is come back to, or asked for again as by the
+ * link at the top; only its own button reads it anew, and `shown` brings up to date what on it changes by itself. A
+ * printing's screen is read anew each time. While a screen is read the page says so; one still being read when
+ * another is asked for is not shown. */
+let asked = 0, showing = null, kept = null
+async function show(anew = false) {
+  // The view, and after the first slash the whole of what it is asked for.
+  const [named, ...rest] = location.hash.slice(1).split('/'), view = named === 'p' ? `p/${rest.join('/')}` : 'home'
+  if (view === showing && !anew) return
+  const mine = ++asked
+  showing = view
+  // The kept first screen is of the run it was read on. When that run no longer answers, it is not shown.
+  if (view === 'home' && !anew && kept && !await answering().then(() => true, () => false)) kept = null
+  if (mine !== asked) return
+  let screen = view === 'home' && !anew ? kept : null
+  if (!screen) {
+    app.replaceChildren(h('p', { class: 'quiet' }, 'Reading…'))
+    try {
+      screen = await (view === 'home' ? home() : printing(view.slice(2)))
+      screen.nodes = screen.nodes.flat(Infinity).filter(child => child != null && child !== false)
+      if (view === 'home') kept = screen
+    } catch (error) {
+      if (view === 'home') kept = null
+      screen = { nodes: [h('p', { class: 'error' }, error.message), h('p', { class: 'row' }, h('a', { href: '#' }, '← All papers'), h('button', { onclick: () => show(true) }, 'Read it again'))] }
+    }
+  }
+  if (mine !== asked) return
+  onDrop = screen.drop ?? null
+  app.replaceChildren(...screen.nodes)
+  if (screen.shown) void screen.shown()
+}
+addEventListener('hashchange', () => show())
+show()
+</script>
+</body>
+</html>

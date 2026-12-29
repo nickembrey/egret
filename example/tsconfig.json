@@ -1,0 +1,16 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
+    "baseUrl": ".."
+  },
+  "include": [
+    "*.ts",
+    "../tests/example-worker.test.ts",
+    "../src/types.d.ts"
+  ]
+}
