@@ -1,1 +1,3 @@
 commit.txt export-subst
+# Kept to the byte: no change of line ends in the name reader's description.
+models/** -text

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
-import { mkdtemp, readFile, readdir, rename, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
+import { readFile, readdir, rename, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import test from 'node:test'
+import { createCanvas, GlobalFonts } from '@napi-rs/canvas'
 import type { Gray } from '../src/image'
 import { readFiles } from '../src/commands'
-import { characters, forgetNameReader, nameReader, namesReport, nameSuggestions, readNames, spell, writingOf, NAME_MODEL } from '../src/names'
+import { characters, nameReader, namesReport, nameSuggestions, readNames, spell, writingOf } from '../src/names'
 import { createPrinting, printingFolder } from '../src/printing'
 import { NAME_CROP, gradePrinting, gradesCsv, loadResults, readScan, updatePaper } from '../src/results'
 import { matchRoster } from '../src/roster'
@@ -101,87 +101,39 @@ test('the writing is cut out of the name box without the box\'s outline, and an 
   assert.deepEqual([writingOf(nameBox([[100, 50, 400, 2]]))!.width, writingOf(nameBox([[100, 50, 400, 2]]))!.height], [400, 2])
 })
 
-const missingPackage = () => Promise.reject(Object.assign(new Error("Cannot find package 'onnxruntime-web' imported from Egret"), { code: 'ERR_MODULE_NOT_FOUND' }))
-const sha = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')
-/** A small stand-in for the published model: two files with their true sizes and sums. */
-const DESCRIPTION = Buffer.from(['PostProcess:', '  character_dict:', '  - A', '  - d', '  - a', ''].join('\n')), WEIGHTS = Buffer.from('stand-in weights')
-const SMALL = { repository: 'made-up/model', revision: 'abc123', megabytes: 1,
-  files: [{ name: 'inference.onnx', bytes: WEIGHTS.length, sha256: sha(WEIGHTS) }, { name: 'inference.yml', bytes: DESCRIPTION.length, sha256: sha(DESCRIPTION) }] }
-const serve = (asked: string[]) => (url: string) => {
-  asked.push(url)
-  const bytes = url.endsWith('.yml') ? DESCRIPTION : WEIGHTS
-  return Promise.resolve({ ok: true, status: 200, arrayBuffer: () => Promise.resolve(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length) as ArrayBuffer) })
+/** A name printed in the name box, in the font Egret sets its papers in. */
+function printed(name: string): Gray {
+  GlobalFonts.registerFromPath(createRequire(import.meta.url).resolve('dejavu-fonts-ttf/ttf/DejaVuSans.ttf'), 'Printed')
+  const box = nameBox([]), canvas = createCanvas(box.width, box.height), context = canvas.getContext('2d')
+  context.fillStyle = 'white'
+  context.fillRect(0, 0, box.width, box.height)
+  context.fillStyle = 'black'
+  context.font = '40px Printed'
+  context.fillText(name, 60, 66)
+  const drawn = context.getImageData(0, 0, box.width, box.height).data
+  return { ...box, data: box.data.map((paper, at) => Math.min(paper, drawn[at * 4]!)) }
 }
-/** A stand-in for the runtime that writes "Ada" whatever it is shown, and notes what it was shown. */
-const runtime = (shown: Array<{ dims: number[]; darkest: number }>) => () => Promise.resolve({
-  env: { wasm: {} },
-  Tensor: class { constructor(public type: string, public data: Float32Array, public dims: number[]) {} },
-  InferenceSession: { create: (model: Uint8Array) => {
-    assert.ok(Buffer.from(model).equals(WEIGHTS))
-    return Promise.resolve({ inputNames: ['x'], run: (feeds: Record<string, unknown>) => {
-      const tensor = feeds.x as { data: Float32Array; dims: number[] }
-      shown.push({ dims: tensor.dims, darkest: Math.min(...tensor.data) })
-      // Steps A, d, a over the five outputs: none, A, d, a, space.
-      const scores = new Float32Array(3 * 5); [1, 2, 3].forEach((choice, step) => { scores[step * 5 + choice] = 1 })
-      return Promise.resolve({ out: { data: scores, dims: [1, 3, 5] } })
-    } })
-  } },
-} as never)
 
-test('the model is fetched once, checked and kept, a file that is not it is never written over, and the picture reaches the model as it asks', async () => {
-  const folder = await mkdtemp(join(tmpdir(), 'egret-model-')), asked: string[] = [], shown: Array<{ dims: number[]; darkest: number }> = []
-  forgetNameReader()
-  const reader = await nameReader({ folder, model: SMALL, fetch: serve(asked), runtime: runtime(shown) })
-  // Both of the model's files are asked for, at its fixed revision, and nothing else.
-  assert.deepEqual(asked, ['https://huggingface.co/made-up/model/resolve/abc123/inference.onnx', 'https://huggingface.co/made-up/model/resolve/abc123/inference.yml'])
-  assert.deepEqual((await readdir(folder)).sort(), ['inference.onnx', 'inference.yml'])
-  // Writing is shown to the model 48 high and at least 320 wide in three planes, dark as -1; an empty box is not shown to it at all.
-  assert.equal(await reader(nameBox([[100, 40, 60, 20], [240, 40, 60, 20]])), 'Ada')
-  assert.deepEqual(shown.map(tensor => tensor.dims), [[1, 3, 48, 408]])
-  assert.ok(shown[0]!.darkest < -0.7)
+test('the model that comes with Egret reads the name in a name box, and nothing where nothing is written', async () => {
+  const reader = await nameReader()
+  assert.equal(await reader(printed('Ada Example')), 'Ada Example')
+  assert.equal(await reader(printed("Renée O'Connor")), "Renée O'Connor")
   assert.equal(await reader(nameBox([])), '')
-  // A line far too long and thin to be a name is nothing that can be read, and costs the model no time.
+  // A line far too long and thin to be a name is nothing that can be read.
   assert.equal(await reader(nameBox([[20, 50, 700, 4]])), '')
-  assert.equal(shown.length, 1)
-  // The saved copy is used the next time without asking the network.
-  forgetNameReader()
-  await nameReader({ folder, model: SMALL, fetch: () => Promise.reject(new Error('the network was asked')), runtime: runtime(shown) })
-  // A file of the model's name that is not the published file is someone's own: it is left as it is, nothing is
-  // fetched over it, and the reason is said.
-  await writeFile(join(folder, 'inference.onnx'), 'my own weights')
-  forgetNameReader()
-  asked.length = 0
-  await assert.rejects(nameReader({ folder, model: SMALL, fetch: serve(asked), runtime: runtime(shown) }), /inference\.onnx is there and is not the name reader's published inference\.onnx; move it away, or set EGRET_MODELS/)
-  assert.deepEqual([asked, await readFile(join(folder, 'inference.onnx'), 'utf8'), (await readdir(folder)).sort()], [[], 'my own weights', ['inference.onnx', 'inference.yml']])
-  forgetNameReader()
+  assert.equal(await nameReader(), reader, 'the model is loaded once and kept')
 })
 
-test('without the name reader a scan is read as before, the reason is said, and names are typed by hand', async () => {
+/** A name reader that does not load. */
+const broken = () => Promise.reject(new Error('bad wasm'))
+
+test('when the name reader does not load a scan is read as before, the reason is said, and names are typed by hand', async () => {
   const data = await sampleData()
   const printing = await createPrinting(data, { title: 'Sample', parts: [{ quiz: 'sample-quiz' }], copies: 1, duplex: false })
   const [first] = await pagesOf(await readFile(join(printingFolder(data, printing.code), 'papers.pdf')))
   assert.deepEqual((await readScan(data, pngOf(first!.gray), 'page-1.png')).map(page => page.error), [undefined])
-  forgetNameReader()
 
-  // The optional runtime package is not installed.
-  const absent = await readNames(data, [printing.code], () => nameReader({ runtime: missingPackage }))
-  assert.deepEqual([absent.read, absent.empty, absent.waiting], [0, 0, 1])
-  assert.match(absent.unavailable!, /name reader is not available.*onnxruntime-web, is not installed.*npm install/)
-  // The package is there and does not load: that is said as it is, not as a package to install.
-  const broken = await readNames(data, [printing.code], () => nameReader({ runtime: () => Promise.reject(new Error('bad wasm')) }))
-  assert.match(broken.unavailable!, /its runtime \(onnxruntime-web\) did not load: bad wasm/)
-
-  // The package is there but the model cannot be fetched: nothing is kept, and the next try starts afresh.
-  const folder = await mkdtemp(join(tmpdir(), 'egret-model-')), asked: string[] = []
-  const offline = (url: string) => { asked.push(url); return Promise.reject(Object.assign(new TypeError('fetch failed'), { cause: new Error('getaddrinfo ENOTFOUND huggingface.co') })) }
-  const unreachable = await readNames(data, [printing.code], () => nameReader({ folder, fetch: offline, runtime: () => Promise.resolve({} as never) }))
-  assert.match(unreachable.unavailable!, /model \(77 MB, fetched once from huggingface\.co.*could not be fetched: fetch failed \(getaddrinfo ENOTFOUND huggingface\.co\)/)
-  // The only thing asked of the network is the published model file, at its fixed revision.
-  assert.deepEqual(asked, [`https://huggingface.co/${NAME_MODEL.repository}/resolve/${NAME_MODEL.revision}/inference.onnx`])
-  const wrong = await readNames(data, [printing.code], () => nameReader({ folder, runtime: () => Promise.resolve({} as never),
-    fetch: () => Promise.resolve({ ok: true, status: 200, arrayBuffer: () => Promise.resolve(new ArrayBuffer(12)) }) }))
-  assert.match(wrong.unavailable!, /not the file that was published; nothing was kept/)
-  assert.deepEqual(await readdir(folder), [])
+  assert.deepEqual(await readNames(data, [printing.code], broken), { read: 0, empty: 0, waiting: 1, unscanned: [], unavailable: 'the name reader did not load: bad wasm', problems: [] })
 
   // The paper still waits for its name box to be read; it has no name and no guess, and its answers were read all the same.
   assert.deepEqual(await nameSuggestions(data, printing.code), { names: {}, waiting: 1, empty: 0, unscanned: 0 })
@@ -192,7 +144,7 @@ test('without the name reader a scan is read as before, the reason is said, and 
   await updatePaper(data, printing.code, 1, { name: 'Ada Example' })
   assert.equal((await gradePrinting(data, printing.code)).papers[0]!.name, 'Ada Example')
   // A named paper is not read, so the reader is not even asked for.
-  assert.deepEqual(await readNames(data, [printing.code], () => nameReader({ runtime: missingPackage })), { read: 0, empty: 0, waiting: 0, unscanned: [], problems: [] })
+  assert.deepEqual(await readNames(data, [printing.code], broken), { read: 0, empty: 0, waiting: 0, unscanned: [], problems: [] })
   assert.deepEqual(await nameSuggestions(data, printing.code), { names: {}, waiting: 0, empty: 0, unscanned: 0 })
 })
 
@@ -313,13 +265,13 @@ test('the read command reads the names of the printings it has just scanned, say
   await updatePaper(data, printing.code, 1, { name: '' })
   const without = await readFiles(data, [file], { names: false, load: () => Promise.reject(new Error('the reader was asked for')) })
   assert.deepEqual(without, { out: lines, problems: [] })
-  // When the reader cannot be had the scans are still recorded and said, with the reason for the names.
-  const none = await readFiles(data, [file, join(data, 'gone.pdf')], { names: true, load: missingPackage as never })
+  // When the reader does not load the scans are still recorded and said, with the reason for the names.
+  const none = await readFiles(data, [file, join(data, 'gone.pdf')], { names: true, load: broken })
   assert.deepEqual(none.out.slice(0, 2), lines)
-  assert.match(none.out[3]!, /^names: NOT READ \(1\): the name reader is not available: /)
+  assert.equal(none.out[3], 'names: NOT READ (1): the name reader did not load: bad wasm')
   assert.deepEqual(none.problems, ['1 name was not read; --no-names reads scans without them', '1 page or file was not read'])
-  // Names not read fail the command by themselves: the reader missing, or one paper's name box not read.
-  const nameless = await readFiles(data, [file], { names: true, load: missingPackage as never })
+  // Names not read fail the command by themselves: the reader not loading, or one paper's name box not read.
+  const nameless = await readFiles(data, [file], { names: true, load: broken })
   assert.deepEqual([nameless.out.length, nameless.problems], [3, ['1 name was not read; --no-names reads scans without them']])
   const unreadable = await readFiles(data, [file], { names: true, load: () => Promise.resolve(() => Promise.reject(new Error('the picture is damaged'))) })
   assert.deepEqual([unreadable.out[2], unreadable.problems], [`names: NOT READ: ${printing.code}-001: the picture is damaged`, ['1 name was not read; --no-names reads scans without them']])
@@ -339,6 +291,6 @@ test('the read command says how many names were read, which boxes were empty, wh
     ['names: ABCD-002: page 1, which has its name box, has not been scanned'])
   assert.deepEqual(namesReport({ read: 2, empty: 1, waiting: 1, unscanned: [], problems: ['ABCD-003: the picture could not be opened'] }),
     ['names: 2 read, as suggestions; a paper has a name once you set it', 'names: 1 name box holds nothing that could be read', 'names: NOT READ: ABCD-003: the picture could not be opened'])
-  assert.deepEqual(namesReport({ read: 0, empty: 2, waiting: 3, unscanned: [], unavailable: 'the name reader is not available: its runtime is not installed', problems: [] }),
-    ['names: 2 name boxes hold nothing that could be read', 'names: NOT READ (3): the name reader is not available: its runtime is not installed'])
+  assert.deepEqual(namesReport({ read: 0, empty: 2, waiting: 3, unscanned: [], unavailable: 'the name reader did not load: bad wasm', problems: [] }),
+    ['names: 2 name boxes hold nothing that could be read', 'names: NOT READ (3): the name reader did not load: bad wasm'])
 })

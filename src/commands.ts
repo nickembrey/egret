@@ -41,7 +41,7 @@ export async function readFiles(data: string, files: readonly string[], options:
     try {
       const outcome = await readNames(data, [...printings], options.load)
       out.push(...namesReport(outcome))
-      // Names asked for and not read fail the command, as a page not read does: the reader not to be had, a box
+      // Names asked for and not read fail the command, as a page not read does: the reader not loading, a box
       // not read, or a paper whose page with the name box has not been scanned.
       const unread = outcome.problems.length + outcome.unscanned.length + (outcome.unavailable ? outcome.waiting : 0)
       if (unread) problems.push(`${unread} name${unread === 1 ? ' was' : 's were'} not read; --no-names reads scans without them`)

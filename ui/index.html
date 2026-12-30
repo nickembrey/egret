@@ -1078,8 +1078,8 @@ async function printing(code) {
     readButton.hidden = !from.names.waiting
   }
   const readButton = h('button', { onclick: doing(namesSaid, async () => {
-      // The first time, the name reader's model is fetched from huggingface.co; nothing is sent. What is read is shown
-      // under each paper that has no name yet, and a suggestion is put in its box only if nothing has been typed there.
+      // What is read is shown under each paper that has no name yet, and a suggestion is put in its box only if nothing
+      // has been typed there.
       const names = await send('/api/names', 'POST', { printings: [code], state }), fresh = kept(names.view)
       for (const paper of fresh.papers) {
         const part = nameParts.get(paper.number)

@@ -194,7 +194,7 @@ export async function route(data: string, page: Buffer, run: string, load: (() =
     }))
   }
   // Reads the name boxes of the printings named that have no name yet, as the read command does. A name read is a
-  // suggestion; when the reader cannot be had, the answer says why.
+  // suggestion; when the reader does not load, the answer says why.
   if (path[1] === 'names' && path.length === 2 && method === 'POST') {
     const { printings: asked, state, ...more } = await input(request), known = await existingPrintings(data)
     if (Object.keys(more).length || !Array.isArray(asked) || !asked.length || !asked.every(code => typeof code === 'string' && known.includes(code))) refuse('name the printings whose names to read')

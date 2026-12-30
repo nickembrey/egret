@@ -16,11 +16,14 @@ reader. The sets themselves are not in this repository.
 | [Optical Recognition of Handwritten Digits](https://archive.ics.uci.edu/dataset/80) | E. Alpaydin and C. Kaynak | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [Semeion Handwritten Digit](https://archive.ics.uci.edu/dataset/178) | Semeion Research Center of Sciences of Communication, Rome, and Tattile, Mairano | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
-## What Egret fetches
+## The name reader
 
-- The name reader is PaddlePaddle's
-  [PP-OCRv6 medium recognizer](https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_rec_onnx),
-  under Apache-2.0. Egret fetches it when it first reads a name.
-- `npm ci` installs the packages that `package-lock.json` names, with the licence
-  each declares. The papers are set in the DejaVu fonts, which one of them brings
-  with its licence.
+`models/name-reader` holds PaddlePaddle's
+[PP-OCRv6 medium recognizer](https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_rec_onnx),
+unchanged, under [Apache-2.0](models/name-reader/LICENSE).
+
+## Packages
+
+`npm ci` installs the packages that `package-lock.json` names, with the licence
+each declares. The papers are set in the DejaVu fonts, which one of them brings
+with its licence.

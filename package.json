@@ -24,6 +24,7 @@
     "fontkit": "^3.0.0",
     "jsqr": "^1.4.0",
     "micromark-util-decode-string": "^2.0.1",
+    "onnxruntime-web": "^1.31.1",
     "pdfjs-dist": "^6.5.438",
     "pdfkit": "^0.21.0",
     "qrcode": "^1.5.4",
@@ -48,8 +49,5 @@
     "path-browserify": "^1.0.1",
     "readable-stream": "^4.8.0",
     "typescript": "^5.9.3"
-  },
-  "optionalDependencies": {
-    "onnxruntime-web": "^1.31.1"
   }
 }

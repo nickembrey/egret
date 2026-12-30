@@ -27,7 +27,7 @@ const result = await build({
   target: 'node22',
   sourcemap: true,
   // Packages with native code or data files stay outside the bundle.
-  external: ['@napi-rs/canvas', 'pdfjs-dist', 'pdfkit', 'fontkit', 'dejavu-fonts-ttf'],
+  external: ['@napi-rs/canvas', 'pdfjs-dist', 'pdfkit', 'fontkit', 'dejavu-fonts-ttf', 'onnxruntime-web'],
   banner: { js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);" },
   logLevel: 'warning',
   write: false,

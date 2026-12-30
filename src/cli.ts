@@ -5,7 +5,6 @@ import { parseArgs } from 'node:util'
 import { pdfPages } from './pdf'
 import { examRequest, headingLines, readFiles, regradeSaid } from './commands'
 import { readable } from './folder'
-import { modelFolder, NAME_MODEL } from './names'
 import { createPrinting, existingPrintings, listQuizSlugs, loadQuiz, printingFolder, type Printing } from './printing'
 import { gradePrinting, gradesCsv } from './results'
 import { serve } from './server'
@@ -50,10 +49,7 @@ Run from the egret folder after npm ci and npm run build:
 
   --data <folder>   where quizzes and printings are kept (default: egret-data in your home folder)
 
-Names are read by a model that runs on this computer, as suggestions for you to confirm. It needs the optional
-package onnxruntime-web, and fetches its model (${NAME_MODEL.megabytes} MB, from huggingface.co) once into
-${modelFolder()}
-(set EGRET_MODELS to keep it elsewhere). Without either, no names are read.
+Names are read by a model that comes with Egret and runs on this computer, as suggestions for you to confirm.
 `
 
 /** Tells the starter, which runs this program under it. */
