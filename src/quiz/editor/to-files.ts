@@ -2,12 +2,12 @@
 import type { WrittenQuizValues } from '../../praxis/written-quiz-values.js'
 import type { QuizFiles } from '../files'
 import { PLAIN_NUMBER, VALUE_NAME } from '../notation'
-import type { Part, QuizForm } from './form'
+import type { FormPart, QuizForm } from './form'
 import { standsAsChoice, standsAsPrompt } from './from-files'
 
 /** Writes a form as a quiz's files. What a form leaves out or gets wrong is written as it is, and
  * is said when the quiz is checked: a quiz half written is kept like any other. */
-export function write(slug: string, form: QuizForm, before: QuizFiles | null): QuizFiles {
+export function filesFromForm(slug: string, form: QuizForm, before: QuizFiles | null): QuizFiles {
   const drawn =
     form.values.length > 0 ||
     form.questions.some(
@@ -37,7 +37,7 @@ export function write(slug: string, form: QuizForm, before: QuizFiles | null): Q
   const questions: WrittenQuizValues['questions'] = {}
   const taken = new Set(variables.map(one => one.name))
   const body: string[] = []
-  const parts = (list: Part[]) => {
+  const parts = (list: FormPart[]) => {
     for (const one of list) {
       if (one.text.trim()) {
         body.push(one.kind === 'text' ? one.text.replace(/^\s*\n|\s+$/g, '') : fenced(one))
@@ -152,7 +152,7 @@ const plainWords = (words: string, otherwise: string) =>
     .replace(/\s+/g, ' ')
     .trim() || otherwise
 
-function fenced({ text, lang }: Part): string {
+function fenced({ text, lang }: FormPart): string {
   const longest = Math.max(2, ...(text.match(/^\s*`{3,}/gm) ?? []).map(run => run.trim().length))
   const fence = '`'.repeat(longest + 1)
   return `${fence}${lang ?? ''}\n${text.replace(/\n+$/, '')}\n${fence}`

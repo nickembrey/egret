@@ -25,17 +25,17 @@ export const RIGHT = 558
 
 export const BOTTOM = 730
 
-export const WIDTH = RIGHT - LEFT
+export const TEXT_WIDTH = RIGHT - LEFT
 
 export const TOP = 100
 
-export const BODY = 10.5
+export const TEXT_SIZE = 10.5
 
-export const CODE = 9
+export const CODE_SIZE = 9
 
-export const CODE_LINE = 11.6
+export const CODE_LINE_HEIGHT = 11.6
 
-export const CELL = [24, 34] as const
+export const CELL_SIZE = [24, 34] as const
 
 export const CELL_GAP = 4
 

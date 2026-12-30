@@ -82,7 +82,7 @@ function lettersOff(read: string[], name: string): number {
  * most two for every five letters read and every other student is further away. With a lower limit,
  * handwriting that is read badly is often nobody's; with a higher one, a name that is not on the
  * list is often somebody's. */
-export function matchRoster(text: string, roster: readonly string[]): string | null {
+export function matchStudent(text: string, roster: readonly string[]): string | null {
   const read = nameWords(text)
   const words = (name: string[]) => [...name].sort().join(' ')
   if (!read.length) return null

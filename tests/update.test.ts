@@ -7,10 +7,10 @@ import test, { type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { zipSync } from 'fflate'
 import { sampleData } from './support'
-import { readable } from '../src/storage/data-folder'
-import { copyNamed } from '../src/update/github'
+import { refuseNewerFolder } from '../src/storage/data-folder'
+import { parseCopyName } from '../src/update/github'
 import { updater } from '../src/update/updater'
-import { chosen, FIRST } from '../src/update/versions'
+import { readChosenVersion, FIRST } from '../src/update/versions'
 import { serve } from '../src/web/server'
 
 // Updating is tested against a stand-in for GitHub that answers in place of `fetch`, with small
@@ -174,7 +174,7 @@ test('a branch is fetched, built and checked beside the running version, and the
   )
   await updates.usable(sha('a'))
   // It is not used until it is asked for, and one built already is not fetched again.
-  assert.deepEqual(await chosen(first), { current: FIRST, previous: null })
+  assert.deepEqual(await readChosenVersion(first), { current: FIRST, previous: null })
   await updates.prepare(COPY, 'a/b', sha('a'))
   assert.equal(asked.filter(path => path.includes('zipball')).length, 1)
   assert.deepEqual(await whole(data), before)
@@ -304,7 +304,7 @@ test('a copy is named by its owner and name, or its address, and by nothing else
     'https://github.com/a/b.git',
     'https://github.com/a/b/',
   ]) {
-    assert.equal(copyNamed(said), 'a/b', said)
+    assert.equal(parseCopyName(said), 'a/b', said)
   }
   for (const said of [
     '',
@@ -320,15 +320,15 @@ test('a copy is named by its owner and name, or its address, and by nothing else
     '-a/b',
     'a b/c',
   ]) {
-    assert.throws(() => copyNamed(said), /owner\/name/, said)
+    assert.throws(() => parseCopyName(said), /owner\/name/, said)
   }
 })
 
 test('a data folder that needs a later Egret is refused, and one that names no need is read', async () => {
   const data = await sampleData()
-  await readable(data)
+  await refuseNewerFolder(data)
   await writeFile(join(data, 'folder.json'), '{"needs":1}')
-  await readable(data)
+  await refuseNewerFolder(data)
   for (const [text, why] of [
     ['{"needs":2}', /a later Egret has used/],
     ['{"needs":"2"}', /does not say/],
@@ -336,7 +336,7 @@ test('a data folder that needs a later Egret is refused, and one that names no n
     ['{', /does not say/],
   ] as const) {
     await writeFile(join(data, 'folder.json'), text)
-    await assert.rejects(readable(data), why, text)
+    await assert.rejects(refuseNewerFolder(data), why, text)
   }
 })
 
@@ -465,14 +465,14 @@ test('the starter changes versions at the same address, keeps the choice, and re
     await now('first')
     await change(sha('a'))
     assert.equal((await now('a')).trouble, '')
-    assert.deepEqual(await chosen(first), { current: sha('a'), previous: FIRST })
+    assert.deepEqual(await readChosenVersion(first), { current: sha('a'), previous: FIRST })
     // One that ends at once, and one that never opens: the version before is back, says why, and
     // stays the chosen one.
     await change(sha('b'))
     assert.match((await now('a')).trouble, /not started: it broke\. The version that ran before/)
     await change(sha('c'))
     assert.match((await now('a')).trouble, /did not open in time/)
-    assert.deepEqual(await chosen(first), { current: sha('a'), previous: FIRST })
+    assert.deepEqual(await readChosenVersion(first), { current: sha('a'), previous: FIRST })
   } finally {
     child.kill('SIGTERM')
   }
@@ -481,9 +481,9 @@ test('the starter changes versions at the same address, keeps the choice, and re
   await assert.rejects(fetch(address))
   // Back goes to the version before, without starting the one now chosen, and back again.
   assert.equal(await (await begin('back')).ended, 0)
-  assert.deepEqual(await chosen(first), { current: FIRST, previous: sha('a') })
+  assert.deepEqual(await readChosenVersion(first), { current: FIRST, previous: sha('a') })
   assert.equal(await (await begin('back')).ended, 0)
-  assert.deepEqual(await chosen(first), { current: sha('a'), previous: FIRST })
+  assert.deepEqual(await readChosenVersion(first), { current: sha('a'), previous: FIRST })
 })
 
 test('Egret as it is built here passes the check an update makes of a version before using it', async () => {

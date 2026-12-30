@@ -3,7 +3,7 @@ import { gradeSubmission } from '../praxis/lesson.js'
 import { type ComposedPaper, composePaper } from '../printing/compose'
 import { answerBoxOf, loadPrinting, paperLabel, paperOf, type Printing } from '../printing/record'
 import { TRUE_FALSE } from '../quiz/blocks'
-import { type PaperQuestion, points, type QuizSource } from '../quiz/quiz'
+import { type PaperQuestion, pointsOf, type QuizSource } from '../quiz/quiz'
 import { MATCH, SEEN, SURE } from '../scan/digits'
 import type { Reading } from '../scan/reading'
 import { sumPoints } from '../shared/points'
@@ -55,7 +55,7 @@ export interface PaperGrade {
  * leading zero count as they do in grading). Such a reading goes to the
  * instructor, so that a right answer is not graded wrong with nobody
  * looking. */
-export function mayBeRight(reading: Reading, isRight: (text: string) => boolean): boolean {
+export function couldBeRight(reading: Reading, isRight: (text: string) => boolean): boolean {
   if (!reading.seen || !/^\d+$/.test(reading.text) || reading.seen.length !== reading.text.length) {
     return false
   }
@@ -84,7 +84,7 @@ function gradePaper(
   const answers = [...composed.questions].map(([key, question]): AnswerGrade => {
     const stored = record?.answers[key]
     const reading = stored?.reading ?? null
-    const worth = points(question)
+    const worth = pointsOf(question)
     const corrected = stored?.correction !== undefined
     // The choices as this paper words them.
     const choices =
@@ -152,7 +152,7 @@ function gradePaper(
       !corrected &&
       question.kind === 'numeric' &&
       reading &&
-      mayBeRight(reading, isRight)
+      couldBeRight(reading, isRight)
     ) {
       return { ...base, status: 'check', earned: null }
     }

@@ -1,8 +1,8 @@
 /** Reads which of the boxes beside the choices are ticked. */
 import { scanPixel } from './cells'
-import { extent, traceLevel } from './ink'
-import { type Component, components, type Gray } from './pixels'
-import { cut, type Projection } from './projection'
+import { longestSide, traceLevel } from './ink'
+import { type Mark, findMarks, type Gray } from './pixels'
+import { cutPicture, type Projection } from './projection'
 import type { Reading } from './reading'
 
 /** Reads a question's tick boxes on a scanned page. Each box is looked at
@@ -26,7 +26,7 @@ export function readTickBoxes(
   const INSET = 1 + scanPixel(project, boxes[0]!)
   const trace = traceLevel(level)
   const looks = boxes.map(([x, y, width, height]) => {
-    const crop = cut(
+    const crop = cutPicture(
       page,
       project,
       [x + INSET, y + INSET, width - 2 * INSET, height - 2 * INSET],
@@ -35,19 +35,19 @@ export function readTickBoxes(
     // A mark lying wholly in the cut-out's outermost quarter point, along one side, is the
     // outline's blur on a scan that sits slightly off; anything reaching further in is looked at.
     // Half a point is two samples here.
-    const edge = (blob: Component) =>
+    const edge = (blob: Mark) =>
       blob.bottom === 0 ||
       blob.top === crop.height - 1 ||
       blob.right === 0 ||
       blob.left === crop.width - 1
     // Ink counts only in marks of that size, so specks do not add up to a tick.
-    const dark = components(crop, value => value < level)
-      .filter(blob => extent(blob) >= 2)
+    const dark = findMarks(crop, value => value < level)
+      .filter(blob => longestSide(blob) >= 2)
       .reduce((sum, blob) => sum + blob.area, 0)
     return {
       ink: dark / crop.data.length,
-      mark: components(crop, value => value <= trace).some(
-        blob => !edge(blob) && extent(blob) >= 2,
+      mark: findMarks(crop, value => value <= trace).some(
+        blob => !edge(blob) && longestSide(blob) >= 2,
       ),
     }
   })

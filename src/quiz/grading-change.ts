@@ -1,7 +1,7 @@
 /** A change of how a quiz is graded, made after its papers were printed. */
 import { compileLesson } from '../praxis/lesson.js'
 import { writtenQuizValuesSchema } from '../praxis/written-quiz-values.js'
-import { plainly } from '../shared/errors'
+import { readableError } from '../shared/errors'
 import { sumPoints } from '../shared/points'
 import type { GradingChange, PaperQuestion, QuestionRule, QuizSource } from './quiz'
 
@@ -13,7 +13,7 @@ const MOST_POINTS = 1_000_000
 const sixPlaces = (value: number) => sumPoints([value]) === value
 
 /** A question graded by a rule. A rule that does not fit the question's kind is refused. */
-export function ruled(question: PaperQuestion, rule: QuestionRule): PaperQuestion {
+export function applyRule(question: PaperQuestion, rule: QuestionRule): PaperQuestion {
   let next = question
   const refuse = (reason: string): never => {
     throw new Error(`question ${question.id}: ${reason}`)
@@ -82,7 +82,7 @@ export function ruled(question: PaperQuestion, rule: QuestionRule): PaperQuestio
  * for what is no calculated value of the quiz or formulas Praxis does not take, a rule for what is
  * no question of it or with more in it than an answer, a tolerance and points. Whether a rule fits
  * its question is found when a paper is materialized. */
-export function regraded(source: QuizSource, change: GradingChange): QuizSource {
+export function applyGradingChange(source: QuizSource, change: GradingChange): QuizSource {
   const record = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value)
   if (
@@ -156,7 +156,7 @@ export function regraded(source: QuizSource, change: GradingChange): QuizSource 
       })
     } catch (error) {
       throw new Error(
-        `${formulas.length === 1 ? `the formula of ${formulas[0]![0]}` : 'the values as they would stand'}: ${plainly(error).message}`,
+        `${formulas.length === 1 ? `the formula of ${formulas[0]![0]}` : 'the values as they would stand'}: ${readableError(error).message}`,
       )
     }
   }

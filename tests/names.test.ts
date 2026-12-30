@@ -6,18 +6,18 @@ import test from 'node:test'
 import { createCanvas, GlobalFonts } from '@napi-rs/canvas'
 import { pagesOf, printingFolder, sampleData } from './support'
 import { readFiles } from '../src/commands/read'
-import { updatePaper } from '../src/grades/corrections'
+import { saveCorrections } from '../src/grades/corrections'
 import { gradePrinting } from '../src/grades/grade-paper'
-import { gradesCsv } from '../src/grades/grades-file'
+import { gradesFile } from '../src/grades/grades-file'
 import { loadResults, NAME_CROP } from '../src/grades/results'
-import { matchRoster } from '../src/names/match-name'
+import { matchStudent } from '../src/names/match-name'
 import { namesReport, readNames } from '../src/names/read-names'
-import { characters, nameReader, spell } from '../src/names/reader'
-import { loadRoster, rosterView, saveRoster } from '../src/names/roster'
+import { modelAlphabet, nameReader, textFromScores } from '../src/names/reader'
+import { loadRoster, rosterForScreen, saveRoster } from '../src/names/roster'
 import { nameSuggestions } from '../src/names/suggestions'
-import { writingOf } from '../src/names/writing'
+import { cropToWriting } from '../src/names/writing'
 import { createPrinting } from '../src/printing/create'
-import { pngOf } from '../src/scan/open-scan'
+import { pngFrom } from '../src/scan/open-scan'
 import type { Gray } from '../src/scan/pixels'
 import { readScan } from '../src/scan/read-scan'
 
@@ -36,8 +36,8 @@ const ROSTER = [
 ]
 
 test("a reading with exactly a student's words is that student, whatever the capitals, accents, punctuation or order", () => {
-  const means = (text: string) => matchRoster(text, ROSTER)
-  assert.equal(matchRoster('Ada Example', ROSTER), 'Ada Example')
+  const means = (text: string) => matchStudent(text, ROSTER)
+  assert.equal(matchStudent('Ada Example', ROSTER), 'Ada Example')
   assert.equal(means('JOSE HERNANDEZ'), 'José Hernández')
   assert.equal(means('josé hernández'), 'José Hernández')
   assert.equal(means('Hernández, José'), 'José Hernández')
@@ -48,41 +48,41 @@ test("a reading with exactly a student's words is that student, whatever the cap
   // A roster kept family name first means the same names, and a suffix or a word of many may be put
   // anywhere.
   assert.equal(
-    matchRoster('Jose Hernandez', ['Hernández, José', 'Example, Ada']),
+    matchStudent('Jose Hernandez', ['Hernández, José', 'Example, Ada']),
     'Hernández, José',
   )
   assert.deepEqual(
     [
-      matchRoster('James Smith Jr.', ['Smith, James Jr.']),
-      matchRoster('Juan de la Cruz Jr.', ['de la Cruz, Juan Jr.', 'Juan de la Cruz Sr.']),
+      matchStudent('James Smith Jr.', ['Smith, James Jr.']),
+      matchStudent('Juan de la Cruz Jr.', ['de la Cruz, Juan Jr.', 'Juan de la Cruz Sr.']),
     ],
     ['Smith, James Jr.', 'de la Cruz, Juan Jr.'],
   )
   // Capitals of every alphabet, apostrophes of every kind, and a comma or letters in a wide form.
   assert.deepEqual(
     [
-      matchRoster('ALİ YILDIRIM', ['Ali Yıldırım']),
-      matchRoster('O’Connor Renee', ['Renée OʼConnor']),
-      matchRoster('Ｌｉ　Ｗｅｉ', ['Li Wei']),
+      matchStudent('ALİ YILDIRIM', ['Ali Yıldırım']),
+      matchStudent('O’Connor Renee', ['Renée OʼConnor']),
+      matchStudent('Ｌｉ　Ｗｅｉ', ['Li Wei']),
     ],
     ['Ali Yıldırım', 'Renée OʼConnor', 'Li Wei'],
   )
   // A capital ẞ is ß, and full stops part initials: A.L. is A. L., not Al.
   assert.deepEqual(
     [
-      matchRoster('Anna Groß', ['ANNA GROẞ', 'Anna Grohs']),
-      matchRoster('A.L. Green', ['A. L. Green', 'Al Green']),
-      matchRoster('Al Green', ['A. L. Green', 'Al Green']),
-      matchRoster('James Smith Jr', ['Smith, James Jr.']),
+      matchStudent('Anna Groß', ['ANNA GROẞ', 'Anna Grohs']),
+      matchStudent('A.L. Green', ['A. L. Green', 'Al Green']),
+      matchStudent('Al Green', ['A. L. Green', 'Al Green']),
+      matchStudent('James Smith Jr', ['Smith, James Jr.']),
     ],
     ['ANNA GROẞ', 'A. L. Green', 'Al Green', 'Smith, James Jr.'],
   )
   // An accent typed for an apostrophe, and ß written out in capitals.
   assert.deepEqual(
     [
-      matchRoster('O´Connor Renee', ROSTER),
-      matchRoster('ANNA WEISS', ['Anna Weiß']),
-      matchRoster('Anna Weiß', ['Weiss, Anna']),
+      matchStudent('O´Connor Renee', ROSTER),
+      matchStudent('ANNA WEISS', ['Anna Weiß']),
+      matchStudent('Anna Weiß', ['Weiss, Anna']),
     ],
     ["Renée O'Connor", 'Anna Weiß', 'Weiss, Anna'],
   )
@@ -91,7 +91,7 @@ test("a reading with exactly a student's words is that student, whatever the cap
 test('any other reading is the student fewest letters away, with letters misread, words run together or words left out', () => {
   const closest = (reads: Record<string, string | null>, roster = ROSTER) => {
     for (const [read, student] of Object.entries(reads)) {
-      assert.equal(matchRoster(read, roster), student, read)
+      assert.equal(matchStudent(read, roster), student, read)
     }
   }
   closest({
@@ -127,40 +127,40 @@ test('any other reading is the student fewest letters away, with letters misread
 
 test("every line of the roster is a student, and when a reading's words are those of two, the line as written or the order read decides, or nobody is offered", () => {
   // The very same line twice is one student.
-  assert.equal(matchRoster('Bo Xu', [...ROSTER, 'Bo Xu']), 'Bo Xu')
+  assert.equal(matchStudent('Bo Xu', [...ROSTER, 'Bo Xu']), 'Bo Xu')
   // Two lines with the same words that differ at all are two students: by form, by an accent, by a
   // space at the end.
-  assert.equal(matchRoster('Jose Hernandez', [...ROSTER, 'HERNANDEZ, JOSE']), null)
+  assert.equal(matchStudent('Jose Hernandez', [...ROSTER, 'HERNANDEZ, JOSE']), null)
   const alike = ['Ana Pena', 'Ana Peña']
   assert.deepEqual(
     [
-      matchRoster('Ana Peña', alike),
-      matchRoster('Ana Pena', alike),
-      matchRoster('ana pena', alike),
+      matchStudent('Ana Peña', alike),
+      matchStudent('Ana Pena', alike),
+      matchStudent('ana pena', alike),
     ],
     ['Ana Peña', 'Ana Pena', null],
   )
-  assert.equal(matchRoster('ANA PEÑA', ['Ana Peña', 'Ana Peña ']), null)
+  assert.equal(matchStudent('ANA PEÑA', ['Ana Peña', 'Ana Peña ']), null)
   // ß and ss are the same words, so a reading in capitals could be either of two such students.
   assert.deepEqual(
     [
-      matchRoster('ANNA WEISS', ['Anna Weiß', 'Anna Weiss']),
-      matchRoster('Anna Weiß', ['Anna Weiß', 'Anna Weiss']),
+      matchStudent('ANNA WEISS', ['Anna Weiß', 'Anna Weiss']),
+      matchStudent('Anna Weiß', ['Anna Weiß', 'Anna Weiss']),
     ],
     [null, 'Anna Weiß'],
   )
   // The same two words in the other order: the order read decides, a comma putting the family name
   // first, in any form of comma.
   assert.deepEqual(
-    ['Li Wei', 'Wei Li', 'Wei, Li', 'Wei，Li', 'LI WEI'].map(read => matchRoster(read, ROSTER)),
+    ['Li Wei', 'Wei Li', 'Wei, Li', 'Wei，Li', 'LI WEI'].map(read => matchStudent(read, ROSTER)),
     ['Li Wei', 'Wei Li', 'Li Wei', 'Li Wei', 'Li Wei'],
   )
 })
 
 test('the list of students is roster.txt, a student on each line, saved whole and only over the list its screen read', async () => {
   const data = await sampleData()
-  assert.deepEqual((await rosterView(data)).students, [])
-  await saveRoster(data, (await rosterView(data)).state, [
+  assert.deepEqual((await rosterForScreen(data)).students, [])
+  await saveRoster(data, (await rosterForScreen(data)).state, [
     'Abbott, Wren',
     '',
     '  Sol\tHartwell ',
@@ -170,19 +170,19 @@ test('the list of students is roster.txt, a student on each line, saved whole an
     await readFile(join(data, 'roster.txt'), 'utf8'),
     'Abbott, Wren\nSol Hartwell\nAna Peña\n',
   )
-  const { state } = await rosterView(data)
+  const { state } = await rosterForScreen(data)
   // A list written by hand meanwhile is not written over, and nor is one kept when what is sent is
   // no list of names.
   await writeFile(join(data, 'roster.txt'), 'Mina Okafor\r\n')
   await assert.rejects(saveRoster(data, state, ['Sol Hartwell']), /changed elsewhere/)
   for (const wrong of ['Sol Hartwell', [7], ['a'.repeat(201)], undefined]) {
-    await assert.rejects(saveRoster(data, (await rosterView(data)).state, wrong))
+    await assert.rejects(saveRoster(data, (await rosterForScreen(data)).state, wrong))
   }
   assert.deepEqual(await loadRoster(data), ['Mina Okafor'])
 })
 
 test("the model's character list and its output are read as the model publishes them", () => {
-  const alphabet = characters(
+  const alphabet = modelAlphabet(
     [
       'PostProcess:',
       '  name: CTCLabelDecode',
@@ -196,7 +196,7 @@ test("the model's character list and its output are read as the model publishes 
     ].join('\n'),
   )
   assert.deepEqual(alphabet, ['', '!', "'", 'a', 'é', '1', ' '])
-  assert.throws(() => characters('PostProcess:\n  name: CTCLabelDecode\n'), /no character list/)
+  assert.throws(() => modelAlphabet('PostProcess:\n  name: CTCLabelDecode\n'), /no character list/)
   // Seven steps over seven outputs: é, é again (one letter), nothing, a, a space, a, a after
   // nothing (a second a).
   const steps = [4, 4, 0, 3, 6, 3, 0, 3]
@@ -204,8 +204,11 @@ test("the model's character list and its output are read as the model publishes 
   steps.forEach((choice, step) => {
     scores[step * 7 + choice] = 0.9
   })
-  assert.equal(spell(scores, steps.length, 7, alphabet), 'éa aa')
-  assert.throws(() => spell(scores, steps.length, 7, alphabet.slice(1)), /does not fit its model/)
+  assert.equal(textFromScores(scores, steps.length, 7, alphabet), 'éa aa')
+  assert.throws(
+    () => textFromScores(scores, steps.length, 7, alphabet.slice(1)),
+    /does not fit its model/,
+  )
 })
 
 /** A picture of the name box as readScan keeps it: 750 by 102, its printed outline at the edge, on
@@ -226,12 +229,12 @@ function nameBox(ink: Array<[left: number, top: number, width: number, height: n
 }
 
 test("the writing is cut out of the name box without the box's outline, and an empty box is known to be empty", () => {
-  assert.equal(writingOf(nameBox([])), null)
+  assert.equal(cropToWriting(nameBox([])), null)
   // A speck of dust is not writing.
-  assert.equal(writingOf(nameBox([[400, 50, 2, 2]])), null)
+  assert.equal(cropToWriting(nameBox([[400, 50, 2, 2]])), null)
   // Two strokes 20 pixels tall, 200 pixels from end to end: cut out with a tenth of their height
   // around them.
-  const writing = writingOf(
+  const writing = cropToWriting(
     nameBox([
       [100, 40, 60, 20],
       [240, 40, 60, 20],
@@ -243,11 +246,11 @@ test("the writing is cut out of the name box without the box's outline, and an e
   assert.equal(writing.data[12 * 204 + 100], 255, 'between the strokes is paper')
   // A sliver of the outline showing along the top of a page that sits slightly off is not writing;
   // a stroke of the same size lower down is.
-  assert.equal(writingOf(nameBox([[100, 9, 400, 2]])), null)
+  assert.equal(cropToWriting(nameBox([[100, 9, 400, 2]])), null)
   assert.deepEqual(
     [
-      writingOf(nameBox([[100, 50, 400, 2]]))!.width,
-      writingOf(nameBox([[100, 50, 400, 2]]))!.height,
+      cropToWriting(nameBox([[100, 50, 400, 2]]))!.width,
+      cropToWriting(nameBox([[100, 50, 400, 2]]))!.height,
     ],
     [400, 2],
   )
@@ -296,7 +299,7 @@ test('when the name reader does not load a scan is read as before, the reason is
     await readFile(join(printingFolder(data, printing.code), 'papers.pdf')),
   )
   assert.deepEqual(
-    (await readScan(data, pngOf(first!.gray), 'page-1.png')).map(page => page.error),
+    (await readScan(data, pngFrom(first!.gray), 'page-1.png')).map(page => page.error),
     [undefined],
   )
 
@@ -324,7 +327,7 @@ test('when the name reader does not load a scan is read as before, the reason is
     (await readFile(join(printingFolder(data, printing.code), 'crops', '1', NAME_CROP))).length > 0,
     'the picture of the name box is kept for typing the name beside',
   )
-  await updatePaper(data, printing.code, 1, { name: 'Ada Example' })
+  await saveCorrections(data, printing.code, 1, { name: 'Ada Example' })
   assert.equal((await gradePrinting(data, printing.code)).papers[0]!.name, 'Ada Example')
   // A named paper is not read, so the reader is not even asked for.
   assert.deepEqual(await readNames(data, [printing.code], broken), {
@@ -354,7 +357,7 @@ test("a name that was read is a suggestion matched to the roster, never the pape
     await readFile(join(printingFolder(data, printing.code), 'papers.pdf')),
   )
   for (const paper of [0, 1, 2]) {
-    await readScan(data, pngOf(pages[paper * 2]!.gray), `paper-${paper + 1}.png`)
+    await readScan(data, pngFrom(pages[paper * 2]!.gray), `paper-${paper + 1}.png`)
   }
   // A stand-in for the model: what matters here is what is done with what it reads.
   const reads =
@@ -433,14 +436,14 @@ test("a name that was read is a suggestion matched to the roster, never the pape
     graded.map(paper => paper.name),
     ['', '', ''],
   )
-  assert.ok(gradesCsv(graded).split('\n')[1]!.startsWith(`${printing.code}-001,,`))
+  assert.ok(gradesFile(graded).split('\n')[1]!.startsWith(`${printing.code}-001,,`))
 
   // The instructor names paper 1. The reader never touches a named paper again, and offers nothing
   // for it.
-  await updatePaper(data, printing.code, 1, { name: 'Adam Example' })
+  await saveCorrections(data, printing.code, 1, { name: 'Adam Example' })
   // Paper 2's first page is scanned again, so its name box is read again, from the new scan; paper
   // 3 is tried again too.
-  await readScan(data, pngOf(pages[2]!.gray), 'paper-2-again.png')
+  await readScan(data, pngFrom(pages[2]!.gray), 'paper-2-again.png')
   assert.deepEqual(await nameSuggestions(data, printing.code), {
     names: {},
     waiting: 2,
@@ -476,7 +479,7 @@ test("the name is read from the kept scan the record names: a page scanned again
   const [first] = await pagesOf(
     await readFile(join(printingFolder(data, printing.code), 'papers.pdf')),
   )
-  await readScan(data, pngOf(first!.gray), 'first.png')
+  await readScan(data, pngFrom(first!.gray), 'first.png')
   const firstScan = (await loadResults(data, printing.code)).papers['1']!.pages['1']!.scan
   // The reader is given the name box cut from the scan: here it answers with what it was shown.
   const sizes = () =>
@@ -486,7 +489,7 @@ test("the name is read from the kept scan the record names: a page scanned again
   // While the reader is at work the page is scanned again.
   const slow = () =>
     Promise.resolve(async (picture: Gray) => {
-      await readScan(data, pngOf(first!.gray), 'second.png')
+      await readScan(data, pngFrom(first!.gray), 'second.png')
       return `${picture.width} by ${picture.height}`
     })
   assert.deepEqual(await readNames(data, [printing.code], slow), {
@@ -516,7 +519,7 @@ test("the name is read from the kept scan the record names: a page scanned again
   )
   await writeFile(
     join(folder, NAME_CROP),
-    pngOf({ width: 30, height: 30, data: new Uint8Array(900).fill(255) }),
+    pngFrom({ width: 30, height: 30, data: new Uint8Array(900).fill(255) }),
   )
   assert.deepEqual(await readNames(data, [printing.code], sizes), {
     read: 1,
@@ -543,7 +546,7 @@ test('a paper scanned without the page that has its name box is said, with the p
     await readFile(join(printingFolder(data, printing.code), 'papers.pdf')),
   )
   // Paper 1's second page only, and nothing of paper 2.
-  await readScan(data, pngOf(pages[1]!.gray), 'back.png')
+  await readScan(data, pngFrom(pages[1]!.gray), 'back.png')
   const wanted = [`${printing.code}-001: page 1, which has its name box, has not been scanned`]
   assert.deepEqual(
     await readNames(data, [printing.code], () =>
@@ -568,7 +571,7 @@ test('a paper scanned without the page that has its name box is said, with the p
     [`names: ${wanted[0]}`, ['1 name was not read; --no-names reads scans without them']],
   )
   // Once it is named by hand, or its first page is scanned, it is no longer said.
-  await updatePaper(data, printing.code, 1, { name: 'Ada Example' })
+  await saveCorrections(data, printing.code, 1, { name: 'Ada Example' })
   assert.deepEqual(
     (
       await readNames(data, [printing.code], () =>
@@ -590,8 +593,8 @@ test('a kept scan that is gone, or is not the page its record says, is said with
   const pages = await pagesOf(
     await readFile(join(printingFolder(data, printing.code), 'papers.pdf')),
   )
-  await readScan(data, pngOf(pages[0]!.gray), 'one.png')
-  await readScan(data, pngOf(pages[2]!.gray), 'two.png')
+  await readScan(data, pngFrom(pages[0]!.gray), 'one.png')
+  await readScan(data, pngFrom(pages[2]!.gray), 'two.png')
   const scans = (await readdir(join(data, 'scans'))).sort()
   const reads = () => Promise.resolve(() => Promise.resolve('Ada Example'))
   // Paper 1's kept scan is put in place of paper 2's, and paper 1's is removed.
@@ -676,7 +679,7 @@ test('the read command reads the names of the printings it has just scanned, say
   })
   assert.equal((await loadResults(data, printing.code)).papers['1']!.nameGuess!.text, 'Ada Example')
   // Asked to leave the names, it does not load the reader at all.
-  await updatePaper(data, printing.code, 1, { name: '' })
+  await saveCorrections(data, printing.code, 1, { name: '' })
   const without = await readFiles(data, [file], {
     names: false,
     load: () => Promise.reject(new Error('the reader was asked for')),

@@ -15,7 +15,7 @@ export interface Commit {
 }
 
 /** A copy as `owner/name`, from that or from its address on GitHub. */
-export function copyNamed(said: string): string {
+export function parseCopyName(said: string): string {
   const [, copy] =
     /^(?:https:\/\/github\.com\/)?([a-z\d](?:[a-z\d-]{0,38})\/(?!\.{1,2}(?:\.git)?\/?$)[\w.-]{1,100}?)(?:\.git)?\/?$/i.exec(
       said.trim(),
@@ -25,9 +25,9 @@ export function copyNamed(said: string): string {
 }
 
 /** What a download of Egret's code may come to. */
-const MOST = 200_000_000
+const MOST_DOWNLOADED_BYTES = 200_000_000
 
-async function ask(copy: string, path: string, wait: number): Promise<Response> {
+async function askGitHub(copy: string, path: string, wait: number): Promise<Response> {
   const response = await fetch(`https://api.github.com/repos/${copy}${path}`, {
     headers: { accept: 'application/vnd.github+json' },
     signal: AbortSignal.timeout(wait),
@@ -60,11 +60,11 @@ const unexpected = (): never => {
   throw new Error('GitHub answered with something Egret does not understand')
 }
 
-export async function branchesOf(copy: string): Promise<Branch[]> {
+export async function fetchBranches(copy: string): Promise<Branch[]> {
   const branches: Branch[] = []
   for (let page = 1; ; page++) {
     const some = (await (
-      await ask(copy, `/branches?per_page=100&page=${page}`, 30_000)
+      await askGitHub(copy, `/branches?per_page=100&page=${page}`, 30_000)
     ).json()) as { name?: unknown; commit?: { sha?: unknown } }[]
     if (!Array.isArray(some)) return unexpected()
     for (const { name, commit } of some) {
@@ -79,9 +79,9 @@ export async function branchesOf(copy: string): Promise<Branch[]> {
 }
 
 /** The newest commit of a branch. */
-export async function newestOf(copy: string, branch: string): Promise<Commit> {
+export async function fetchNewestCommit(copy: string, branch: string): Promise<Commit> {
   const { commit } = (await (
-    await ask(copy, `/branches/${encodeURIComponent(branch)}`, 30_000)
+    await askGitHub(copy, `/branches/${encodeURIComponent(branch)}`, 30_000)
   ).json()) as {
     commit?: { sha?: unknown; commit?: { message?: unknown; committer?: { date?: unknown } } }
   }
@@ -98,14 +98,14 @@ export async function newestOf(copy: string, branch: string): Promise<Commit> {
 }
 
 /** The files of a commit, as the zip file GitHub makes of them. */
-export async function filesOf(copy: string, commit: string): Promise<Uint8Array> {
-  const response = await ask(copy, `/zipball/${commit}`, 600_000)
+export async function fetchFiles(copy: string, commit: string): Promise<Uint8Array> {
+  const response = await askGitHub(copy, `/zipball/${commit}`, 600_000)
   const parts: Uint8Array[] = []
   let size = 0
   try {
     for await (const part of response.body as unknown as AsyncIterable<Uint8Array>) {
       size += part.length
-      if (size > MOST) throw new Error('it is larger than Egret should ever be')
+      if (size > MOST_DOWNLOADED_BYTES) throw new Error('it is larger than Egret should ever be')
       parts.push(part)
     }
   } catch (error) {

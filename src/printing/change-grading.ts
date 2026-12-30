@@ -1,9 +1,9 @@
 /** Changes how papers already printed are graded. */
-import { checkFits } from '../paper/answer-fits'
-import { gradingOf } from '../quiz/current-grading'
-import { regraded } from '../quiz/grading-change'
+import { requireAnswerFits } from '../paper/answer-fits'
+import { currentGrading } from '../quiz/current-grading'
+import { applyGradingChange } from '../quiz/grading-change'
 import type { GradingChange, QuestionRule, QuizSource } from '../quiz/quiz'
-import { plainly } from '../shared/errors'
+import { readableError } from '../shared/errors'
 import { inTurn } from '../shared/queue'
 import { composePaper } from './compose'
 import { addHistory } from './history'
@@ -11,7 +11,7 @@ import { loadPrinting, paperLabel, type Printing } from './record'
 
 /** What each paper of a printing shows, a question as its key, wording and choices: for telling
  * whether a change alters it. */
-const shown = (printing: Printing, sources: QuizSource[]) =>
+const whatPapersShow = (printing: Printing, sources: QuizSource[]) =>
   printing.papers.map(paper =>
     JSON.stringify(
       composePaper(printing, sources, paper).content.blocks.map(block =>
@@ -37,7 +37,7 @@ const shown = (printing: Printing, sources: QuizSource[]) =>
  * record of it (`loadGrading`), so the history and the grading cannot differ; the quiz as printed
  * stays in `sources/`, and every rule replaced stays in the history above the line that replaced
  * it. Within one running Egret, changes of one printing's grading run one after another. */
-export function regradePrinting(
+export function changeGrading(
   data: string,
   code: string,
   slug: string,
@@ -49,10 +49,10 @@ export function regradePrinting(
     const index = printing.parts.findIndex(part => part.quiz === slug)
     if (index < 0) throw new Error(`printing ${code} is not made of the quiz ${slug}`)
     const current = sources[index]!
-    const standing = gradingOf(current)
+    const standing = currentGrading(current)
     // What names no question or calculated value of the quiz, or is no rule, is refused before
     // anything is left out.
-    regraded(current, change)
+    applyGradingChange(current, change)
     // Only what differs from how the printing is graded now is a change. A formula is compared as
     // Praxis keeps it, without the spaces around it.
     const formulas = Object.fromEntries(
@@ -83,24 +83,24 @@ export function regradePrinting(
     if (!differing.questions && !differing.formulas) return false
     try {
       const after = sources.map((source, position) =>
-        position === index ? regraded(current, differing) : source,
+        position === index ? applyGradingChange(current, differing) : source,
       )
       // Tried on the quiz whole, and then on every paper with its own values.
-      gradingOf(after[index]!)
+      currentGrading(after[index]!)
       for (const paper of printing.papers) {
         for (const question of composePaper(printing, after, paper).questions.values()) {
-          checkFits(question)
+          requireAnswerFits(question)
         }
       }
-      const before = shown(printing, sources)
-      const paper = shown(printing, after).findIndex((then, at) => then !== before[at])
+      const before = whatPapersShow(printing, sources)
+      const paper = whatPapersShow(printing, after).findIndex((then, at) => then !== before[at])
       if (paper >= 0) {
         throw new Error(
           `paper ${paperLabel(code, printing.papers[paper]!.number)} would show another number than it was printed with: a calculated value that a paper shows keeps its formula`,
         )
       }
     } catch (error) {
-      throw plainly(error)
+      throw readableError(error)
     }
     // What each thing the change gives was until now: an answer as it was given, itself or by a
     // value's name.

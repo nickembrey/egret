@@ -8,7 +8,7 @@ import type { PaperQuestion } from '../quiz/quiz'
  * the shortest number of that many places at or beside each end of what the
  * tolerance allows, and the answer itself, each with and without the nought
  * before a decimal point. Praxis's own grader says which of them are right. */
-export function checkFits(question: PaperQuestion): void {
+export function requireAnswerFits(question: PaperQuestion): void {
   if (question.kind !== 'numeric') return
   const { answer, tolerance } = question
   const ways = new Set<string>([String(answer)])

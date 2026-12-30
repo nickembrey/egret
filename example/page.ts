@@ -5,7 +5,7 @@ import { fs } from 'memfs'
 import { GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { HERE, OURS, type Looking, type Question, type Reply } from './asked'
 import { PACKAGES } from './stand-ins'
-import { answered, tooLarge } from '../src/web/http'
+import { answerOrRefusal, tooLarge } from '../src/web/http'
 import { route } from '../src/web/routes'
 
 declare const FONTS: string[]
@@ -62,7 +62,9 @@ async function reply({ run: named, method, url, body }: Question): Promise<Reply
     status,
     type,
     body: answer,
-  } = await answered(() => route(DATA, Buffer.alloc(0), run, noNames, { method, body: sent }, at))
+  } = await answerOrRefusal(() =>
+    route(DATA, Buffer.alloc(0), run, noNames, { method, body: sent }, at),
+  )
   return { status, type, body: typeof answer === 'string' ? answer : new Uint8Array(answer) }
 }
 

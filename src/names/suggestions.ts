@@ -1,6 +1,6 @@
 /** Which student a name that was read may be. */
-import { matchRoster } from './match-name'
-import { nameless } from './name-boxes'
+import { matchStudent } from './match-name'
+import { papersWithoutName } from './name-boxes'
 import { loadRoster } from './roster'
 
 /** What was read of a name, and the student it is taken to be, if any. */
@@ -25,12 +25,12 @@ export async function nameSuggestions(
   unscanned: number
 }> {
   const roster = await loadRoster(data)
-  const { papers, unscanned } = await nameless(data, [code])
+  const { papers, unscanned } = await papersWithoutName(data, [code])
   return {
     names: Object.fromEntries(
       papers.flatMap(({ paper, guess }) =>
         guess?.text
-          ? [[String(paper), { text: guess.text, match: matchRoster(guess.text, roster) }]]
+          ? [[String(paper), { text: guess.text, match: matchStudent(guess.text, roster) }]]
           : [],
       ),
     ),

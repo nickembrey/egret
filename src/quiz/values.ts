@@ -2,7 +2,7 @@
 import { compileLesson } from '../praxis/lesson.js'
 import { generateQuizValues, type QuizValues } from '../praxis/quiz-values.js'
 import { materializeWrittenQuiz } from '../praxis/written-quiz-values.js'
-import { ruled } from './grading-change'
+import { applyRule } from './grading-change'
 import { PLACEHOLDER } from './notation'
 import { PAPER_KINDS, type PaperQuestion, type QuizSource } from './quiz'
 
@@ -44,7 +44,7 @@ export function materialize(source: QuizSource, drawn: QuizValues): Materialized
       )
     }
     const rule = source.rules?.[question.id]
-    return rule ? ruled(question as PaperQuestion, rule) : (question as PaperQuestion)
+    return rule ? applyRule(question as PaperQuestion, rule) : (question as PaperQuestion)
   })
   if (!questions.length) throw new Error('the quiz has no questions')
   return {
@@ -59,7 +59,7 @@ export function materialize(source: QuizSource, drawn: QuizValues): Materialized
  * Praxis, `[[name]]` stays as written when the quiz shows no value of that
  * name: C++ writes attributes that way. A randomized quiz that names a value
  * it does not define is refused by Praxis's own check before this. */
-export function fill(text: string, values: QuizValues, shown?: Set<string>): string {
+export function fillPlaceholders(text: string, values: QuizValues, shown?: Set<string>): string {
   return text.replace(PLACEHOLDER, (written, name: string) => {
     if (!Object.hasOwn(values, name)) return written
     shown?.add(name)

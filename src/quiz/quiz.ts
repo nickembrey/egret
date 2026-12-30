@@ -21,7 +21,7 @@ export const PAPER_KINDS = ['numeric', 'multiple-choice', 'true-false'] as const
 
 export type PaperQuestion = Extract<LessonQuestion, { kind: (typeof PAPER_KINDS)[number] }>
 
-export function points(question: PaperQuestion): number {
+export function pointsOf(question: PaperQuestion): number {
   return question.points ?? 1
 }
 

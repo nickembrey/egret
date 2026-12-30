@@ -8,11 +8,11 @@ import { FOLDER_VERSION } from './paths'
 /** What this Egret can read of a data folder. A later Egret that keeps something in a way this one
  * would misread or damage raises the number and writes it to the folder's `folder.json` as `{
  * "needs": <number> }`. No Egret yet has had to, so a folder without that file needs 1. */
-const READS = 1
+const READS_FORMAT = 1
 
 /** Refuses a data folder that only a later Egret can read, before anything in it is read or
  * changed. */
-export async function readable(data: string): Promise<void> {
+export async function refuseNewerFolder(data: string): Promise<void> {
   const text = await readIfThere(join(data, FOLDER_VERSION))
   if (text === null) return
   let needs: unknown
@@ -26,7 +26,7 @@ export async function readable(data: string): Promise<void> {
       `${join(data, FOLDER_VERSION)} does not say which Egret can read this folder; nothing was changed`,
     )
   }
-  if ((needs as number) > READS) {
+  if ((needs as number) > READS_FORMAT) {
     throw new Error(
       `a later Egret has used the data folder ${data} and keeps it in a way this one cannot read; nothing was changed`,
     )
@@ -44,7 +44,7 @@ export async function readIfThere(path: string): Promise<string | null> {
 }
 
 /** Whether anything is at a path inside the data folder, a link included. */
-export const there = (data: string, ...parts: string[]): Promise<boolean> =>
+export const exists = (data: string, ...parts: string[]): Promise<boolean> =>
   lstat(join(data, ...parts)).then(
     () => true,
     (error: NodeJS.ErrnoException) => {
@@ -58,7 +58,7 @@ export const there = (data: string, ...parts: string[]): Promise<boolean> =>
  * the way that is a link to somewhere outside it, or a file that is itself a
  * link or has a second name elsewhere, is refused, never followed. The
  * folders on the way are made. */
-export async function place(data: string, ...parts: string[]): Promise<string> {
+export async function safePath(data: string, ...parts: string[]): Promise<string> {
   const path = join(data, ...parts)
   const folder = dirname(path)
   await mkdir(data, { recursive: true })
@@ -105,10 +105,10 @@ export async function place(data: string, ...parts: string[]): Promise<string> {
 }
 
 /** Makes a folder inside the data folder that must not be there yet. False means it already is. */
-export async function claim(data: string, ...parts: string[]): Promise<boolean> {
+export async function makeNewFolder(data: string, ...parts: string[]): Promise<boolean> {
   // Only the folder itself being there already means false: a file where a folder on the way should
   // be is an error.
-  const path = await place(data, ...parts)
+  const path = await safePath(data, ...parts)
   try {
     await mkdir(path)
   } catch (error) {
@@ -119,22 +119,26 @@ export async function claim(data: string, ...parts: string[]): Promise<boolean> 
 }
 
 /** Writes a file inside the data folder whole: beside its place first, then moved into it. */
-export async function put(
+export async function writeWhole(
   data: string,
   content: string | Uint8Array,
   ...parts: string[]
 ): Promise<void> {
-  const path = await place(data, ...parts)
+  const path = await safePath(data, ...parts)
   const folder = parts.slice(0, -1)
   // Its first place is one where nothing is: a file of the instructor's own can have any name.
-  const fresh = await place(data, ...folder, await free(data, folder, `${parts.at(-1)}.new`))
+  const fresh = await safePath(
+    data,
+    ...folder,
+    await unusedName(data, folder, `${parts.at(-1)}.new`),
+  )
   await writeFile(fresh, content)
   await rename(fresh, path)
 }
 
 /** A name for a file or folder made from text: what no system takes in a name is left out, and it
  * is kept short. */
-export function named(text: string, otherwise: string): string {
+export function fileNameFrom(text: string, otherwise: string): string {
   let name = text
     .normalize('NFC')
     .replace(/[\u0000-\u001f\u007f/\\:*?"<>|]+/g, ' ')
@@ -151,11 +155,11 @@ export function named(text: string, otherwise: string): string {
 /** The first of `name`, `name 2`, `name 3` and so on that is not there yet in a folder of the data
  * folder. A folder on a disk that does not tell capitals from small letters says itself what is
  * there. */
-export async function free(data: string, folder: string[], name: string): Promise<string> {
+export async function unusedName(data: string, folder: string[], name: string): Promise<string> {
   const ending = /\.[A-Za-z0-9]{1,8}$/.exec(name)?.[0] ?? ''
   const stem = name.slice(0, name.length - ending.length)
   for (let count = 1; ; count++) {
     const tried = count === 1 ? name : `${stem} ${count}${ending}`
-    if (!(await there(data, ...folder, tried))) return tried
+    if (!(await exists(data, ...folder, tried))) return tried
   }
 }

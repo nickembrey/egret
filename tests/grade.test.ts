@@ -7,15 +7,15 @@ import test from 'node:test'
 import { createCanvas, loadImage } from '@napi-rs/canvas'
 import PDFDocument from 'pdfkit'
 import { pagesOf, printingFolder, sampleData } from './support'
-import { updatePaper, validCorrection } from '../src/grades/corrections'
-import { gradePrinting, mayBeRight } from '../src/grades/grade-paper'
-import { gradesCsv } from '../src/grades/grades-file'
-import { changeResults, cropName, loadResults, NAME_CROP, paperRecord } from '../src/grades/results'
+import { saveCorrections, canBeWritten } from '../src/grades/corrections'
+import { gradePrinting, couldBeRight } from '../src/grades/grade-paper'
+import { gradesFile } from '../src/grades/grades-file'
+import { changeResults, cropName, loadResults, NAME_CROP, recordOf } from '../src/grades/results'
 import { composePaper } from '../src/printing/compose'
 import { createPrinting } from '../src/printing/create'
 import { loadPrinting } from '../src/printing/record'
 import { MATCH, SURE } from '../src/scan/digits'
-import { pngOf } from '../src/scan/open-scan'
+import { pngFrom } from '../src/scan/open-scan'
 import { readScan } from '../src/scan/read-scan'
 
 // Grading is tested on Egret's own printed papers, which are unmarked, and on readings written into
@@ -50,7 +50,7 @@ test('an unmarked printing is read, every answer is graded blank, and the grades
     'missing',
   ])
   assert.equal(
-    gradesCsv((await gradePrinting(data, printing.code)).papers),
+    gradesFile((await gradePrinting(data, printing.code)).papers),
     'paper,name,earned,possible,not yet graded,pages not scanned,q.loop-count,q.loop-last,q.division,q.keyword,q.while-zero\n',
   )
 
@@ -79,7 +79,7 @@ test('an unmarked printing is read, every answer is graded blank, and the grades
     'blank',
   ])
   assert.equal(
-    gradesCsv(graded),
+    gradesFile(graded),
     `paper,name,earned,possible,not yet graded,pages not scanned,q.loop-count,q.loop-last,q.division,q.keyword,q.while-zero\n${printing.code}-001,,0,10,0,,0,0,0,0,0\n${printing.code}-002,,0,10,0,,0,0,0,0,0\n`,
   )
   // A picture of every box is kept for the instructor, the name box too, and the scan itself.
@@ -198,7 +198,7 @@ test('a reading is graded as read only when it is sure, a right answer at less, 
   ) =>
     changeResults(data, printing.code, results => {
       for (const [key, reading] of Object.entries(answers)) {
-        paperRecord(results, 1).answers[key] = { reading }
+        recordOf(results, 1).answers[key] = { reading }
       }
       return { events: [], value: undefined }
     })
@@ -234,7 +234,7 @@ test('a reading is graded as read only when it is sure, a right answer at less, 
   assert.deepEqual([paper.earned, paper.possible, paper.open], [1, 10, 2])
   // A paper with a reading still to check has no total in the grades file, only the answers already
   // graded.
-  assert.equal(gradesCsv([paper]).split('\n')[1], `${printing.code}-001,,,10,2,,,0,0,1,`)
+  assert.equal(gradesFile([paper]).split('\n')[1], `${printing.code}-001,,,10,2,,,0,0,1,`)
   // What the instructor is shown beside a box is the question as this paper asked it.
   assert.equal(
     paper.answers.find(answer => answer.key === 'division')!.prompt,
@@ -280,7 +280,7 @@ test('the instructor says what a scanned box holds, can take it back, and a page
   )
   // Nothing can be said of a box on a page that has not been scanned.
   await assert.rejects(
-    updatePaper(data, printing.code, 1, { corrections: { division: '4' } }),
+    saveCorrections(data, printing.code, 1, { corrections: { division: '4' } }),
     /page 1 of paper .*-001 has not been scanned/,
   )
   await readScan(data, await printed(data, printing.code), 'papers.pdf')
@@ -288,18 +288,18 @@ test('the instructor says what a scanned box holds, can take it back, and a page
   // Said and taken back with no scan between, the answer is graded by its reading again: the
   // reading is kept beside what is said.
   await changeResults(data, printing.code, results => {
-    paperRecord(results, 1).answers.division = {
+    recordOf(results, 1).answers.division = {
       reading: { state: 'read', text: '4', confidence: 0.999, seen: [chance(4, 1)] },
     }
     return { events: [], value: undefined }
   })
-  await updatePaper(data, printing.code, 1, { corrections: { division: '7' } })
+  await saveCorrections(data, printing.code, 1, { corrections: { division: '7' } })
   assert.equal((await statuses(data, printing.code)).division, 'wrong')
-  await updatePaper(data, printing.code, 1, { corrections: { division: null } })
+  await saveCorrections(data, printing.code, 1, { corrections: { division: null } })
   assert.equal((await statuses(data, printing.code)).division, 'correct')
   await readScan(data, await printed(data, printing.code), 'second.pdf')
   // Spaces around what is said are dropped.
-  await updatePaper(data, printing.code, 1, {
+  await saveCorrections(data, printing.code, 1, {
     name: ' Ada Example ',
     corrections: { division: ' 4 ', keyword: '0', 'while-zero': '0' },
   })
@@ -312,23 +312,23 @@ test('the instructor says what a scanned box holds, can take it back, and a page
   })
   const graded = (await gradePrinting(data, printing.code)).papers
   assert.equal(
-    gradesCsv(graded).split('\n')[1],
+    gradesFile(graded).split('\n')[1],
     `${printing.code}-001,Ada Example,3,10,0,,0,0,2,0,1`,
   )
   // The page is scanned again: it is read anew, and what the instructor said stands.
   await readScan(data, await printed(data, printing.code), 'again.pdf')
   assert.equal((await statuses(data, printing.code)).division, 'correct')
   // Taken back, the answer is graded by its reading again.
-  await updatePaper(data, printing.code, 1, { corrections: { division: null } })
+  await saveCorrections(data, printing.code, 1, { corrections: { division: null } })
   assert.equal((await statuses(data, printing.code)).division, 'blank')
   // What the instructor says is graded as said: a tick on False is wrong here, a number that is not
   // the answer is wrong even where the reader saw the right one in it, and "nothing is written" is
   // unanswered.
   await changeResults(data, printing.code, results => {
-    paperRecord(results, 1).answers['loop-count'] = {
+    recordOf(results, 1).answers['loop-count'] = {
       reading: { state: 'read', text: '8', confidence: 0.999, seen: [chance(3, 0.002)] },
     }
-    paperRecord(results, 1).answers['loop-last'] = {
+    recordOf(results, 1).answers['loop-last'] = {
       reading: { state: 'read', text: '8', confidence: 0.999, seen: [chance(8, 1)] },
     }
     return { events: [], value: undefined }
@@ -340,7 +340,7 @@ test('the instructor says what a scanned box holds, can take it back, and a page
     ],
     ['check', 'correct'],
   )
-  await updatePaper(data, printing.code, 1, {
+  await saveCorrections(data, printing.code, 1, {
     corrections: { 'loop-count': '8', 'loop-last': '  ', 'while-zero': '1' },
   })
   assert.deepEqual(await statuses(data, printing.code), {
@@ -352,7 +352,7 @@ test('the instructor says what a scanned box holds, can take it back, and a page
   })
   // Scanned again, the page is read anew: the readings written in above give way to the unmarked
   // page's.
-  await updatePaper(data, printing.code, 1, {
+  await saveCorrections(data, printing.code, 1, {
     corrections: { 'loop-count': null, 'loop-last': null },
   })
   await readScan(data, await printed(data, printing.code), 'third.pdf')
@@ -388,7 +388,7 @@ test('the instructor says what a scanned box holds, can take it back, and a page
   // What cannot be what is written is refused, and so are a question the paper does not have and an
   // over-long name.
   await assert.rejects(
-    updatePaper(data, printing.code, 1, { corrections: { division: 'fourteen' } }),
+    saveCorrections(data, printing.code, 1, { corrections: { division: 'fourteen' } }),
     /say what is written/,
   )
   // What the cells hold is graded as Praxis's grader reads it, which takes the number it begins
@@ -404,23 +404,26 @@ test('the instructor says what a scanned box holds, can take it back, and a page
     ['four', 'wrong'],
     ['-', 'wrong'],
   ] as const) {
-    await updatePaper(data, printing.code, 1, { corrections: { division: said } })
+    await saveCorrections(data, printing.code, 1, { corrections: { division: said } })
     assert.equal((await statuses(data, printing.code)).division, status, said)
   }
-  await updatePaper(data, printing.code, 1, { corrections: { division: null } })
+  await saveCorrections(data, printing.code, 1, { corrections: { division: null } })
   await assert.rejects(
-    updatePaper(data, printing.code, 1, { corrections: { keyword: '3' } }),
+    saveCorrections(data, printing.code, 1, { corrections: { keyword: '3' } }),
     /say what is written/,
   )
   await assert.rejects(
-    updatePaper(data, printing.code, 1, { corrections: { nothing: '1' } }),
+    saveCorrections(data, printing.code, 1, { corrections: { nothing: '1' } }),
     /has no question nothing/,
   )
   await assert.rejects(
-    updatePaper(data, printing.code, 1, { name: 'x'.repeat(201) }),
+    saveCorrections(data, printing.code, 1, { name: 'x'.repeat(201) }),
     /at most 200 characters/,
   )
-  await assert.rejects(updatePaper(data, printing.code, 2, { name: 'Nobody' }), /has no paper 2/)
+  await assert.rejects(
+    saveCorrections(data, printing.code, 2, { name: 'Nobody' }),
+    /has no paper 2/,
+  )
   assert.equal((await loadResults(data, printing.code)).papers['1']!.name, 'Ada Example')
 })
 
@@ -436,7 +439,7 @@ test('scans read at the same time, and a name saved meanwhile, are all kept', as
   const [first, second] = await Promise.all([
     readScan(data, file, 'same.pdf'),
     readScan(data, file, 'same.pdf'),
-    updatePaper(data, printing.code, 2, { name: 'Ada Lovelace' }),
+    saveCorrections(data, printing.code, 2, { name: 'Ada Lovelace' }),
   ])
   // Each scan is kept, though both came under one name.
   assert.equal((await readdir(join(data, 'scans'))).length, 2)
@@ -553,7 +556,7 @@ test("a paper with one page scanned has no total, and its other page's answers n
     duplex: false,
   })
   const [front] = await pagesOf(await printed(data, printing.code))
-  assert.deepEqual(await readScan(data, pngOf(front!.gray), 'front.png'), [
+  assert.deepEqual(await readScan(data, pngFrom(front!.gray), 'front.png'), [
     { page: 1, printing: printing.code, paper: `${printing.code}-001 page 1` },
   ])
   assert.deepEqual(await statuses(data, printing.code), {
@@ -567,7 +570,7 @@ test("a paper with one page scanned has no total, and its other page's answers n
   // Its two answers on the page not scanned are not yet graded, and the row says which page is
   // missing.
   assert.deepEqual([paper.scanned, paper.open, paper.unscanned], [true, 2, [2]])
-  assert.equal(gradesCsv([paper]).split('\n')[1], `${printing.code}-001,,,10,2,2,0,0,0,,`)
+  assert.equal(gradesFile([paper]).split('\n')[1], `${printing.code}-001,,,10,2,2,0,0,0,,`)
   // A page of a paper the printing does not have is reported.
   const more = await createPrinting(data, {
     title: 'Sample',
@@ -584,7 +587,7 @@ test("a paper with one page scanned has no total, and its other page's answers n
     JSON.stringify({ ...fewer, papers: fewer.papers.slice(0, 1) }),
   )
   assert.deepEqual(
-    (await readScan(data, pngOf(third!.gray), 'third.png')).map(page => page.error),
+    (await readScan(data, pngFrom(third!.gray), 'third.png')).map(page => page.error),
     [`printing ${more.code} has no paper 2 page 1`],
   )
   // So is a page beyond the pages its paper has.
@@ -595,7 +598,7 @@ test("a paper with one page scanned has no total, and its other page's answers n
     JSON.stringify({ ...fewer, papers: [{ ...one, layout: { ...one.layout, pages: 1 } }] }),
   )
   assert.deepEqual(
-    (await readScan(data, pngOf(back!.gray), 'back.png')).map(page => page.error),
+    (await readScan(data, pngFrom(back!.gray), 'back.png')).map(page => page.error),
     [`printing ${more.code} has no paper 1 page 2`],
   )
 })
@@ -606,7 +609,7 @@ test('a number read wrong may be a right answer misread within a tolerance or be
   // Read 14 where 12 give or take 1 is right, and a network sees a 3 in the second digit: 13 would
   // be right.
   assert.equal(
-    mayBeRight(
+    couldBeRight(
       { state: 'read', text: '14', confidence: 0.995, seen: seen([1, 1], [3, 0.4]) },
       text => Math.abs(Number(text) - 12) <= 1,
     ),
@@ -614,21 +617,21 @@ test('a number read wrong may be a right answer misread within a tolerance or be
   )
   // Read 08 where 3 is right, and a network sees a 3 in the second digit: 03 would be right.
   assert.equal(
-    mayBeRight(
+    couldBeRight(
       { state: 'read', text: '08', confidence: 0.995, seen: seen([0, 1], [3, 0.4]) },
       text => Number(text) === 3,
     ),
     true,
   )
   assert.equal(
-    mayBeRight(
+    couldBeRight(
       { state: 'read', text: '08', confidence: 0.995, seen: seen([0, 1], [5, 0.4]) },
       text => Number(text) === 3,
     ),
     false,
   )
   assert.equal(
-    mayBeRight({ state: 'read', text: '14', confidence: 0.995 }, () => true),
+    couldBeRight({ state: 'read', text: '14', confidence: 0.995 }, () => true),
     false,
   )
   // Six digits with five candidates each are 15,625 ways; every one is tried, and none is the
@@ -636,7 +639,7 @@ test('a number read wrong may be a right answer misread within a tolerance or be
   const five = Array.from({ length: 10 }, (_unused, digit) => (digit < 5 ? 0.1 : 0))
   let tried = 0
   assert.equal(
-    mayBeRight(
+    couldBeRight(
       {
         state: 'read',
         text: '000000',
@@ -675,13 +678,13 @@ test('the grades file quotes a name with a comma, a quote or a line break, and a
   await readScan(data, await printed(data, printing.code), 'papers.pdf')
   const names = ['Lovelace, Ada', 'Ada "the Countess"', 'Ada\rLovelace', 'Ada\nLovelace']
   for (const [index, name] of names.entries()) {
-    await updatePaper(data, printing.code, index + 1, {
+    await saveCorrections(data, printing.code, index + 1, {
       name,
       corrections: { t1: '0', t2: '0', t3: '0' },
     })
   }
   assert.equal(
-    gradesCsv((await gradePrinting(data, printing.code)).papers),
+    gradesFile((await gradePrinting(data, printing.code)).papers),
     [
       'paper,name,earned,possible,not yet graded,pages not scanned,q.t1,q.t2,q.t3',
       `${printing.code}-001,"Lovelace, Ada",0.6,0.6,0,,0.1,0.2,0.3`,
@@ -723,7 +726,7 @@ test('questions called name, or differing only in capitals, are read, graded and
     paper: 'blank',
   })
   // Both boxes ticked is said as it is, and is no answer, where False alone would be right.
-  await updatePaper(data, printing.code, 1, {
+  await saveCorrections(data, printing.code, 1, {
     name: 'Ada',
     corrections: { name: '0', Q1: '1', paper: '0,1' },
   })
@@ -733,7 +736,7 @@ test('questions called name, or differing only in capitals, are read, graded and
     q1: 'blank',
     paper: 'wrong',
   })
-  await updatePaper(data, printing.code, 1, { corrections: { paper: '1' } })
+  await saveCorrections(data, printing.code, 1, { corrections: { paper: '1' } })
   assert.equal((await statuses(data, printing.code)).paper, 'correct')
   assert.deepEqual(
     (await gradePrinting(data, printing.code)).papers[0]!.answers.map(answer => answer.expected),
@@ -741,7 +744,7 @@ test('questions called name, or differing only in capitals, are read, graded and
   )
   // In the grades file a question's column cannot be taken for the paper's own.
   assert.equal(
-    gradesCsv((await gradePrinting(data, printing.code)).papers),
+    gradesFile((await gradePrinting(data, printing.code)).papers),
     `paper,name,earned,possible,not yet graded,pages not scanned,q.name,q.Q1,q.q1,q.paper\n${printing.code}-001,Ada,2,4,0,,1,0,0,1\n`,
   )
   const boxPicture = NAME_CROP
@@ -790,23 +793,23 @@ test('what the instructor may say is written is whatever fits the paper: a numbe
     '1 2',
     '1  2 3',
   ]) {
-    assert.equal(validCorrection(numeric, text), true, text)
+    assert.equal(canBeWritten(numeric, text), true, text)
   }
   for (const text of ['0.12345', '1234567', 'fourteen', '1 2 3 4']) {
-    assert.equal(validCorrection(numeric, text), false, text)
+    assert.equal(canBeWritten(numeric, text), false, text)
   }
   assert.deepEqual(
     ['0', '10', '11', '-1', 'a', '0,10', '2,5,7', '5,2', '3,3', '0,11', '1,'].map(text =>
-      validCorrection(eleven, text),
+      canBeWritten(eleven, text),
     ),
     [true, true, false, false, false, true, true, false, false, false, false],
   )
   assert.deepEqual(
-    ['00', '01', '0,01'].map(text => validCorrection(eleven, text)),
+    ['00', '01', '0,01'].map(text => canBeWritten(eleven, text)),
     [false, false, false],
   )
   assert.deepEqual(
-    ['0', '1', '2', '0,1'].map(text => validCorrection({ kind: 'true-false' } as never, text)),
+    ['0', '1', '2', '0,1'].map(text => canBeWritten({ kind: 'true-false' } as never, text)),
     [true, true, false, true],
   )
 })
@@ -937,22 +940,22 @@ test('a paper whose answers are all graded has its total, and its row says which
   )
   await readScan(
     data,
-    pngOf((await pagesOf(await printed(data, printing.code))).at(-1)!.gray),
+    pngFrom((await pagesOf(await printed(data, printing.code))).at(-1)!.gray),
     'last.png',
   )
-  await updatePaper(data, printing.code, 1, { corrections: { last: '0' } })
+  await saveCorrections(data, printing.code, 1, { corrections: { last: '0' } })
   const paper = (await gradePrinting(data, printing.code)).papers[0]!
   assert.deepEqual(
     [paper.earned, paper.open, paper.unscanned],
     [1, 0, Array.from({ length: last - 1 }, (_unused, index) => index + 1)],
   )
   assert.equal(
-    gradesCsv([paper]).split('\n')[1],
+    gradesFile([paper]).split('\n')[1],
     `${printing.code}-001,,1,1,0,${Array.from({ length: last - 1 }, (_unused, index) => index + 1).join(' ')},1`,
   )
   await readScan(data, await printed(data, printing.code), 'both.pdf')
   assert.equal(
-    gradesCsv((await gradePrinting(data, printing.code)).papers).split('\n')[1],
+    gradesFile((await gradePrinting(data, printing.code)).papers).split('\n')[1],
     `${printing.code}-001,,1,1,0,,1`,
   )
 })
@@ -1059,7 +1062,10 @@ test('changes made at the same time are all kept, and scans given together are r
   const [front] = await pagesOf(pdf)
   // The whole file is given first and one page of it at the same moment: the file's four pages are
   // read before the page.
-  await Promise.all([readScan(data, pdf, 'all.pdf'), readScan(data, pngOf(front!.gray), 'one.png')])
+  await Promise.all([
+    readScan(data, pdf, 'all.pdf'),
+    readScan(data, pngFrom(front!.gray), 'one.png'),
+  ])
   const scans = (await readFile(join(printingFolder(data, printing.code), 'history.jsonl'), 'utf8'))
     .trim()
     .split('\n')
@@ -1071,8 +1077,10 @@ test('changes made at the same time are all kept, and scans given together are r
   const keys = ['loop-count', 'loop-last', 'division', 'keyword', 'while-zero']
   await Promise.all(
     [1, 2].flatMap(paper => [
-      updatePaper(data, printing.code, paper, { name: `Student ${paper}` }),
-      ...keys.map(key => updatePaper(data, printing.code, paper, { corrections: { [key]: '1' } })),
+      saveCorrections(data, printing.code, paper, { name: `Student ${paper}` }),
+      ...keys.map(key =>
+        saveCorrections(data, printing.code, paper, { corrections: { [key]: '1' } }),
+      ),
     ]),
   )
   const papers = (await loadResults(data, printing.code)).papers
@@ -1141,7 +1149,9 @@ test('the read and grades commands say which paper each page is, count what was 
   const firstPage = join(data, 'first.png')
   await writeFile(
     firstPage,
-    pngOf((await pagesOf(await readFile(join(printingFolder(data, pair), 'papers.pdf'))))[0]!.gray),
+    pngFrom(
+      (await pagesOf(await readFile(join(printingFolder(data, pair), 'papers.pdf'))))[0]!.gray,
+    ),
   )
   run('read', '--no-names', firstPage)
   const part = run('grades', pair)

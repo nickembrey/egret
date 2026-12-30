@@ -1,6 +1,6 @@
 /** What an exam can take from a quiz: its headings, each with everything under it. */
 import type { QuizValues } from '../praxis/quiz-values.js'
-import { type Block, type Inline, parsed } from './blocks'
+import { type Block, type Inline, topLevelBlocks } from './blocks'
 import type { MarkdownNode } from './markdown'
 import type { MaterializedQuiz } from './values'
 
@@ -16,12 +16,12 @@ export interface Choice {
   within: number | null
 }
 
-const plain = (runs: Inline[]) => runs.map(run => run.text).join('')
+const plainWords = (runs: Inline[]) => runs.map(run => run.text).join('')
 
 /** A block that is a heading, one that cannot be printed included: its size and its words. */
-const headed = (block: Block | undefined): { depth: number; title: string } | null =>
+const headingOf = (block: Block | undefined): { depth: number; title: string } | null =>
   block?.kind === 'heading'
-    ? { depth: block.depth, title: plain(block.inlines) }
+    ? { depth: block.depth, title: plainWords(block.inlines) }
     : block?.kind === 'refused' && block.heading !== undefined
       ? { depth: block.heading, title: block.words ?? '' }
       : null
@@ -42,7 +42,7 @@ export function examParts(
   quiz: MaterializedQuiz,
   values: QuizValues = quiz.values,
 ): { opening: Block[]; choices: Choice[]; loose: number } {
-  const { nodes, blocks } = parsed(quiz, values)
+  const { nodes, blocks } = topLevelBlocks(quiz, values)
   const first = nodes[0]
   const words = (node: MarkdownNode): string | null => {
     if (node.type === 'text' || node.type === 'inlineCode') return node.value ?? ''
@@ -55,18 +55,20 @@ export function examParts(
   const body = (
     title !== null && same(title) === same(quiz.title) ? blocks.slice(1) : blocks
   ).flat()
-  const start = body.findIndex(block => headed(block) || block.kind === 'question')
+  const start = body.findIndex(block => headingOf(block) || block.kind === 'question')
   const opening = start < 0 ? body : body.slice(0, start)
   const rest = start < 0 ? [] : body.slice(start)
   const choices: Choice[] = []
-  if (rest.some(headed)) {
+  if (rest.some(headingOf)) {
     // The headings the next one may stand under, nearest last, as places among the choices.
     const above: number[] = []
     rest.forEach((block, index) => {
-      const heading = headed(block)
+      const heading = headingOf(block)
       if (!heading) return
       let end = index + 1
-      while (end < rest.length && !((headed(rest[end])?.depth ?? Infinity) <= heading.depth)) end++
+      while (end < rest.length && !((headingOf(rest[end])?.depth ?? Infinity) <= heading.depth)) {
+        end++
+      }
       while (above.length && choices[above.at(-1)!]!.depth >= heading.depth) above.pop()
       const under = rest.slice(index, end)
       choices.push({
@@ -83,7 +85,7 @@ export function examParts(
     rest.forEach((block, index) => {
       if (block.kind !== 'question') return
       choices.push({
-        title: plain(block.prompt),
+        title: plainWords(block.prompt),
         depth: 0,
         blocks: rest.slice(from, index + 1),
         questions: 1,

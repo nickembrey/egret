@@ -8,7 +8,7 @@ export const FIRST = 'first'
 
 export const COMMIT = /^[0-9a-f]{40}$/
 
-export const folderOf = (first: string, id: string) =>
+export const versionFolder = (first: string, id: string) =>
   id === FIRST ? first : join(first, '.versions', id)
 
 /** Where a fetched version came from, kept in its folder. */
@@ -22,13 +22,13 @@ export interface Origin {
 
 export const ORIGIN = 'egret-origin.json'
 
-const absent = (error: NodeJS.ErrnoException) => {
+const nullIfNotThere = (error: NodeJS.ErrnoException) => {
   if (error.code === 'ENOENT') return null
   throw error
 }
 
 export async function readJson<T>(path: string): Promise<T | null> {
-  const text = await readFile(path, 'utf8').catch(absent)
+  const text = await readFile(path, 'utf8').catch(nullIfNotThere)
   return text === null ? null : (JSON.parse(text) as T)
 }
 
@@ -45,19 +45,19 @@ interface Chosen {
   previous: string | null
 }
 
-const record = (first: string) => join(first, '.versions', 'chosen.json')
+const chosenPath = (first: string) => join(first, '.versions', 'chosen.json')
 
-export const chosen = async (first: string): Promise<Chosen> =>
-  (await readJson<Chosen>(record(first))) ?? { current: FIRST, previous: null }
+export const readChosenVersion = async (first: string): Promise<Chosen> =>
+  (await readJson<Chosen>(chosenPath(first))) ?? { current: FIRST, previous: null }
 
-export const choose = (first: string, now: Chosen) => writeJson(record(first), now)
+export const saveChosenVersion = (first: string, now: Chosen) => writeJson(chosenPath(first), now)
 
 /** Every version on this computer that is whole: a version gets its commit's name only once it is
  * built. */
-export async function kept(first: string): Promise<string[]> {
+export async function installedVersions(first: string): Promise<string[]> {
   return [
     FIRST,
-    ...((await readdir(join(first, '.versions')).catch(absent)) ?? []).filter(name =>
+    ...((await readdir(join(first, '.versions')).catch(nullIfNotThere)) ?? []).filter(name =>
       COMMIT.test(name),
     ),
   ]

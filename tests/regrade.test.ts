@@ -3,17 +3,17 @@ import { appendFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promise
 import { join } from 'node:path'
 import test from 'node:test'
 import { printingFolder, sampleData } from './support'
-import { gradingRequest, regradeSaid } from '../src/commands/regrade'
+import { gradingChangeFrom, regrade } from '../src/commands/regrade'
 import { gradePrinting } from '../src/grades/grade-paper'
-import { changeResults, paperRecord } from '../src/grades/results'
-import { regradePrinting } from '../src/printing/change-grading'
+import { changeResults, recordOf } from '../src/grades/results'
+import { changeGrading } from '../src/printing/change-grading'
 import { composePaper } from '../src/printing/compose'
 import { createPrinting } from '../src/printing/create'
 import { addHistory } from '../src/printing/history'
 import { loadPrinting } from '../src/printing/record'
-import { gradingOf } from '../src/quiz/current-grading'
+import { currentGrading } from '../src/quiz/current-grading'
 import { readScan } from '../src/scan/read-scan'
-import { claim } from '../src/storage/data-folder'
+import { makeNewFolder } from '../src/storage/data-folder'
 
 // As in the grading tests, papers are Egret's own unmarked prints, and a reading is written into
 // the results by hand.
@@ -55,7 +55,7 @@ async function scanned() {
   )
   await changeResults(data, printing.code, results => {
     const read = (text: string) => ({ reading: { state: 'read' as const, text, confidence: 1 } })
-    Object.assign(paperRecord(results, 1).answers, {
+    Object.assign(recordOf(results, 1).answers, {
       division: read('4'),
       'loop-count': read('3'),
       keyword: read('1'),
@@ -94,7 +94,7 @@ test("a printing's grading is changed by answers, tolerances, points and formula
   // A formula and points: the division's answer is now 5 and it is worth 5, so the 4 that was read
   // is wrong and the paper is out of 13.
   assert.equal(
-    await regradePrinting(data, code, 'sample-quiz', {
+    await changeGrading(data, code, 'sample-quiz', {
       formulas: { quotient: 'ceil(dividend / 5)' },
       questions: { division: { points: 5 } },
     }),
@@ -107,13 +107,13 @@ test("a printing's grading is changed by answers, tolerances, points and formula
   )
   // A tolerance: 4 is within 1 of 5.
   assert.equal(
-    await regradePrinting(data, code, 'sample-quiz', { questions: { division: { tolerance: 1 } } }),
+    await changeGrading(data, code, 'sample-quiz', { questions: { division: { tolerance: 1 } } }),
     true,
   )
   assert.deepEqual((await summary(data, code))[0]!.slice(0, 2), [10, 13])
   // Answers: the right choice is now the first, and the last question's answer false.
   assert.equal(
-    await regradePrinting(data, code, 'sample-quiz', {
+    await changeGrading(data, code, 'sample-quiz', {
       questions: { keyword: { answer: 0 }, 'while-zero': { answer: false, points: 2 } },
     }),
     true,
@@ -126,7 +126,7 @@ test("a printing's grading is changed by answers, tolerances, points and formula
   // What is given that is already so is no change: nothing is written.
   const lines = (await history(data, code)).length
   assert.equal(
-    await regradePrinting(data, code, 'sample-quiz', {
+    await changeGrading(data, code, 'sample-quiz', {
       formulas: { quotient: 'ceil(dividend / 5)' },
       questions: { division: { points: 5, tolerance: 1 }, keyword: { answer: 0 } },
     }),
@@ -135,7 +135,7 @@ test("a printing's grading is changed by answers, tolerances, points and formula
   assert.equal((await history(data, code)).length, lines)
   // A formula with spaces around it is the formula, and a rule that gives nothing is no change.
   assert.equal(
-    await regradePrinting(data, code, 'sample-quiz', {
+    await changeGrading(data, code, 'sample-quiz', {
       formulas: { quotient: '  ceil(dividend / 5) ' },
       questions: { division: { points: undefined } },
     }),
@@ -144,7 +144,7 @@ test("a printing's grading is changed by answers, tolerances, points and formula
   assert.equal((await history(data, code)).length, lines)
   // Of a change partly so already, only what differs is recorded.
   assert.equal(
-    await regradePrinting(data, code, 'sample-quiz', {
+    await changeGrading(data, code, 'sample-quiz', {
       questions: { division: { points: 5, tolerance: 0 }, keyword: { answer: 0 } },
     }),
     true,
@@ -154,7 +154,7 @@ test("a printing's grading is changed by answers, tolerances, points and formula
   // together, in whatever order they are given: here count is made from last, and last no longer
   // from count.
   assert.equal(
-    await regradePrinting(data, code, 'sample-quiz', {
+    await changeGrading(data, code, 'sample-quiz', {
       questions: { 'loop-count': { tolerance: 0.000000001 } },
       formulas: { count: 'last / step + 1', last: 'floor((limit - 1) / step) * step' },
     }),
@@ -164,7 +164,7 @@ test("a printing's grading is changed by answers, tolerances, points and formula
     [(await summary(data, code))[0]![2]['loop-count'], (await changes(data, code)).length],
     ['correct', 5],
   )
-  await regradePrinting(data, code, 'sample-quiz', {
+  await changeGrading(data, code, 'sample-quiz', {
     questions: { 'loop-count': { tolerance: 0 } },
     formulas: { last: '(count - 1) * step', count: 'ceil(limit / step)' },
   })
@@ -231,10 +231,10 @@ test('a change that does not fit the quiz or a paper is refused, and nothing is 
   const { data, code } = await scanned()
   const before = await history(data, code)
   const refused = (
-    change: Parameters<typeof regradePrinting>[3],
+    change: Parameters<typeof changeGrading>[3],
     reason: RegExp,
     slug = 'sample-quiz',
-  ) => assert.rejects(regradePrinting(data, code, slug, change), reason)
+  ) => assert.rejects(changeGrading(data, code, slug, change), reason)
   // What is no question or calculated value of the quiz. A drawn value has no formula: it stays as
   // each paper drew it.
   await refused({ questions: { nothing: { points: 2 } } }, /sample-quiz has no question nothing/)
@@ -313,7 +313,7 @@ test('changes of grading made at the same time are each kept in turn, and the hi
   const { data, code } = await scanned()
   const folder = printingFolder(data, code)
   const points = (worth: number) =>
-    regradePrinting(data, code, 'sample-quiz', { questions: { division: { points: worth } } })
+    changeGrading(data, code, 'sample-quiz', { questions: { division: { points: worth } } })
   assert.deepEqual(await Promise.all([points(4), points(6), points(8)]), [true, true, true])
   assert.deepEqual(
     [(await summary(data, code))[0]![1], await changes(data, code)],
@@ -321,7 +321,7 @@ test('changes of grading made at the same time are each kept in turn, and the hi
   )
   // Points in thirds, to six places, add up in the grades as they are shown.
   assert.equal(
-    await regradePrinting(data, code, 'sample-quiz', {
+    await changeGrading(data, code, 'sample-quiz', {
       questions: {
         'loop-count': { points: 0.333333 },
         'loop-last': { points: 0.333333 },
@@ -339,7 +339,7 @@ test('changes of grading made at the same time are each kept in turn, and the hi
     ],
     [2.666667, 3, [0.333333, 0.333334, 1, 1]],
   )
-  await regradePrinting(data, code, 'sample-quiz', {
+  await changeGrading(data, code, 'sample-quiz', {
     questions: { 'loop-count': { points: 3 }, 'loop-last': { points: 3 }, division: { points: 8 } },
   })
   // Additions to the history made at the same time, long ones among them, are each written whole:
@@ -452,17 +452,17 @@ test('a calculated value that a paper shows keeps its formula, and a file where 
   // The papers print 2 and 6. A formula that makes any paper show another number is refused, by the
   // paper; one that shows the same on every paper is taken.
   await assert.rejects(
-    regradePrinting(data, printing.code, 'shown', { formulas: { double: 'n * 100' } }),
+    changeGrading(data, printing.code, 'shown', { formulas: { double: 'n * 100' } }),
     new RegExp(`paper ${printing.code}-001 would show another number than it was printed with`),
   )
   await assert.rejects(
-    regradePrinting(data, printing.code, 'shown', {
+    changeGrading(data, printing.code, 'shown', {
       formulas: { double: 'n * 2 + (n - 1) * (n - 1) - (n - 1)' },
     }),
     new RegExp(`paper ${printing.code}-002 would show another number`),
   )
   assert.equal(
-    await regradePrinting(data, printing.code, 'shown', {
+    await changeGrading(data, printing.code, 'shown', {
       formulas: { double: 'n + n', next: 'double + 2', half: 'n + 0' },
     }),
     true,
@@ -476,11 +476,11 @@ test('a calculated value that a paper shows keeps its formula, and a file where 
 
   // Only the folder itself being there already means a name is taken.
   assert.deepEqual(
-    [await claim(data, 'fresh', 'one'), await claim(data, 'fresh', 'one')],
+    [await makeNewFolder(data, 'fresh', 'one'), await makeNewFolder(data, 'fresh', 'one')],
     [true, false],
   )
   await writeFile(join(data, 'in-the-way'), 'a file')
-  await assert.rejects(claim(data, 'in-the-way', 'one'), /EEXIST|ENOTDIR/)
+  await assert.rejects(makeNewFolder(data, 'in-the-way', 'one'), /EEXIST|ENOTDIR/)
 })
 
 test("a question's answer is fixed to a number or tied to a value of the quiz, a drawn one too, and can be tied back", async () => {
@@ -493,8 +493,8 @@ test("a question's answer is fixed to a number or tied to a value of the quiz, a
           (composePaper(printing, sources, paper).questions.get('division') as { answer: number })
             .answer,
       ),
-      gradingOf(sources[0]!).questions[2]!.answer,
-      gradingOf(sources[0]!).questions[2]!.from,
+      currentGrading(sources[0]!).questions[2]!.answer,
+      currentGrading(sources[0]!).questions[2]!.from,
     ]
   }
   // As printed the division's answer is the calculated value quotient: 21 / 5 is 4 on the first
@@ -502,20 +502,20 @@ test("a question's answer is fixed to a number or tied to a value of the quiz, a
   assert.deepEqual(await division(), [4, 3, null, 'quotient'])
   // Fixed to a number, it is that on every paper.
   assert.equal(
-    await regradePrinting(data, code, 'sample-quiz', { questions: { division: { answer: 2 } } }),
+    await changeGrading(data, code, 'sample-quiz', { questions: { division: { answer: 2 } } }),
     true,
   )
   assert.deepEqual(await division(), [2, 2, 2, null])
   // Tied to a value each paper drew, which stays as drawn.
   assert.equal(
-    await regradePrinting(data, code, 'sample-quiz', {
+    await changeGrading(data, code, 'sample-quiz', {
       questions: { division: { from: 'dividend' } },
     }),
     true,
   )
   assert.deepEqual(await division(), [21, 17, null, 'dividend'])
   assert.equal(
-    await regradePrinting(data, code, 'sample-quiz', {
+    await changeGrading(data, code, 'sample-quiz', {
       questions: { division: { from: 'dividend' } },
     }),
     false,
@@ -538,11 +538,11 @@ test("a question's answer is fixed to a number or tied to a value of the quiz, a
     ],
   )
   // And tied back to the value it had.
-  assert.deepEqual(await regradeSaid(data, code, 'sample-quiz', ['from:division=quotient']), [
+  assert.deepEqual(await regrade(data, code, 'sample-quiz', ['from:division=quotient']), [
     `Printing ${code}: the grading of sample-quiz is changed, and every paper is graded by it from now on. What it replaces stays in the printing's history.`,
   ])
   assert.deepEqual(
-    [await division(), (await regradeSaid(data, code, 'sample-quiz', []))[2]],
+    [await division(), (await regrade(data, code, 'sample-quiz', []))[2]],
     [
       [4, 3, null, 'quotient'],
       'question division\tnumeric\tanswer: the value quotient\ttolerance: 0\tpoints: 2',
@@ -570,20 +570,20 @@ test('one quiz of an exam is regraded by itself, questions the exam did not take
   // Two quizzes may give questions the same id; a change names the quiz, and the other quiz's
   // question is as it was.
   assert.equal(
-    await regradePrinting(data, printing.code, 'other', {
+    await changeGrading(data, printing.code, 'other', {
       questions: { division: { answer: 7, points: 4 }, b: { answer: 123456789 } },
     }),
     true,
   )
   assert.equal(
-    await regradePrinting(data, printing.code, 'sample-quiz', {
+    await changeGrading(data, printing.code, 'sample-quiz', {
       questions: { division: { points: 6 } },
     }),
     true,
   )
   // A quiz that draws no values has none to tie an answer to.
   await assert.rejects(
-    regradePrinting(data, printing.code, 'other', { questions: { division: { from: 'n' } } }),
+    changeGrading(data, printing.code, 'other', { questions: { division: { from: 'n' } } }),
     /other draws no values, so no value can be its answer/,
   )
   const { sources } = await loadPrinting(data, printing.code)
@@ -599,7 +599,7 @@ test('one quiz of an exam is regraded by itself, questions the exam did not take
   )
   // An answer too long for the cells is refused on a paper that has the question.
   await assert.rejects(
-    regradePrinting(data, printing.code, 'other', {
+    changeGrading(data, printing.code, 'other', {
       questions: { division: { answer: 123456789 } },
     }),
     /does not fit the 6 cells/,
@@ -608,7 +608,7 @@ test('one quiz of an exam is regraded by itself, questions the exam did not take
 
 test('the regrade command says how a quiz of a printing is graded, changes it as named, and refuses what is no change', async () => {
   const { data, code } = await scanned()
-  assert.deepEqual(await regradeSaid(data, code, 'sample-quiz', []), [
+  assert.deepEqual(await regrade(data, code, 'sample-quiz', []), [
     'question loop-count\tnumeric\tanswer: the value count\ttolerance: 0\tpoints: 3',
     'question loop-last\tnumeric\tanswer: the value last\ttolerance: 0\tpoints: 3',
     'question division\tnumeric\tanswer: the value quotient\ttolerance: 0\tpoints: 2',
@@ -619,7 +619,7 @@ test('the regrade command says how a quiz of a printing is graded, changes it as
     'value quotient\tformula: floor(dividend / 5)',
   ])
   assert.deepEqual(
-    gradingRequest([
+    gradingChangeFrom([
       'answer:keyword=2',
       'points:keyword=1.5',
       'answer:while-zero=false',
@@ -651,30 +651,30 @@ test('the regrade command says how a quiz of a printing is graded, changes it as
     'answer:while-zero=TRUE',
     'points:keyword=Infinity',
   ]) {
-    assert.throws(() => gradingRequest([wrong]), /say a change as|in plain digits/, wrong)
+    assert.throws(() => gradingChangeFrom([wrong]), /say a change as|in plain digits/, wrong)
   }
   assert.throws(
-    () => gradingRequest(['points:keyword=2', 'points:keyword=3']),
+    () => gradingChangeFrom(['points:keyword=2', 'points:keyword=3']),
     /the points of keyword is given twice/,
   )
   // A name is only a name: one that is no question is refused as that.
   await assert.rejects(
-    regradeSaid(data, code, 'sample-quiz', ['points:__proto__=9']),
+    regrade(data, code, 'sample-quiz', ['points:__proto__=9']),
     /sample-quiz has no question __proto__/,
   )
   assert.match(
-    (await regradeSaid(data, code, 'sample-quiz', ['answer:keyword=2', 'points:keyword=3']))[0]!,
+    (await regrade(data, code, 'sample-quiz', ['answer:keyword=2', 'points:keyword=3']))[0]!,
     /the grading of sample-quiz is changed/,
   )
   assert.match(
-    (await regradeSaid(data, code, 'sample-quiz', ['answer:keyword=2']))[0]!,
+    (await regrade(data, code, 'sample-quiz', ['answer:keyword=2']))[0]!,
     /graded that way already; nothing was changed/,
   )
   assert.equal(
-    (await regradeSaid(data, code, 'sample-quiz', []))[3],
+    (await regrade(data, code, 'sample-quiz', []))[3],
     'question keyword\tmultiple-choice\tanswer: 2 (return 0; places count from 0)\tpoints: 3',
   )
-  assert.deepEqual(gradingOf((await loadPrinting(data, code)).sources[0]!).questions[3], {
+  assert.deepEqual(currentGrading((await loadPrinting(data, code)).sources[0]!).questions[3], {
     id: 'keyword',
     kind: 'multiple-choice',
     prompt: 'Which keyword leaves a loop immediately?',
@@ -685,9 +685,9 @@ test('the regrade command says how a quiz of a printing is graded, changes it as
     points: 3,
   })
   await assert.rejects(
-    regradeSaid(data, 'ZZZZ', 'sample-quiz', ['points:keyword=2']),
+    regrade(data, 'ZZZZ', 'sample-quiz', ['points:keyword=2']),
     /there is no printing ZZZZ/,
   )
-  await assert.rejects(regradeSaid(data, 'ZZZZ', 'sample-quiz', []), /there is no printing ZZZZ/)
-  await assert.rejects(regradeSaid(data, code, 'other', []), /is not made of the quiz other/)
+  await assert.rejects(regrade(data, 'ZZZZ', 'sample-quiz', []), /there is no printing ZZZZ/)
+  await assert.rejects(regrade(data, code, 'other', []), /is not made of the quiz other/)
 })

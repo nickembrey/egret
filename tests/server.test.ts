@@ -7,8 +7,8 @@ import test from 'node:test'
 import { zipSync } from 'fflate'
 import { pagesOf, printingFolder, sampleData } from './support'
 import { readFiles } from '../src/commands/read'
-import { changeResults, paperRecord } from '../src/grades/results'
-import { pngOf } from '../src/scan/open-scan'
+import { changeResults, recordOf } from '../src/grades/results'
+import { pngFrom } from '../src/scan/open-scan'
 import { hostsOn, serve } from '../src/web/server'
 
 // The page's server is tested over this computer's own loopback address, which is the only one it
@@ -408,7 +408,7 @@ test('papers of a quiz are made, scanned and their grades exported through the p
     const [front] = await pagesOf(
       new Uint8Array(await readFile(join(printingFolder(data, half.code), 'papers.pdf'))),
     )
-    await call('api/scans?name=front.png', 'POST', new Uint8Array(pngOf(front!.gray)))
+    await call('api/scans?name=front.png', 'POST', new Uint8Array(pngFrom(front!.gray)))
     const row = (await call('api/printings'))[1].find(
       (one: { code: string }) => one.code === half.code,
     )
@@ -526,7 +526,7 @@ test("a printing's papers are shown with their pictures, corrected and named thr
       const read = (text: string) => ({
         reading: { state: 'read' as const, text, confidence: 0.5 },
       })
-      Object.assign(paperRecord(results, 2).answers, {
+      Object.assign(recordOf(results, 2).answers, {
         division: read(String(view.papers[1].answers[2].expected)),
         'loop-count': read('999'),
         keyword: read('1'),

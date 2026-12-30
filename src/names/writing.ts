@@ -1,21 +1,21 @@
-import { components, type Gray } from '../scan/pixels'
+import { findMarks, type Gray } from '../scan/pixels'
 
 /** The edge of a box's picture that may hold its printed outline: 3 points, at the 3 pixels a point
  * readScan cuts pictures at. */
-const OUTLINE = 9
+const OUTLINE_WIDTH = 9
 
 /** The writing in a picture of the name box, cut close with paper as white,
  * or null when nothing is written. The box's own outline is left out. */
-export function writingOf(picture: Gray): Gray | null {
-  const width = picture.width - 2 * OUTLINE
-  const height = picture.height - 2 * OUTLINE
+export function cropToWriting(picture: Gray): Gray | null {
+  const width = picture.width - 2 * OUTLINE_WIDTH
+  const height = picture.height - 2 * OUTLINE_WIDTH
   if (width < 8 || height < 8) return null
   const inner: Gray = { width, height, data: new Uint8Array(width * height) }
   for (let y = 0; y < height; y++) {
     inner.data.set(
       picture.data.subarray(
-        (y + OUTLINE) * picture.width + OUTLINE,
-        (y + OUTLINE) * picture.width + OUTLINE + width,
+        (y + OUTLINE_WIDTH) * picture.width + OUTLINE_WIDTH,
+        (y + OUTLINE_WIDTH) * picture.width + OUTLINE_WIDTH + width,
       ),
       y * width,
     )
@@ -25,7 +25,7 @@ export function writingOf(picture: Gray): Gray | null {
   // itself.
   const paper = [...inner.data].sort((a, b) => a - b)[Math.floor(inner.data.length * 0.8)]!
   const level = paper * 0.88
-  const strokes = components(inner, value => value < level).filter(blob => {
+  const strokes = findMarks(inner, value => value < level).filter(blob => {
     const wide = blob.right - blob.left + 1
     const tall = blob.bottom - blob.top + 1
     if (blob.area < 9) return false

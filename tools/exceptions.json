@@ -26,17 +26,11 @@
     }
   },
   "src/course/files.ts": {
-    "@typescript-eslint/no-shadow": {
-      "count": 1
-    },
     "no-nested-ternary": {
       "count": 1
     }
   },
   "src/course/outline.ts": {
-    "@typescript-eslint/no-shadow": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -111,9 +105,6 @@
     }
   },
   "src/program.ts": {
-    "@typescript-eslint/no-shadow": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 1
     }
@@ -206,11 +197,6 @@
       "count": 1
     }
   },
-  "src/storage/data-folder.ts": {
-    "@typescript-eslint/no-shadow": {
-      "count": 1
-    }
-  },
   "src/update/github.ts": {
     "no-nested-ternary": {
       "count": 1
@@ -222,9 +208,6 @@
     }
   },
   "src/update/updater.ts": {
-    "@typescript-eslint/no-shadow": {
-      "count": 1
-    },
     "max-lines-per-function": {
       "count": 2
     }

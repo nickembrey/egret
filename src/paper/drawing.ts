@@ -4,8 +4,18 @@ import { join } from 'node:path'
 import PDFDocument from 'pdfkit'
 import QRCode from 'qrcode'
 import type { Inline } from '../quiz/blocks'
-import { fontFolder, fontOf, FONTS, requirePrintable } from './fonts'
-import { BODY, LEFT, MARK_SIZE, MARKS, NAME_BOX, PAGE, QR, type Rect, WIDTH } from './measurements'
+import { fontFolder, fontOf, FONT_FILES, requirePrintable } from './fonts'
+import {
+  TEXT_SIZE,
+  LEFT,
+  MARK_SIZE,
+  MARKS,
+  NAME_BOX,
+  PAGE,
+  QR,
+  type Rect,
+  TEXT_WIDTH,
+} from './measurements'
 import type { PaperContent } from './render'
 
 export type Doc = InstanceType<typeof PDFDocument>
@@ -20,20 +30,20 @@ export function newDocument(height: number): Doc {
     bufferPages: true,
     info: { Title: 'Egret papers', Producer: 'Egret' },
   })
-  for (const [name, file] of Object.entries(FONTS)) {
+  for (const [name, file] of Object.entries(FONT_FILES)) {
     doc.registerFont(name, readFileSync(join(fontFolder, file)))
   }
   return doc
 }
 
 /** Writes runs of mixed style as one wrapped paragraph and returns the y below it. */
-export function write(
+export function drawText(
   doc: Doc,
   runs: Inline[],
   x: number,
   y: number,
   width: number,
-  size = BODY,
+  size = TEXT_SIZE,
   color = '#000',
 ): number {
   const parts = runs.filter(run => run.text.length)
@@ -51,7 +61,7 @@ export function write(
   return doc.y
 }
 
-export function boxOutline(doc: Doc, rect: Rect) {
+export function drawBox(doc: Doc, rect: Rect) {
   doc
     .lineWidth(1)
     .strokeColor('#000')
@@ -59,7 +69,7 @@ export function boxOutline(doc: Doc, rect: Rect) {
     .stroke()
 }
 
-export function pageFurniture(doc: Doc, paper: PaperContent, page: number, pages: number) {
+export function drawPageFrame(doc: Doc, paper: PaperContent, page: number, pages: number) {
   requirePrintable(paper.title, 'bold')
   requirePrintable(paper.title, 'body')
   doc.fillColor('#000')
@@ -90,9 +100,9 @@ export function pageFurniture(doc: Doc, paper: PaperContent, page: number, pages
       .fontSize(14)
       .fillColor('#000')
       .text(paper.title, LEFT, 30, { width: 430, height: 18, ellipsis: true })
-    write(doc, [{ text: 'Name' }], LEFT, NAME_BOX[1] + 11, 40)
-    boxOutline(doc, NAME_BOX)
-    write(doc, [{ text: 'Date taken' }], NAME_BOX[0] + NAME_BOX[2] + 14, NAME_BOX[1] + 11, 70)
+    drawText(doc, [{ text: 'Name' }], LEFT, NAME_BOX[1] + 11, 40)
+    drawBox(doc, NAME_BOX)
+    drawText(doc, [{ text: 'Date taken' }], NAME_BOX[0] + NAME_BOX[2] + 14, NAME_BOX[1] + 11, 70)
     doc
       .lineWidth(0.8)
       .moveTo(420, NAME_BOX[1] + NAME_BOX[3] - 4)
@@ -110,7 +120,7 @@ export function pageFurniture(doc: Doc, paper: PaperContent, page: number, pages
     .fontSize(8.5)
     .fillColor('#222')
     .text(`${paper.label}  ·  page ${page} of ${pages}`, LEFT, 752, {
-      width: WIDTH,
+      width: TEXT_WIDTH,
       align: 'center',
     })
 }

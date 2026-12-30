@@ -1,12 +1,12 @@
 import { unzipSync } from 'fflate'
 import { messageOf } from '../shared/errors'
-import { isNoFile } from '../shared/zip'
+import { isNotAFile } from '../shared/zip'
 
 /** The kinds of file a scanner makes that Egret reads. */
-const SCAN = /\.(pdf|png|jpe?g)$/i
+const SCANNED_FILE = /\.(pdf|png|jpe?g)$/i
 
 /** What the scans of one zip file may come to once unpacked. */
-const MOST = 1_000_000_000
+const MOST_UNPACKED_BYTES = 1_000_000_000
 
 /** The scanned files in a zip file, by name, and how many of its other files are passed over. What
  * is no file is neither read nor counted. */
@@ -20,13 +20,13 @@ export function scansIn(zip: Uint8Array): {
   try {
     found = unzipSync(zip, {
       filter: ({ name, originalSize }) => {
-        if (isNoFile(name)) return false
-        if (!SCAN.test(name)) {
+        if (isNotAFile(name)) return false
+        if (!SCANNED_FILE.test(name)) {
           others++
           return false
         }
         size += originalSize
-        if (size > MOST) {
+        if (size > MOST_UNPACKED_BYTES) {
           throw new Error('its scans are too large together; zip them in smaller parts')
         }
         return true

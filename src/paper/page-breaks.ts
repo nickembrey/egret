@@ -3,7 +3,7 @@ import type { PaperLayout } from './measurements'
 
 /** What the second page of a paper, and each after it, begins with: a block by its place among the
  * paper's, and whether the page takes it up partway through. */
-export interface Turn {
+export interface PageStart {
   block: number
   within: boolean
 }

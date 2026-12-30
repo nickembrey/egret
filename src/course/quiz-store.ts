@@ -1,13 +1,13 @@
 /** The course's quizzes: writing them, copying them and taking them away. What is done to a quiz
  * here changes no papers made of it, which are graded by the copy kept with them. */
 import { unlink } from 'node:fs/promises'
-import { type QuizFiles, quizFiles, stateOf } from '../quiz/files'
+import { type QuizFiles, readQuizFiles, fingerprintOf } from '../quiz/files'
 import { refuse } from '../shared/errors'
-import { claim, place, put } from '../storage/data-folder'
+import { makeNewFolder, safePath, writeWhole } from '../storage/data-folder'
 import { QUIZ_FILES, quizPath } from '../storage/paths'
-import { setAside } from '../storage/removed'
-import { forgetQuiz } from './outline'
-import { quizList } from './quiz-list'
+import { moveToRemoved } from '../storage/removed'
+import { removeQuizFromCourse } from './outline'
+import { listQuizzes } from './quiz-list'
 
 async function writeQuiz(
   data: string,
@@ -18,8 +18,8 @@ async function writeQuiz(
   for (const key of ['lesson', 'values', 'meta'] as const) {
     const content = files[key]
     if (content === before?.[key]) continue
-    if (content !== null) await put(data, content, ...quizPath(slug, QUIZ_FILES[key]))
-    else if (before) await unlink(await place(data, ...quizPath(slug, QUIZ_FILES[key])))
+    if (content !== null) await writeWhole(data, content, ...quizPath(slug, QUIZ_FILES[key]))
+    else if (before) await unlink(await safePath(data, ...quizPath(slug, QUIZ_FILES[key])))
   }
 }
 
@@ -31,15 +31,15 @@ export async function saveQuiz(
   state: unknown,
   files: QuizFiles,
 ): Promise<void> {
-  const before = await quizFiles(data, slug)
-  if (state !== stateOf(before)) {
+  const before = await readQuizFiles(data, slug)
+  if (state !== fingerprintOf(before)) {
     refuse('this quiz has changed since the editor was opened; nothing was saved', 409)
   }
   await writeQuiz(data, slug, files, before)
 }
 
 /** A folder's name for a quiz of this title: the title in small letters, digits and dashes. */
-const slugFor = (title: string) =>
+const slugFrom = (title: string) =>
   title
     .normalize('NFKD')
     .replace(/\p{M}/gu, '')
@@ -49,19 +49,21 @@ const slugFor = (title: string) =>
     .replace(/^-+|-+$/g, '') || 'quiz'
 
 /** Adds a quiz in a folder of its own, never over one that is there, and says the folder's name. */
-export async function addQuizFiles(
+export async function addQuizToStore(
   data: string,
   wanted: string,
   files: QuizFiles,
 ): Promise<string> {
-  const stem = slugFor(wanted)
+  const stem = slugFrom(wanted)
   let slug = stem
-  for (let count = 2; !(await claim(data, ...quizPath(slug))); count++) slug = `${stem}-${count}`
+  for (let count = 2; !(await makeNewFolder(data, ...quizPath(slug))); count++) {
+    slug = `${stem}-${count}`
+  }
   await writeQuiz(data, slug, files)
   return slug
 }
 
-const titled = (title: string, meta: string | null = null) => {
+const metaWithTitle = (title: string, meta: string | null = null) => {
   let was: unknown = {}
   try {
     was = JSON.parse(meta ?? '{}')
@@ -72,16 +74,16 @@ const titled = (title: string, meta: string | null = null) => {
 }
 
 export const newQuiz = (data: string, title: string) =>
-  addQuizFiles(data, title, { lesson: '', values: null, meta: titled(title) })
+  addQuizToStore(data, title, { lesson: '', values: null, meta: metaWithTitle(title) })
 
 export async function copyQuiz(data: string, slug: string): Promise<string> {
-  const files = await quizFiles(data, slug)
-  const listed = (await quizList(data)).find(one => one.slug === slug)!
+  const files = await readQuizFiles(data, slug)
+  const listed = (await listQuizzes(data)).find(one => one.slug === slug)!
   const title = `${listed.title} (copy)`
-  return addQuizFiles(data, title, { ...files, meta: titled(title, files.meta) })
+  return addQuizToStore(data, title, { ...files, meta: metaWithTitle(title, files.meta) })
 }
 
 export async function removeQuiz(data: string, slug: string): Promise<void> {
-  await quizFiles(data, slug)
-  await setAside(data, slug, [quizPath(slug)], () => forgetQuiz(data, slug))
+  await readQuizFiles(data, slug)
+  await moveToRemoved(data, slug, [quizPath(slug)], () => removeQuizFromCourse(data, slug))
 }

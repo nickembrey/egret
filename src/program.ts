@@ -4,21 +4,21 @@ import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { plural } from './shared/wording'
 import { PRINTING_FILES, printingPath, quizPath } from './storage/paths'
-import { examRequest } from './commands/exam'
+import { examPartsFrom } from './commands/exam'
 import { headingLines } from './commands/headings'
 import { readFiles } from './commands/read'
-import { regradeSaid } from './commands/regrade'
+import { regrade } from './commands/regrade'
 import { gradePrinting } from './grades/grade-paper'
-import { gradesCsv } from './grades/grades-file'
+import { gradesFile } from './grades/grades-file'
 import { pdfPages } from './paper/page-breaks'
 import { createPrinting } from './printing/create'
 import { existingPrintings, type Printing } from './printing/record'
 import { listQuizSlugs, loadQuiz } from './quiz/files'
 import { isNotThere, messageOf } from './shared/errors'
-import { readable } from './storage/data-folder'
-import type { Told } from './update/starter'
-import { said, updater } from './update/updater'
-import { choose, chosen, FIRST } from './update/versions'
+import { refuseNewerFolder } from './storage/data-folder'
+import type { ToStarter } from './update/starter'
+import { describeVersion, updater } from './update/updater'
+import { saveChosenVersion, readChosenVersion, FIRST } from './update/versions'
 import { serve } from './web/server'
 
 const HELP = `Egret: paper quizzes on your own computer
@@ -62,7 +62,7 @@ Names are read by a model that comes with Egret and runs on this computer, as su
 `
 
 /** Tells the starter, which runs this program under it. */
-const tell = (told: Told) =>
+const tellStarter = (told: ToStarter) =>
   new Promise<void>(done => {
     if (process.send) process.send(told, () => done())
     else done()
@@ -115,7 +115,7 @@ async function main() {
     }
     const state = await updates.state()
     if (!rest.length) {
-      console.log(`Running: ${said(state.running)}`)
+      console.log(`Running: ${describeVersion(state.running)}`)
       if (!state.copy) {
         console.log(
           'No copy on GitHub is chosen to update from. Name one with update --copy <owner/name>.',
@@ -133,18 +133,21 @@ async function main() {
     const newest = await updates.newest(rest[0]!)
     const wanted = { id: newest.commit, copy: state.copy, branch: rest[0]!, ...newest }
     if (newest.commit === running) {
-      console.log(`This version runs already: ${said(state.running)}`)
+      console.log(`This version runs already: ${describeVersion(state.running)}`)
       return
     }
-    console.log(`Fetching and building ${said(wanted)}`)
+    console.log(`Fetching and building ${describeVersion(wanted)}`)
     await updates.prepare(state.copy!, rest[0]!, newest.commit)
-    await choose(first!, { current: newest.commit, previous: (await chosen(first!)).current })
+    await saveChosenVersion(first!, {
+      current: newest.commit,
+      previous: (await readChosenVersion(first!)).current,
+    })
     console.log(
       'Egret uses this version from now on. If it is open, stop it and start it again. To go back: node dist/egret.mjs back',
     )
     return
   }
-  await readable(data)
+  await refuseNewerFolder(data)
   // What an update asks of a version before using it: that it starts, on an empty folder, and can
   // read this data folder. It changes nothing there.
   if (command === 'check') {
@@ -179,14 +182,14 @@ async function main() {
         ? {
             updater: updates,
             leave: id => {
-              void tell({ switch: id }).then(() => process.exit())
+              void tellStarter({ switch: id }).then(() => process.exit())
             },
           }
         : undefined,
     )
     // Without its starter this program could neither be stopped from there nor replaced.
     if (process.send) process.once('disconnect', () => process.exit())
-    await tell({ open: Number(new URL(link).port || 80) })
+    await tellStarter({ open: Number(new URL(link).port || 80) })
     console.log(
       `Egret is open at ${link}\nAnyone using this computer can open that page while Egret runs; no other computer can.\nData folder: ${data}\nPress Ctrl+C to stop.`,
     )
@@ -231,7 +234,7 @@ async function main() {
     made(
       await createPrinting(data, {
         title: values.title,
-        parts: examRequest(rest),
+        parts: examPartsFrom(rest),
         copies: Number(values.copies),
         duplex: values.duplex!,
       }),
@@ -247,7 +250,7 @@ async function main() {
     const graded = await gradePrinting(data, rest[0]!).catch((error: unknown) => {
       throw isNotThere(error) ? new Error(`there is no printing ${rest[0]} in ${data}`) : error
     })
-    process.stdout.write(gradesCsv(graded.papers))
+    process.stdout.write(gradesFile(graded.papers))
     // The file has a row for each scanned paper only; how many have none is said beside it.
     const unscanned = graded.papers.filter(paper => !paper.scanned).length
     if (unscanned) {
@@ -259,7 +262,7 @@ async function main() {
     if (rest.length < 2) {
       throw new Error('usage: node dist/egret.mjs regrade <printing> <quiz> [<change>...]')
     }
-    for (const line of await regradeSaid(data, rest[0]!, rest[1]!, rest.slice(2))) console.log(line)
+    for (const line of await regrade(data, rest[0]!, rest[1]!, rest.slice(2))) console.log(line)
   } else {
     throw new Error(`unknown command: ${command}\n\n${HELP}`)
   }
@@ -269,5 +272,5 @@ main().catch(async (error: unknown) => {
   const failed = messageOf(error)
   console.error(`egret: ${failed}`)
   process.exitCode = 1
-  await tell({ failed })
+  await tellStarter({ failed })
 })

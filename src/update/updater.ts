@@ -1,14 +1,14 @@
 import { access, mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, normalize, relative } from 'node:path'
 import { unzipSync } from 'fflate'
-import { branchesOf, type Commit, copyNamed, filesOf, newestOf } from './github'
-import { run } from './run-command'
+import { fetchBranches, type Commit, parseCopyName, fetchFiles, fetchNewestCommit } from './github'
+import { runCommand } from './run-command'
 import {
-  chosen,
+  readChosenVersion,
   COMMIT,
   FIRST,
-  folderOf,
-  kept,
+  versionFolder,
+  installedVersions,
   type Origin,
   ORIGIN,
   readJson,
@@ -35,7 +35,7 @@ interface Started {
 const short = (commit: string) => commit.slice(0, 7)
 
 /** In one line: the branch, the copy and the commit of a version. */
-export const said = (version: Version): string =>
+export const describeVersion = (version: Version): string =>
   version.branch === null
     ? `the version first installed${version.commit ? `, commit ${short(version.commit)}` : ''}`
     : `${version.branch} of github.com/${version.copy}, commit ${short(version.commit!)} of ${version.committed!.slice(0, 10)}: ${version.title}`
@@ -60,12 +60,12 @@ export function updater(data: string, { first, running, trouble }: Started) {
   }
 
   async function version(id: string): Promise<Version> {
-    const origin = await readJson<Origin>(join(folderOf(first, id), ORIGIN))
+    const origin = await readJson<Origin>(join(versionFolder(first, id), ORIGIN))
     if (id !== FIRST && origin) return { id, ...origin }
     // GitHub writes the commit into this file of the zip files it makes; in a working copy it is
     // still to be filled in.
     const commit = (
-      await readFile(join(folderOf(first, id), 'commit.txt'), 'utf8').catch(() => '')
+      await readFile(join(versionFolder(first, id), 'commit.txt'), 'utf8').catch(() => '')
     ).trim()
     return {
       id,
@@ -82,11 +82,11 @@ export function updater(data: string, { first, running, trouble }: Started) {
     const own = (await readJson<{ repository?: unknown }>(join(first, 'package.json')))?.repository
     return (
       (await readJson<{ copy: string }>(copyRecord))?.copy ??
-      (typeof own === 'string' ? copyNamed(own.replace(/^github:/, '')) : null)
+      (typeof own === 'string' ? parseCopyName(own.replace(/^github:/, '')) : null)
     )
   }
   async function useCopy(said: string): Promise<string> {
-    const named = copyNamed(said)
+    const named = parseCopyName(said)
     await apart()
     await mkdir(at(), { recursive: true })
     await writeJson(copyRecord, { copy: named })
@@ -101,7 +101,7 @@ export function updater(data: string, { first, running, trouble }: Started) {
   /** Whether a version starts and can read the data folder, as that version itself says. It is
    * asked before it is used. */
   const check = (folder: string) =>
-    run(
+    runCommand(
       process.execPath,
       [join(folder, 'dist', 'program.mjs'), 'check', '--data', data],
       folder,
@@ -127,15 +127,15 @@ export function updater(data: string, { first, running, trouble }: Started) {
     }
     // Versions that are neither running nor the one before go now, and so does what an update cut
     // short left behind.
-    const { current, previous } = await chosen(first)
+    const { current, previous } = await readChosenVersion(first)
     const stay = [current, previous, running]
-    for (const id of await kept(first)) {
+    for (const id of await installedVersions(first)) {
       if (id !== FIRST && !stay.includes(id)) await rm(at(id), { recursive: true, force: true })
     }
     await rm(fresh, { recursive: true, force: true })
     try {
       step = 'Downloading it from GitHub'
-      const files = Object.entries(unzipSync(await filesOf(wanted.copy, wanted.commit)))
+      const files = Object.entries(unzipSync(await fetchFiles(wanted.copy, wanted.commit)))
         // GitHub puts everything in one folder named for the commit.
         .map(([name, bytes]) => [name.slice(name.indexOf('/') + 1), bytes] as const)
         .filter(([name]) => name && !name.endsWith('/'))
@@ -156,7 +156,7 @@ export function updater(data: string, { first, running, trouble }: Started) {
         await writeFile(join(fresh, name), bytes)
       }
       step = 'Installing the packages it is made with'
-      await run(
+      await runCommand(
         'npm',
         ['ci', '--include=dev', '--engine-strict', '--no-audit', '--no-fund'],
         fresh,
@@ -165,7 +165,7 @@ export function updater(data: string, { first, running, trouble }: Started) {
         throw new Error(`The packages of this version could not be installed.\n${error.message}`)
       })
       step = 'Building it'
-      await run('npm', ['run', 'build'], fresh, 5).catch((error: Error) => {
+      await runCommand('npm', ['run', 'build'], fresh, 5).catch((error: Error) => {
         throw new Error(`This version could not be built.\n${error.message}`)
       })
       step = 'Checking that it starts'
@@ -183,8 +183,10 @@ export function updater(data: string, { first, running, trouble }: Started) {
       const own = await version(running)
       return {
         running: own,
-        others: await Promise.all((await kept(first)).filter(id => id !== running).map(version)),
-        previous: (await chosen(first)).previous,
+        others: await Promise.all(
+          (await installedVersions(first)).filter(id => id !== running).map(version),
+        ),
+        previous: (await readChosenVersion(first)).previous,
         copy: await copy(),
         step,
         trouble,
@@ -192,8 +194,8 @@ export function updater(data: string, { first, running, trouble }: Started) {
     },
     copy,
     useCopy,
-    branches: async () => branchesOf(await from()),
-    newest: async (branch: string): Promise<Commit> => newestOf(await from(), branch),
+    branches: async () => fetchBranches(await from()),
+    newest: async (branch: string): Promise<Commit> => fetchNewestCommit(await from(), branch),
     /** Makes the version shown to the instructor: that commit, and only while it is still the
      * newest of that branch of that copy. A commit alone would not do, since GitHub gives those of
      * other people's copies under the same address. */
@@ -204,7 +206,7 @@ export function updater(data: string, { first, running, trouble }: Started) {
         if (copyShown !== (await from())) {
           throw new Error('the copy on GitHub was changed since this was shown; look again')
         }
-        const newest = await newestOf(copyShown, branch)
+        const newest = await fetchNewestCommit(copyShown, branch)
         if (newest.commit !== commit) {
           throw new Error(`${branch} has changed on GitHub since this was shown; look again`)
         }
@@ -216,8 +218,10 @@ export function updater(data: string, { first, running, trouble }: Started) {
     /** Makes sure of a version kept here before it takes this one's place. */
     async usable(id: string): Promise<void> {
       if (id === running) throw new Error('that version is running already')
-      if (!(await kept(first)).includes(id)) throw new Error('that version is not on this computer')
-      await check(folderOf(first, id))
+      if (!(await installedVersions(first)).includes(id)) {
+        throw new Error('that version is not on this computer')
+      }
+      await check(versionFolder(first, id))
     },
   }
 }

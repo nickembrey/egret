@@ -3,7 +3,7 @@ import { appendFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { GradingChange } from '../quiz/quiz'
 import { inTurn } from '../shared/queue'
-import { place, readIfThere } from '../storage/data-folder'
+import { safePath, readIfThere } from '../storage/data-folder'
 import { PRINTING_FILES, printingPath } from '../storage/paths'
 
 /** One thing that happened to a printing. */
@@ -40,7 +40,7 @@ export function addHistory(
   // Whoever adds to one printing's history waits their turn, so each addition is written whole
   // before the next begins and no line is cut in two by another.
   return inTurn(`history ${data}\n${code}`, async () => {
-    const path = await place(data, ...printingPath(code, PRINTING_FILES.history))
+    const path = await safePath(data, ...printingPath(code, PRINTING_FILES.history))
     // Each line starts on a line of its own, also after one that was left unfinished.
     const before = (await readIfThere(path)) ?? ''
     const unfinished = before !== '' && !before.endsWith('\n')
@@ -61,7 +61,7 @@ export function addHistory(
  * of writing it leaves, records nothing and is passed over: a change is reported made only after
  * its whole line is on the disk. A whole `grading-changed` line that cannot be read as one stops
  * with its place in the file, since how the papers are graded is then not known. */
-export async function loadGrading(
+export async function loadGradingChanges(
   data: string,
   code: string,
 ): Promise<Array<{ quiz: string; change: GradingChange; line: number }>> {

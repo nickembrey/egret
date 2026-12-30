@@ -1,7 +1,7 @@
 /** What a browser may show of a class's files: PDFs, pictures and plain text, each as only that.
  * Everything else, a web page or an SVG picture included, is a download, so that no file added to a
  * class can act as Egret's page. */
-const SHOWN: Record<string, string> = {
+const SHOWN_IN_BROWSER: Record<string, string> = {
   pdf: 'application/pdf',
   png: 'image/png',
   jpg: 'image/jpeg',
@@ -17,7 +17,7 @@ const SHOWN: Record<string, string> = {
 
 export const DOWNLOAD = 'application/octet-stream'
 
-export const shownAs = (file: string): string => {
+export const contentTypeOf = (file: string): string => {
   const ending = /\.([a-z0-9]+)$/.exec(file.toLowerCase())?.[1] ?? ''
-  return Object.hasOwn(SHOWN, ending) ? SHOWN[ending]! : DOWNLOAD
+  return Object.hasOwn(SHOWN_IN_BROWSER, ending) ? SHOWN_IN_BROWSER[ending]! : DOWNLOAD
 }

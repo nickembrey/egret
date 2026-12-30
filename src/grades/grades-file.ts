@@ -1,7 +1,7 @@
 /** The grades of a printing as a file for a spreadsheet. */
 import type { PaperGrade } from './grade-paper'
 
-const cell = (value: string | number) =>
+const csvCell = (value: string | number) =>
   /[",\r\n]/.test(String(value)) ? `"${String(value).replaceAll('"', '""')}"` : String(value)
 
 /** One row per scanned paper: its code, the name the instructor set, the total,
@@ -10,7 +10,7 @@ const cell = (value: string | number) =>
  * total: a part total in a gradebook would pass for the grade.
  * The row says how many answers are not yet graded and which of
  * the paper's pages are not scanned, a page without questions too. */
-export function gradesCsv(papers: PaperGrade[]): string {
+export function gradesFile(papers: PaperGrade[]): string {
   const keys = papers[0]?.answers.map(answer => answer.key) ?? []
   // A question's column is headed by its id after `q.`, so that no question's column can be taken
   // for one of the first five.
@@ -36,5 +36,5 @@ export function gradesCsv(papers: PaperGrade[]): string {
       ...paper.answers.map(answer => (answer.earned === null ? '' : String(answer.earned))),
     ])
   }
-  return rows.map(row => row.map(cell).join(',')).join('\n') + '\n'
+  return rows.map(row => row.map(csvCell).join(',')).join('\n') + '\n'
 }

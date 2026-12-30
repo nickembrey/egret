@@ -1,26 +1,27 @@
 import { spawn } from 'node:child_process'
 import { access } from 'node:fs/promises'
 import { join } from 'node:path'
-import { choose, chosen, FIRST, folderOf } from './versions'
+import { saveChosenVersion, readChosenVersion, FIRST, versionFolder } from './versions'
 
 /** What a version says to the starter: that its page is open, that another version is to take its
  * place, or why it stopped. */
-export interface Told {
+export interface ToStarter {
   open?: number
   switch?: string
   failed?: string
 }
 
-const program = (first: string, id: string) => join(folderOf(first, id), 'dist', 'program.mjs')
+const programOf = (first: string, id: string) =>
+  join(versionFolder(first, id), 'dist', 'program.mjs')
 
 /** Runs Egret until it ends, and gives the code to end with. */
 export async function start(first: string, args: string[], patience = 60_000): Promise<number> {
   const there = (id: string) =>
-    access(program(first, id)).then(
+    access(programOf(first, id)).then(
       () => true,
       () => false,
     )
-  let { current, previous } = await chosen(first)
+  let { current, previous } = await readChosenVersion(first)
   if (args[0] === 'back') {
     const before = previous ?? FIRST
     if (args.length > 1) throw new Error('usage: node dist/egret.mjs back')
@@ -28,7 +29,7 @@ export async function start(first: string, args: string[], patience = 60_000): P
     if (!(await there(before))) {
       throw new Error('the version before this one is no longer on this computer')
     }
-    await choose(first, { current: before, previous: current })
+    await saveChosenVersion(first, { current: before, previous: current })
     console.log('Egret is back at the version before. If it is open, stop it and start it again.')
     return 0
   }
@@ -57,7 +58,7 @@ export async function start(first: string, args: string[], patience = 60_000): P
       // A version taking another's place opens at the address the page is on.
       child = spawn(
         process.execPath,
-        [program(first, running), ...args, ...(port === null ? [] : ['--port', String(port)])],
+        [programOf(first, running), ...args, ...(port === null ? [] : ['--port', String(port)])],
         {
           stdio: ['inherit', 'inherit', 'inherit', 'ipc'],
           env: {
@@ -77,7 +78,7 @@ export async function start(first: string, args: string[], patience = 60_000): P
           }, patience)
         : undefined
       let written: Promise<unknown> = Promise.resolve()
-      on.on('message', (told: Told) => {
+      on.on('message', (told: ToStarter) => {
         if (told.failed) why = told.failed
         if (told.switch) next = told.switch
         if (told.open === undefined) return
@@ -87,7 +88,7 @@ export async function start(first: string, args: string[], patience = 60_000): P
         // Only a version that has opened is the chosen one from now on.
         if (trying) {
           ;[current, previous] = [running, current]
-          written = choose(first, { current, previous }).catch(error =>
+          written = saveChosenVersion(first, { current, previous }).catch(error =>
             console.error(`egret: this version is not kept as the chosen one: ${error.message}`),
           )
         }

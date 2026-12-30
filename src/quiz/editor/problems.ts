@@ -5,7 +5,7 @@ import { standsAsPrompt } from './from-files'
 
 /** What is wrong with a quiz, in the words of its form: a question is named by its place, not by
  * its id. */
-export function inWords(problem: string, form: QuizForm): string {
+export function problemInFormWords(problem: string, form: QuizForm): string {
   for (const [index, one] of form.questions.entries()) {
     const at = `Question ${index + 1}`
     const alone = (words: string, options?: string[]) => {

@@ -4,19 +4,19 @@ import jsQR from 'jsqr'
 import QRCode from 'qrcode'
 import { MARK_SIZE, MARKS, QR } from '../paper/measurements'
 import type { ScanPage } from './open-scan'
-import { components, type Gray, threshold } from './pixels'
-import { affine, type Point, type Projection, projection } from './projection'
+import { findMarks, type Gray, threshold } from './pixels'
+import { affineFrom, type Point, type Projection, projectionFrom } from './projection'
 
-type Spot = { x: number; y: number }
+type Rough = { x: number; y: number }
 
 /** The page's QR code: its text and the centres of its three large squares.
  * The reader can miss a code whose squares fall badly on the pixel grid, so a
  * page it misses is tried again at a few other sizes. */
-function findCode(scan: ScanPage): {
+function findPageCode(scan: ScanPage): {
   data: string
   location: Record<
     'topLeftFinderPattern' | 'topRightFinderPattern' | 'bottomLeftFinderPattern',
-    Spot
+    Rough
   >
 } | null {
   const { width, height } = scan.gray
@@ -37,7 +37,7 @@ function findCode(scan: ScanPage): {
       resized.height,
     )
     if (!again) continue
-    const back = (spot: Spot): Spot => ({
+    const back = (spot: Rough): Rough => ({
       x: (spot.x * width) / resized.width,
       y: (spot.y * height) / resized.height,
     })
@@ -68,7 +68,7 @@ interface LocatedPage extends PageCode {
  * returns the map from the printed page onto the scan. */
 export function locatePage(scan: ScanPage): LocatedPage {
   const { gray } = scan
-  const found = findCode(scan)
+  const found = findPageCode(scan)
   if (!found) {
     throw new Error(
       'no page code found; the page may not be an Egret paper, or its top right corner is cut off',
@@ -93,7 +93,7 @@ export function locatePage(scan: ScanPage): LocatedPage {
     topRightFinderPattern: b,
     bottomLeftFinderPattern: c,
   } = found.location
-  const rough = affine(finders, [
+  const rough = affineFrom(finders, [
     [a.x, a.y],
     [b.x, b.y],
     [c.x, c.y],
@@ -120,7 +120,7 @@ export function locatePage(scan: ScanPage): LocatedPage {
   }
   const level = threshold(half)
   const side = (MARK_SIZE * pixelsPerPoint) / 2
-  const candidates = components(half, value => value <= level)
+  const candidates = findMarks(half, value => value <= level)
     .filter(blob => {
       const width = blob.right - blob.left + 1
       const height = blob.bottom - blob.top + 1
@@ -167,7 +167,7 @@ export function locatePage(scan: ScanPage): LocatedPage {
   // The map from the four marks must also put the code's three squares where they were found; if
   // not, a mark was matched to something else, or the page is not flat, and its boxes cannot be
   // found.
-  const project = projection(from, to)
+  const project = projectionFrom(from, to)
   const off = Math.max(
     ...finders.map((finder, index) => {
       const found = [a, b, c][index]!

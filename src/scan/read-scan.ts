@@ -1,20 +1,20 @@
 /** Takes in a scanned file: reads its pages, and records what they say in their printings' results.
  */
 import { writeFile } from 'node:fs/promises'
-import { changeResults, cropName, NAME_CROP, paperRecord, type Results } from '../grades/results'
+import { changeResults, cropName, NAME_CROP, recordOf, type Results } from '../grades/results'
 import { BOTTOM, type Box, LEFT, RIGHT } from '../paper/measurements'
 import type { HistoryEvent } from '../printing/history'
 import { loadPrinting, paperLabel, paperOf, type Printing } from '../printing/record'
 import { isNotThere, messageOf } from '../shared/errors'
 import { inTurn } from '../shared/queue'
-import { place } from '../storage/data-folder'
+import { safePath } from '../storage/data-folder'
 import { picturePath, scanPath } from '../storage/paths'
 import { readRow, ROW_MARGIN } from './cells'
 import { locatePage } from './find-page'
 import { inkLevel, traceLevel } from './ink'
-import { pngOf, scannedPages } from './open-scan'
-import { components, type Gray } from './pixels'
-import { cut } from './projection'
+import { pngFrom, scannedPages } from './open-scan'
+import { findMarks, type Gray } from './pixels'
+import { cutPicture } from './projection'
 import type { Reading } from './reading'
 import { readTickBoxes } from './tick-boxes'
 
@@ -33,10 +33,10 @@ interface PageReport {
 
 /** Whether a page has nothing on it: no mark, down to the faintest the reader sees, as much as
  * three points across. Specks smaller than that are dust; anything larger may be writing. */
-function unmarked(page: Gray, level: number): boolean {
+function isBlankPage(page: Gray, level: number): boolean {
   const trace = traceLevel(level)
   const size = (3 * Math.min(page.width, page.height)) / 612
-  return !components(page, value => value <= trace).some(
+  return !findMarks(page, value => value <= trace).some(
     blob => Math.max(blob.right - blob.left, blob.bottom - blob.top) + 1 >= size,
   )
 }
@@ -57,11 +57,16 @@ export function readScan(
 
 /** Keeps a file in the folder's `scans` under a name nothing there has yet, never writing over what
  * is kept, and returns the name. */
-async function keep(data: string, stamp: string, name: string, bytes: Uint8Array): Promise<string> {
+async function keepScanFile(
+  data: string,
+  stamp: string,
+  name: string,
+  bytes: Uint8Array,
+): Promise<string> {
   for (let again = 1; ; again++) {
     const kept = again === 1 ? `${stamp}-${name}` : `${stamp}-${again}-${name}`
     try {
-      await writeFile(await place(data, ...scanPath(kept)), bytes, { flag: 'wx' })
+      await writeFile(await safePath(data, ...scanPath(kept)), bytes, { flag: 'wx' })
       return kept
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
@@ -77,7 +82,7 @@ async function readOneScan(
 ): Promise<PageReport[]> {
   const stamp = now.toISOString().replace(/[:.]/g, '-')
   const safe = name.replace(/[^A-Za-z0-9._-]/g, '_')
-  const kept = await keep(data, stamp, safe, file)
+  const kept = await keepScanFile(data, stamp, safe, file)
   // What each page read is applied to its printing's results in one step at the end, so nothing
   // saved meanwhile is lost.
   const printings = new Map<
@@ -144,8 +149,8 @@ async function readOneScan(
       )
       if (nameBox) {
         await writeFile(
-          await place(data, ...picturePath(printing.code, paper.number, NAME_CROP)),
-          pngOf(cut(scan.gray, located.project, nameBox.rect, NAME_SCALE)),
+          await safePath(data, ...picturePath(printing.code, paper.number, NAME_CROP)),
+          pngFrom(cutPicture(scan.gray, located.project, nameBox.rect, NAME_SCALE)),
         )
       }
       for (const [key, group] of boxes) {
@@ -168,7 +173,7 @@ async function readOneScan(
             .filter(box => box.page === located.page && box.kind !== 'name' && box.rect[1] > end)
             .map(box => box.rect[1])
           const bottom = below.length ? Math.max(end + 4, Math.min(...below) - 2) : BOTTOM + 4
-          picture = cut(
+          picture = cutPicture(
             scan.gray,
             located.project,
             [LEFT - 4, top, RIGHT - LEFT + 8, bottom - top],
@@ -178,7 +183,7 @@ async function readOneScan(
           const last = group.at(-1)!.rect
           // The picture takes in the margin around the row that the reader looks at too (read.ts),
           // so a mark that makes the number wait is in it.
-          picture = cut(
+          picture = cutPicture(
             scan.gray,
             located.project,
             [
@@ -197,8 +202,8 @@ async function readOneScan(
           )
         }
         await writeFile(
-          await place(data, ...picturePath(printing.code, paper.number, cropName(key))),
-          pngOf(picture),
+          await safePath(data, ...picturePath(printing.code, paper.number, cropName(key))),
+          pngFrom(picture),
         )
         readings[key] = reading
       }
@@ -210,7 +215,7 @@ async function readOneScan(
       const keys = [...boxes.keys()]
       // A page scanned again is graded by its new readings; the history keeps the earlier ones.
       changes.push(results => {
-        const record = paperRecord(results, paper.number)
+        const record = recordOf(results, paper.number)
         for (const key of keys) {
           record.answers[key] = { ...record.answers[key], reading: readings[key]! }
         }
@@ -241,12 +246,12 @@ async function readOneScan(
       if (
         error instanceof Error &&
         /^no page code found/.test(error.message) &&
-        unmarked(scan.gray, level)
+        isBlankPage(scan.gray, level)
       ) {
         report.push({ page: number, paper: 'blank page, passed over', blank: true })
         continue
       }
-      await keep(data, stamp, `${safe}.unread-${number}.png`, pngOf(scan.gray))
+      await keepScanFile(data, stamp, `${safe}.unread-${number}.png`, pngFrom(scan.gray))
       report.push({ page: number, error: messageOf(error) })
     }
   }

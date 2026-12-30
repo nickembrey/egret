@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { delimiter, dirname } from 'node:path'
 
 /** Runs a command to its end and fails with the end of what it printed. */
-export function run(
+export function runCommand(
   command: string,
   args: string[],
   folder: string,

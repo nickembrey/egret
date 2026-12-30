@@ -1,12 +1,12 @@
 /** A digit as the digit reader takes it. */
-import type { Component, Gray } from './pixels'
+import type { Mark, Gray } from './pixels'
 
 /** A symbol's ink as MNIST presents digits: fitted into 20x20, strokes about a
  * tenth of the height, white on black in a 28x28 frame, with the centre of
  * weight at pixel 14 across and down, where MNIST's digits have theirs (half
  * a pixel past the frame's middle). `whole` is false when part of the ink
  * fell outside the frame. */
-export function normalize(crop: Gray, parts: Component[]): { image: Float32Array; whole: boolean } {
+export function digitImage(crop: Gray, parts: Mark[]): { image: Float32Array; whole: boolean } {
   const left = Math.min(...parts.map(part => part.left))
   const right = Math.max(...parts.map(part => part.right))
   const top = Math.min(...parts.map(part => part.top))

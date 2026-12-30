@@ -3,10 +3,10 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
 import { printingFolder, sampleData } from './support'
-import { examRequest } from '../src/commands/exam'
+import { examPartsFrom } from '../src/commands/exam'
 import { headingLines } from '../src/commands/headings'
 import { gradePrinting } from '../src/grades/grade-paper'
-import { gradesCsv } from '../src/grades/grades-file'
+import { gradesFile } from '../src/grades/grades-file'
 import { renderPapers } from '../src/paper/render'
 import { composePaper } from '../src/printing/compose'
 import { createPrinting } from '../src/printing/create'
@@ -168,7 +168,7 @@ test("an exam carries each quiz's opening text and its chosen headings whole, in
   )
   const graded = (await gradePrinting(data, printing.code)).papers
   assert.equal(
-    gradesCsv(graded).split('\n')[0],
+    gradesFile(graded).split('\n')[0],
     'paper,name,earned,possible,not yet graded,pages not scanned,q.sample-quiz/division,q.sample-quiz/keyword,q.sample-quiz/while-zero,q.arrays/first,q.arrays/last,q.plain/second',
   )
   assert.deepEqual(
@@ -259,12 +259,12 @@ test('what an exam can choose is every heading, a subheading under its heading, 
       '2\t2. Integer division (2 points)\t1 question',
     ],
   )
-  assert.deepEqual(examRequest(['arrays:1,3', 'plain:2']), [
+  assert.deepEqual(examPartsFrom(['arrays:1,3', 'plain:2']), [
     { quiz: 'arrays', chosen: [1, 3] },
     { quiz: 'plain', chosen: [2] },
   ])
   for (const wrong of ['arrays', 'arrays:', 'arrays:1,', 'arrays:a', ':1', 'arrays:1:2']) {
-    assert.throws(() => examRequest([wrong]), /name a quiz and its chosen headings/)
+    assert.throws(() => examPartsFrom([wrong]), /name a quiz and its chosen headings/)
   }
 
   // The title is set aside as Praxis does it: only the top-level heading the quiz's own text opens

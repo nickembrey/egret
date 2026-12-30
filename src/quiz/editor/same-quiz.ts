@@ -1,18 +1,18 @@
 /** Whether a quiz comes through its form as it was. */
-import { plainly } from '../../shared/errors'
+import { readableError } from '../../shared/errors'
 import { paperBlocks } from '../blocks'
 import type { QuizFiles } from '../files'
 import { parseQuiz } from '../parse'
 import type { QuizSource } from '../quiz'
 import { drawValues, materialize } from '../values'
 import { type QuizForm, quizForm } from './form'
-import { read } from './from-files'
-import { write } from './to-files'
+import { formFromFiles } from './from-files'
+import { filesFromForm } from './to-files'
 
 /** Refuses a form that, written as a quiz's files, would be read back with other questions than it
  * has: text above a question that opens a listing and does not close it, for one, takes in the
  * question after it. */
-export function checkKept(slug: string, form: QuizForm, files: QuizFiles): void {
+export function requireSameQuestions(slug: string, form: QuizForm, files: QuizFiles): void {
   const asked = (one: QuizForm) =>
     JSON.stringify(
       one.questions.map(({ id, kind, prompt, options }) => [
@@ -24,9 +24,11 @@ export function checkKept(slug: string, form: QuizForm, files: QuizFiles): void 
     )
   let back: string
   try {
-    back = asked(read(slug, files))
+    back = asked(formFromFiles(slug, files))
   } catch (error) {
-    throw new Error(`as it stands this quiz could not be opened again: ${plainly(error).message}`)
+    throw new Error(
+      `as it stands this quiz could not be opened again: ${readableError(error).message}`,
+    )
   }
   if (back !== asked(form)) {
     throw new Error(
@@ -37,7 +39,7 @@ export function checkKept(slug: string, form: QuizForm, files: QuizFiles): void 
 
 /** What two versions of a quiz must share to be the same quiz: what a paper prints and how it is
  * graded, for the smallest values it draws and for others, and the values themselves. */
-function essence(source: QuizSource): string {
+function whatThePaperShows(source: QuizSource): string {
   const papers = [0, 0.37, 0.81].map(share => {
     const quiz = materialize(
       source,
@@ -61,18 +63,18 @@ function essence(source: QuizSource): string {
 
 /** The form of a quiz, or why it has none. A quiz has one only when writing it back from the form
  * gives the same quiz. */
-export function formOf(slug: string, files: QuizFiles): { form: QuizForm } | { why: string } {
+export function openAsForm(slug: string, files: QuizFiles): { form: QuizForm } | { why: string } {
   try {
-    const form = quizForm.parse(read(slug, files))
-    const back = write(slug, form, files)
+    const form = quizForm.parse(formFromFiles(slug, files))
+    const back = filesFromForm(slug, form, files)
     if (back.lesson === files.lesson && back.values === files.values && back.meta === files.meta) {
       return { form }
     }
     const same =
-      essence(parseQuiz(slug, files.lesson, files.values, files.meta)) ===
-      essence(parseQuiz(slug, back.lesson, back.values, back.meta))
+      whatThePaperShows(parseQuiz(slug, files.lesson, files.values, files.meta)) ===
+      whatThePaperShows(parseQuiz(slug, back.lesson, back.values, back.meta))
     return same ? { form } : { why: 'editing it on the paper would change how it prints' }
   } catch (error) {
-    return { why: plainly(error).message }
+    return { why: readableError(error).message }
   }
 }

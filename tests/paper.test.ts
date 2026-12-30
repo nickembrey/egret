@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { printingFolder, sampleData } from './support'
-import { checkFits } from '../src/paper/answer-fits'
+import { requireAnswerFits } from '../src/paper/answer-fits'
 import { PAGE } from '../src/paper/measurements'
 import { pdfPages } from '../src/paper/page-breaks'
 import { renderPapers } from '../src/paper/render'
@@ -16,7 +16,7 @@ import { listQuizSlugs, loadQuiz } from '../src/quiz/files'
 import { parseQuiz } from '../src/quiz/parse'
 import type { QuizSource } from '../src/quiz/quiz'
 import { drawValues, materialize } from '../src/quiz/values'
-import { claim, place } from '../src/storage/data-folder'
+import { makeNewFolder, safePath } from '../src/storage/data-folder'
 
 const whole = [{ quiz: 'sample-quiz' }]
 
@@ -179,14 +179,17 @@ test('a number fits its cells when something Praxis grades as right can be writt
       {},
     ).questions[0]!
   // 3.14 is within the tolerance and fits; nothing within a millionth of 3.141593 does.
-  checkFits(question('3.141593', '0.01'))
-  assert.throws(() => checkFits(question('3.141593', '0.000001')), /does not fit the 6 cells/)
+  requireAnswerFits(question('3.141593', '0.01'))
+  assert.throws(
+    () => requireAnswerFits(question('3.141593', '0.000001')),
+    /does not fit the 6 cells/,
+  )
   // .12345 is the same number as 0.12345 and fits.
-  checkFits(question('0.12345'))
+  requireAnswerFits(question('0.12345'))
   // 999999 is within one of a million. A cell takes no letter, so 1e6 is not a way to write it.
-  checkFits(question('1000000', '1'))
-  assert.throws(() => checkFits(question('1000000')), /does not fit the 6 cells/)
-  assert.throws(() => checkFits(question('1234567')), /does not fit the 6 cells/)
+  requireAnswerFits(question('1000000', '1'))
+  assert.throws(() => requireAnswerFits(question('1000000')), /does not fit the 6 cells/)
+  assert.throws(() => requireAnswerFits(question('1234567')), /does not fit the 6 cells/)
 })
 
 test('a paper prints the whole quiz in order, in the forms Egret prints, and refuses any other with the reason', async () => {
@@ -384,7 +387,7 @@ test("a printing keeps a quiz's meta.json as written, and nothing is written thr
   // Nor a file that has a second name somewhere else.
   const history = join(printingFolder(data, printing.code), 'history.jsonl')
   await link(history, join(elsewhere, 'copy.jsonl'))
-  await assert.rejects(place(data, 'printings', printing.code, 'history.jsonl'), /is a link/)
+  await assert.rejects(safePath(data, 'printings', printing.code, 'history.jsonl'), /is a link/)
 })
 
 test('every quiz folder is listed, links included, and one that is not a quiz says why', async () => {
@@ -407,7 +410,10 @@ test("a printing's folder is claimed once, so print runs at the same time never 
   const data = await sampleData()
   await mkdir(join(data, 'printings'), { recursive: true })
   assert.deepEqual(
-    [await claim(data, 'printings', 'AAAA'), await claim(data, 'printings', 'AAAA')],
+    [
+      await makeNewFolder(data, 'printings', 'AAAA'),
+      await makeNewFolder(data, 'printings', 'AAAA'),
+    ],
     [true, false],
   )
   const printings = await Promise.all(

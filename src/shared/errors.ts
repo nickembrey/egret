@@ -21,7 +21,7 @@ export const isNotThere = (error: unknown): boolean =>
 
 /** What Praxis's own checks say is wrong with a quiz's values, a line each, in place of the list
  * they throw. */
-export function plainly(error: unknown): Error {
+export function readableError(error: unknown): Error {
   const issues = (error as { issues?: Array<{ path?: Array<string | number>; message: string }> })
     .issues
   return Array.isArray(issues)

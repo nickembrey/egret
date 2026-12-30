@@ -3,12 +3,12 @@ import type { WrittenQuizValues } from '../../praxis/written-quiz-values.js'
 import type { QuizFiles } from '../files'
 import { readMarkdownLeavingFormulas } from '../markdown'
 import { PAPER_KINDS } from '../quiz'
-import type { Part, Question, QuizForm } from './form'
-import { namesIn } from '../notation'
+import type { FormPart, FormQuestion, QuizForm } from './form'
+import { namesInFormula } from '../notation'
 
 /** Reads a quiz's files into a form. What a form has no place for throws, and the quiz is edited as
  * text. */
-export function read(slug: string, files: QuizFiles): QuizForm {
+export function formFromFiles(slug: string, files: QuizFiles): QuizForm {
   const lesson = files.lesson.replace(/\r\n?/g, '\n')
   const lines = lesson.split('\n')
   const values = files.values === null ? null : (JSON.parse(files.values) as WrittenQuizValues)
@@ -16,8 +16,8 @@ export function read(slug: string, files: QuizFiles): QuizForm {
   const variables = values?.variables ?? []
   const bound = values?.questions ?? {}
   const nodes = readMarkdownLeavingFormulas(lesson)
-  const questions: Question[] = []
-  let above: Part[] = []
+  const questions: FormQuestion[] = []
+  let above: FormPart[] = []
   let started: number | null = null
   let ended = 0
   const flush = () => {
@@ -44,7 +44,7 @@ export function read(slug: string, files: QuizFiles): QuizForm {
     variables.find(one => one.name === name)?.kind === 'calculated' &&
     !said.includes(`[[${name}]]`) &&
     Object.values(bound).filter(one => one.answerVariable === name).length === 1 &&
-    !variables.some(one => one.kind === 'calculated' && namesIn(one.formula).includes(name))
+    !variables.some(one => one.kind === 'calculated' && namesInFormula(one.formula).includes(name))
   const hidden = new Set<string>()
   for (const node of nodes) {
     const { start, end } = node.position!

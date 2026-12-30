@@ -6,7 +6,7 @@ import { renderPapers } from '../paper/render'
 import { loadQuiz } from '../quiz/files'
 import { checkTitle } from '../quiz/parse'
 import { drawValues } from '../quiz/values'
-import { claim, place } from '../storage/data-folder'
+import { makeNewFolder, safePath } from '../storage/data-folder'
 import {
   printedQuizPath,
   PRINTING_FILES,
@@ -42,7 +42,7 @@ export async function createPrinting(
   let code = ''
   do {
     code = Array.from({ length: 4 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('')
-  } while (!(await claim(data, ...printingPath(code))))
+  } while (!(await makeNewFolder(data, ...printingPath(code))))
   try {
     const draft = { code, title, parts: request.parts }
     const drawn = Array.from({ length: request.copies }, (_unused, index) => ({
@@ -61,7 +61,7 @@ export async function createPrinting(
       papers: drawn.map((paper, index) => ({ ...paper, layout: layouts[index]! })),
     }
     for (const source of sources) {
-      const kept = (file: string) => place(data, ...printedQuizPath(code, source.slug, file))
+      const kept = (file: string) => safePath(data, ...printedQuizPath(code, source.slug, file))
       await writeFile(await kept(QUIZ_FILES.lesson), source.lesson)
       if (source.values) {
         await writeFile(
@@ -74,9 +74,9 @@ export async function createPrinting(
         await writeFile(await kept(QUIZ_FILES.meta), source.meta)
       }
     }
-    await writeFile(await place(data, ...printingPath(code, PRINTING_FILES.papers)), pdf)
+    await writeFile(await safePath(data, ...printingPath(code, PRINTING_FILES.papers)), pdf)
     await writeFile(
-      await place(data, ...printingPath(code, PRINTING_FILES.record)),
+      await safePath(data, ...printingPath(code, PRINTING_FILES.record)),
       JSON.stringify(printing, null, 2) + '\n',
     )
     await addHistory(data, code, [{ event: 'printed', papers: printing.papers.length }])

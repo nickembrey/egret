@@ -17,7 +17,7 @@ export interface ComposedPaper {
 
 /** The headings a part chooses, in the quiz's order. A chosen heading comes whole, so one that
  * stands under another chosen heading is already on the paper, and naming it too is refused. */
-function chosenOf(part: PrintingPart, choices: Choice[]): Choice[] {
+function chosenParts(part: PrintingPart, choices: Choice[]): Choice[] {
   const chosen = part.chosen ?? []
   if (!chosen.length) throw new Error(`${part.quiz}: choose at least one heading`)
   for (const place of chosen) {
@@ -84,7 +84,7 @@ export function composePaper(
     }
     if (part.chosen === undefined) return paperBlocks(quiz).map(keyed)
     const { opening, choices } = examParts(quiz)
-    return [...opening, ...chosenOf(part, choices).flatMap(choice => choice.blocks)].map(keyed)
+    return [...opening, ...chosenParts(part, choices).flatMap(choice => choice.blocks)].map(keyed)
   })
   if (!questions.size) throw new Error('the chosen headings hold no question between them')
   return {

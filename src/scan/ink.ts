@@ -1,19 +1,19 @@
 /** What is ink in a picture of a box, and what is paper. */
-import { type Component, components, type Gray } from './pixels'
+import { type Mark, findMarks, type Gray } from './pixels'
 
 /** Ink is clearly darker than paper: below this share of the paper's brightness. */
-export const DARK = 0.72
+export const CLEARLY_INK = 0.72
 
 /** Pencil can be only a little darker than paper: strokes are followed up to
  * this share of the paper's brightness. */
-export const FAINT = 0.88
+export const FAINT_INK = 0.88
 
 /** Below this share of the paper's brightness a mark may be writing; lighter
  * than this is not seen at all (a faint mark can go unseen). */
-const TRACE = 0.92
+const TRACE_OF_INK = 0.92
 
 /** The brightness most of an image has, which is its paper's. */
-function paperOf(image: Gray): number {
+function paperBrightness(image: Gray): number {
   const sample: number[] = []
   for (let index = 0; index < image.data.length; index += 17) sample.push(image.data[index]!)
   sample.sort((a, b) => a - b)
@@ -22,13 +22,13 @@ function paperOf(image: Gray): number {
 
 /** The brightness below which a pixel is clearly ink: well darker than the page's paper. */
 export function inkLevel(page: Gray): number {
-  return paperOf(page) * DARK
+  return paperBrightness(page) * CLEARLY_INK
 }
 
 /** The brightness below which a pixel may be a trace of writing, on a page whose ink level is
  * `level`. */
 export function traceLevel(level: number): number {
-  return (level * TRACE) / DARK
+  return (level * TRACE_OF_INK) / CLEARLY_INK
 }
 
 /** The ink in the cut-out of a number box: its blobs, left to right, at a
@@ -37,24 +37,24 @@ export function traceLevel(level: number): number {
  * line against a side, the top or the bottom was, which may be writing. `level` is
  * the page's ink level. */
 /** How far a mark reaches across or down, in samples. */
-export const extent = (blob: Component) =>
+export const longestSide = (blob: Mark) =>
   Math.max(blob.right - blob.left, blob.bottom - blob.top) + 1
 
-export function inkOf(
+export function findInk(
   crop: Gray,
   level: number,
-): { blobs: Component[]; missed: boolean; edge: boolean } {
+): { blobs: Mark[]; missed: boolean; edge: boolean } {
   // The cut-out starts three points inside the printed outline, which a scan places to within about
   // a third of a point, so no part of the outline is in it: every mark in it is writing or a speck.
   const marks = (image: Gray, below: number) =>
-    components(image, value => value < below).filter(blob => blob.area >= 9)
+    findMarks(image, value => value < below).filter(blob => blob.area >= 9)
 
   // Paper is this cell's own, so that a shadow is not writing; where most of the cell is dark, the
   // page's.
-  const own = paperOf(crop)
-  const paper = own > level ? own : level / DARK
-  const faint = paper * FAINT
-  const trace = paper * TRACE
+  const own = paperBrightness(crop)
+  const paper = own > level ? own : level / CLEARLY_INK
+  const faint = paper * FAINT_INK
+  const trace = paper * TRACE_OF_INK
   // Ink counts from the page's level for a pen. For pencil it counts from nearer the paper: two
   // thirds of the way from the darkness of the strokes themselves, so that a stroke's lighter
   // stretches stay part of it.
@@ -71,7 +71,7 @@ export function inkOf(
   // bottom, may be part of the answer or may be a stray stroke: it is kept out of the reading, and
   // the reading is not trusted. Read as writing, the first is a 1 that nobody wrote; read with a
   // digit under it, the second can make a 1 a 7.
-  const against = (blob: Component) => {
+  const against = (blob: Mark) => {
     const width = blob.right - blob.left + 1
     const height = blob.bottom - blob.top + 1
     return (
@@ -109,7 +109,7 @@ export function inkOf(
     })
     near = wider
   }
-  const unread = components(crop, value => value <= trace)
+  const unread = findMarks(crop, value => value <= trace)
     .flatMap(blob => {
       if (!blob.pixels.some(index => taken[index])) return [blob]
       const beyond: Gray = {
@@ -118,9 +118,9 @@ export function inkOf(
         data: new Uint8Array(crop.width * crop.height).fill(255),
       }
       for (const index of blob.pixels) if (!near[index]) beyond.data[index] = 0
-      return components(beyond, value => value === 0)
+      return findMarks(beyond, value => value === 0)
     })
-    .filter(blob => extent(blob) >= 2)
+    .filter(blob => longestSide(blob) >= 2)
   const missed = unread.length > 0
   return { blobs, missed, edge: blobs.length < all.length }
 }
@@ -134,7 +134,7 @@ export function inkOf(
  * when a dash or a dot is not where a minus sign or a decimal point belongs. */
 /** Whether some of a cell's marks lie more than a point (three samples of paper, measured straight
  * across) from all the others. */
-export function apart(crop: Gray, blobs: Component[]): boolean {
+export function marksFarApart(crop: Gray, blobs: Mark[]): boolean {
   const places = blobs.map(blob =>
     blob.pixels.map(index => [index % crop.width, Math.floor(index / crop.width)] as const),
   )
@@ -155,7 +155,7 @@ export function apart(crop: Gray, blobs: Component[]): boolean {
 }
 
 /** Whether marks enclose some paper: a loop, as a zero or a six has. */
-export function holed(crop: Gray, blobs: Component[]): boolean {
+export function hasHole(crop: Gray, blobs: Mark[]): boolean {
   const left = Math.min(...blobs.map(blob => blob.left)) - 1
   const top = Math.min(...blobs.map(blob => blob.top)) - 1
   const width = Math.max(...blobs.map(blob => blob.right)) - left + 2

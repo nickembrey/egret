@@ -1,11 +1,11 @@
 import { basename, dirname } from 'node:path'
 import { unzipSync } from 'fflate'
 import type { QuizFiles } from '../quiz/files'
-import { isNoFile } from '../shared/zip'
+import { isNotAFile } from '../shared/zip'
 import { QUIZ_FILES } from '../storage/paths'
 
 /** The most that the quizzes of one zip file may take unpacked. */
-const UNPACKED = 20_000_000
+const MOST_UNPACKED_BYTES = 20_000_000
 
 /** The quizzes in a zip file: each folder of it that has a lesson.md, with the two files that can
  * stand beside it; and how many other files the zip file has. When it cannot be opened, or holds
@@ -21,11 +21,11 @@ export function quizzesIn(
   try {
     found = unzipSync(zip, {
       filter: file => {
-        if (isNoFile(file.name)) return false
+        if (isNotAFile(file.name)) return false
         all.push(file.name)
         if (!known.has(basename(file.name))) return false
         size += file.originalSize
-        return size <= UNPACKED
+        return size <= MOST_UNPACKED_BYTES
       },
     })
   } catch {
@@ -35,11 +35,11 @@ export function quizzesIn(
       wrong: 'that zip file cannot be opened: it may be damaged, or locked with a password',
     }
   }
-  if (size > UNPACKED) {
+  if (size > MOST_UNPACKED_BYTES) {
     return {
       quizzes: [],
       others: all.length,
-      wrong: `the quizzes in that zip file take more than ${UNPACKED / 1e6} MB`,
+      wrong: `the quizzes in that zip file take more than ${MOST_UNPACKED_BYTES / 1e6} MB`,
     }
   }
   const text = (path: string) =>

@@ -3,8 +3,8 @@ import { mkdir, mkdtemp, readFile, readdir, symlink, writeFile } from 'node:fs/p
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { free, named, put } from '../src/storage/data-folder'
-import { setAside } from '../src/storage/removed'
+import { unusedName, fileNameFrom, writeWhole } from '../src/storage/data-folder'
+import { moveToRemoved } from '../src/storage/removed'
 
 test('a name made from text can stand in any folder, and never takes the place of one that is there', async () => {
   assert.deepEqual(
@@ -15,15 +15,15 @@ test('a name made from text can stand in any folder, and never takes the place o
       ' ',
       'a\u0000b.',
       `${'é'.repeat(200)}.pdf`,
-    ].map(text => named(text, 'file')),
+    ].map(text => fileNameFrom(text, 'file')),
     ['etc passwd', 'Week 1 loops', 'hidden', 'file', 'a b', `${'é'.repeat(88)}.pdf`],
   )
   const data = await mkdtemp(join(tmpdir(), 'egret-folder-'))
-  await put(data, 'one', 'course', 'Plan.txt')
-  assert.equal(await free(data, ['course'], 'Plan.txt'), 'Plan 2.txt')
+  await writeWhole(data, 'one', 'course', 'Plan.txt')
+  assert.equal(await unusedName(data, ['course'], 'Plan.txt'), 'Plan 2.txt')
   // Writing a file touches no other, one with the name a half-written file has included.
-  await put(data, 'theirs', 'course', 'notes.txt.new')
-  await put(data, 'two', 'course', 'notes.txt')
+  await writeWhole(data, 'theirs', 'course', 'notes.txt.new')
+  await writeWhole(data, 'two', 'course', 'notes.txt')
   assert.deepEqual(
     [
       (await readdir(join(data, 'course'))).sort(),
@@ -31,7 +31,7 @@ test('a name made from text can stand in any folder, and never takes the place o
     ],
     [['Plan.txt', 'notes.txt', 'notes.txt.new'], 'theirs'],
   )
-  assert.equal(await free(data, ['course'], 'Other.txt'), 'Other.txt')
+  assert.equal(await unusedName(data, ['course'], 'Other.txt'), 'Other.txt')
 })
 
 test("things set aside keep what they hold, and none takes another's place or that of the outline kept beside them", async () => {
@@ -42,9 +42,9 @@ test("things set aside keep what they hold, and none takes another's place or th
     ['b', 'x.txt'],
     ['a', 'course.json'],
   ] as const) {
-    await put(data, `${folder}/${name}`, folder, name)
+    await writeWhole(data, `${folder}/${name}`, folder, name)
   }
-  const folder = await setAside(
+  const folder = await moveToRemoved(
     data,
     'Week 1: old',
     [
@@ -53,7 +53,7 @@ test("things set aside keep what they hold, and none takes another's place or th
       ['a', 'course.json'],
       ['a', 'gone.txt'],
     ],
-    made => put(data, 'outline', 'Removed', made, 'course.json'),
+    made => writeWhole(data, 'outline', 'Removed', made, 'course.json'),
     now,
   )
   assert.equal(folder, '2026-01-02 03.04.05 Week 1 old')
@@ -75,7 +75,7 @@ test("things set aside keep what they hold, and none takes another's place or th
   await writeFile(join(outside, 'in', 'theirs.txt'), 'theirs')
   await symlink(join(outside, 'in'), join(data, 'linked'))
   await assert.rejects(
-    setAside(data, 'linked', [['linked', 'theirs.txt']], async () =>
+    moveToRemoved(data, 'linked', [['linked', 'theirs.txt']], async () =>
       assert.fail('nothing is written'),
     ),
     /link/,

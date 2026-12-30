@@ -33,7 +33,7 @@ export function threshold(image: Gray): number {
   return level
 }
 
-export interface Component {
+export interface Mark {
   left: number
   top: number
   right: number
@@ -45,14 +45,14 @@ export interface Component {
 }
 
 /** Connected groups of dark pixels (touching sideways, up, down or diagonally). */
-export function components(image: Gray, isInk: (value: number) => boolean): Component[] {
+export function findMarks(image: Gray, isInk: (value: number) => boolean): Mark[] {
   const { width, height, data } = image
   const seen = new Uint8Array(width * height)
-  const found: Component[] = []
+  const found: Mark[] = []
   const stack: number[] = []
   for (let start = 0; start < data.length; start++) {
     if (seen[start] || !isInk(data[start]!)) continue
-    const component: Component = {
+    const component: Mark = {
       left: width,
       top: height,
       right: 0,
@@ -97,7 +97,7 @@ export function components(image: Gray, isInk: (value: number) => boolean): Comp
 /** The pixel nearest a fractional position, unblended: a cut takes at least three samples a point
  * from a scan of under three pixels a point, so every pixel of a stroke one pixel wide is taken at
  * its own darkness. Outside the image is white. */
-export function sample(image: Gray, x: number, y: number): number {
+export function brightnessAt(image: Gray, x: number, y: number): number {
   const px = Math.round(x)
   const py = Math.round(y)
   return px < 0 || py < 0 || px >= image.width || py >= image.height

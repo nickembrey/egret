@@ -5,11 +5,11 @@ import { answerBoxOf, loadPrinting, paperLabel, paperOf } from '../printing/reco
 import { TRUE_FALSE } from '../quiz/blocks'
 import { CELLS } from '../quiz/notation'
 import type { PaperQuestion } from '../quiz/quiz'
-import { changeResults, paperRecord } from './results'
+import { changeResults, recordOf } from './results'
 
 /** What a corrected reading may say: nothing, what a number's cells hold, or which boxes are
  * ticked. */
-export function validCorrection(question: PaperQuestion, text: string): boolean {
+export function canBeWritten(question: PaperQuestion, text: string): boolean {
   if (text === '') return true
   // Whatever the cells can hold, one character to a cell, an empty cell between written ones as a
   // space.
@@ -28,7 +28,7 @@ export function validCorrection(question: PaperQuestion, text: string): boolean 
 
 /** Sets a paper's name, or says what its boxes hold (null takes a correction
  * back). What it replaces stays in the printing's history. */
-export async function updatePaper(
+export async function saveCorrections(
   data: string,
   code: string,
   number: number,
@@ -44,14 +44,14 @@ export async function updatePaper(
     const question = questions.get(key)
     const text = value?.trim() ?? null
     if (!question) throw new Error(`paper ${paperLabel(code, number)} has no question ${key}`)
-    if (text !== null && !validCorrection(question, text)) {
+    if (text !== null && !canBeWritten(question, text)) {
       throw new Error(
         `${key}: say what is written: what the cells hold, one character each, or the places of the boxes ticked`,
       )
     }
   }
   await changeResults(data, code, results => {
-    const record = paperRecord(results, number)
+    const record = recordOf(results, number)
     const events: HistoryEvent[] = []
     if (name !== undefined) {
       record.name = name

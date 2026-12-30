@@ -22,7 +22,7 @@ export interface ScanPage {
   rgba: Uint8ClampedArray
 }
 
-function grayOf(rgba: Uint8ClampedArray, width: number, height: number): Gray {
+function grayFrom(rgba: Uint8ClampedArray, width: number, height: number): Gray {
   const data = new Uint8Array(width * height)
   for (let index = 0; index < data.length; index++) {
     data[index] = Math.round(
@@ -36,7 +36,7 @@ const openPdf = (file: Uint8Array) =>
   getDocument({ data: new Uint8Array(file), verbosity: 0, wasmUrl: PDF_DECODERS }).promise
 
 /** How many pages a PDF has, when it can be opened. */
-export async function pagesIn(file: Uint8Array): Promise<number | undefined> {
+export async function countPages(file: Uint8Array): Promise<number | undefined> {
   try {
     const pdf = await openPdf(file)
     const pages = pdf.numPages
@@ -72,7 +72,7 @@ export async function* scannedPages(file: Uint8Array): AsyncGenerator<ScannedPag
           await page.render({ canvasContext: context as never, viewport, canvas: canvas as never })
             .promise
           const rgba = context.getImageData(0, 0, canvas.width, canvas.height).data
-          scanned = { page: { rgba, gray: grayOf(rgba, canvas.width, canvas.height) } }
+          scanned = { page: { rgba, gray: grayFrom(rgba, canvas.width, canvas.height) } }
           page.cleanup()
         } catch (error) {
           scanned = { unopened: messageOf(error) }
@@ -96,7 +96,7 @@ export async function* scannedPages(file: Uint8Array): AsyncGenerator<ScannedPag
   if (scale > 1) context.imageSmoothingEnabled = false
   context.drawImage(image, 0, 0, canvas.width, canvas.height)
   const rgba = context.getImageData(0, 0, canvas.width, canvas.height).data
-  yield { page: { rgba, gray: grayOf(rgba, canvas.width, canvas.height) } }
+  yield { page: { rgba, gray: grayFrom(rgba, canvas.width, canvas.height) } }
 }
 
 /** Every page of a scanned file; a page that cannot be opened throws. */
@@ -107,7 +107,7 @@ export async function* scanPages(file: Uint8Array): AsyncGenerator<ScanPage> {
   }
 }
 
-export function pngOf(image: Gray): Buffer {
+export function pngFrom(image: Gray): Buffer {
   const canvas = createCanvas(image.width, image.height)
   const context = canvas.getContext('2d')
   const pixels = context.createImageData(image.width, image.height)

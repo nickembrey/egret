@@ -4,7 +4,7 @@ import type { QuizValues } from '../praxis/quiz-values.js'
 import { messageOf } from '../shared/errors'
 import { type MarkdownNode, readMarkdown, saysItsAddress, wordsOf } from './markdown'
 import type { PaperQuestion } from './quiz'
-import { fill, type MaterializedQuiz } from './values'
+import { fillPlaceholders, type MaterializedQuiz } from './values'
 
 export interface Inline {
   text: string
@@ -52,7 +52,7 @@ export const TRUE_FALSE = ['True', 'False']
 const QUESTION_DIRECTIVES = new Set(['numeric', 'multiple-choice', 'true-false'])
 
 /** Puts a paper's values into a piece of text. */
-type Put = (text: string) => string
+type PutValues = (text: string) => string
 
 /** What Egret prints of a line of text: plain, bold and italic words, and code. Anything else is
  * refused by name, so that what a paper shows is exactly what was written. */
@@ -68,7 +68,11 @@ const INLINE_NAMES: Record<string, string> = {
   inlineMath: 'a formula',
 }
 
-function inlines(nodes: MarkdownNode[], put: Put, style: Omit<Inline, 'text'> = {}): Inline[] {
+function inlinesOf(
+  nodes: MarkdownNode[],
+  put: PutValues,
+  style: Omit<Inline, 'text'> = {},
+): Inline[] {
   return nodes.flatMap((node): Inline[] => {
     switch (node.type) {
       case 'text':
@@ -79,11 +83,11 @@ function inlines(nodes: MarkdownNode[], put: Put, style: Omit<Inline, 'text'> = 
         }
         return [{ code: true, text: put(node.value ?? '') }]
       case 'strong':
-        return inlines(node.children ?? [], put, { ...style, bold: true })
+        return inlinesOf(node.children ?? [], put, { ...style, bold: true })
       case 'emphasis':
-        return inlines(node.children ?? [], put, { ...style, italic: true })
+        return inlinesOf(node.children ?? [], put, { ...style, italic: true })
       case 'link':
-        if (saysItsAddress(node)) return inlines(node.children ?? [], put, style)
+        if (saysItsAddress(node)) return inlinesOf(node.children ?? [], put, style)
       // Any other link is refused like the rest.
       default:
         throw new Error(
@@ -95,7 +99,11 @@ function inlines(nodes: MarkdownNode[], put: Put, style: Omit<Inline, 'text'> = 
 
 /** A part of the quiz text as blocks. Text that cannot be printed becomes a refused block, so it
  * stops only a paper it would be on. */
-function blocksOf(node: MarkdownNode, put: Put, questions: Map<string, PaperQuestion>): Block[] {
+function blocksOf(
+  node: MarkdownNode,
+  put: PutValues,
+  questions: Map<string, PaperQuestion>,
+): Block[] {
   // A question the quiz's text and its grading disagree on is refused for every paper; anything
   // else only where it would be printed.
   if (
@@ -117,14 +125,18 @@ function blocksOf(node: MarkdownNode, put: Put, questions: Map<string, PaperQues
   }
 }
 
-function convert(node: MarkdownNode, put: Put, questions: Map<string, PaperQuestion>): Block[] {
+function convert(
+  node: MarkdownNode,
+  put: PutValues,
+  questions: Map<string, PaperQuestion>,
+): Block[] {
   switch (node.type) {
     case 'heading':
       return [
-        { kind: 'heading', depth: node.depth ?? 2, inlines: inlines(node.children ?? [], put) },
+        { kind: 'heading', depth: node.depth ?? 2, inlines: inlinesOf(node.children ?? [], put) },
       ]
     case 'paragraph':
-      return [{ kind: 'paragraph', inlines: inlines(node.children ?? [], put) }]
+      return [{ kind: 'paragraph', inlines: inlinesOf(node.children ?? [], put) }]
     // A diagram is drawn from its source on a Praxis page, which Egret cannot do.
     case 'code':
       return node.lang === 'mermaid'
@@ -169,7 +181,7 @@ function convert(node: MarkdownNode, put: Put, questions: Map<string, PaperQuest
                 'the quiz text has a list item of more than one paragraph, which Egret cannot print',
               )
             }
-            return inlines(shown[0]!.children ?? [], put)
+            return inlinesOf(shown[0]!.children ?? [], put)
           }),
         },
       ]
@@ -189,7 +201,7 @@ function convert(node: MarkdownNode, put: Put, questions: Map<string, PaperQuest
         {
           kind: 'table',
           rows: rows.map(row =>
-            (row.children ?? []).map(cell => inlines(cell.children ?? [], put)),
+            (row.children ?? []).map(cell => inlinesOf(cell.children ?? [], put)),
           ),
         },
       ]
@@ -233,13 +245,15 @@ function convert(node: MarkdownNode, put: Put, questions: Map<string, PaperQuest
 
 /** A quiz's text as blocks, one list for each top-level part of its Markdown, with `values` put
  * where the text names them. */
-export function parsed(
+export function topLevelBlocks(
   quiz: MaterializedQuiz,
   values: QuizValues,
 ): { nodes: MarkdownNode[]; blocks: Block[][] } {
   const nodes = readMarkdown(quiz.body)
   const questions = new Map(quiz.questions.map(question => [question.id, question]))
-  const blocks = nodes.map(node => blocksOf(node, text => fill(text, values), questions))
+  const blocks = nodes.map(node =>
+    blocksOf(node, text => fillPlaceholders(text, values), questions),
+  )
   const seen = blocks
     .flat()
     .flatMap(block => (block.kind === 'question' ? [block.question.id] : []))
@@ -254,5 +268,5 @@ export function parsed(
 
 /** One paper's quiz as blocks, in order, its own headings included. */
 export function paperBlocks(quiz: MaterializedQuiz): Block[] {
-  return parsed(quiz, quiz.values).blocks.flat()
+  return topLevelBlocks(quiz, quiz.values).blocks.flat()
 }

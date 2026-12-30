@@ -1,5 +1,5 @@
 /** From a place on the paper to its place in a scan. */
-import { type Gray, sample } from './pixels'
+import { type Gray, brightnessAt } from './pixels'
 
 export type Point = readonly [x: number, y: number]
 
@@ -36,7 +36,7 @@ export type Projection = (point: Point) => Point
 
 /** The projection that carries four page positions onto four scan positions,
  * allowing for a page that was scanned shifted, turned, scaled or slightly skewed. */
-export function projection(from: readonly Point[], to: readonly Point[]): Projection {
+export function projectionFrom(from: readonly Point[], to: readonly Point[]): Projection {
   if (from.length !== 4 || to.length !== 4) throw new Error('a projection needs four points')
   const a: number[][] = []
   const b: number[] = []
@@ -55,7 +55,7 @@ export function projection(from: readonly Point[], to: readonly Point[]): Projec
 }
 
 /** The projection through three points: shift, turn, scale and shear. */
-export function affine(from: readonly Point[], to: readonly Point[]): Projection {
+export function affineFrom(from: readonly Point[], to: readonly Point[]): Projection {
   const [p0, p1, p2] = from as [Point, Point, Point]
   const a = [
     [p0[0], p0[1], 1],
@@ -75,7 +75,7 @@ export function affine(from: readonly Point[], to: readonly Point[]): Projection
 
 /** Cuts a rectangle of the printed page out of a scan, straightened, at `scale` pixels per point.
  */
-export function cut(
+export function cutPicture(
   scan: Gray,
   project: Projection,
   rect: readonly [number, number, number, number],
@@ -87,7 +87,7 @@ export function cut(
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const [u, v] = project([rect[0] + (x + 0.5) / scale, rect[1] + (y + 0.5) / scale])
-      data[y * width + x] = sample(scan, u - 0.5, v - 0.5)
+      data[y * width + x] = brightnessAt(scan, u - 0.5, v - 0.5)
     }
   }
   return { width, height, data }

@@ -1,4 +1,4 @@
-import { type PaperQuestion, points, type QuizSource } from './quiz'
+import { type PaperQuestion, pointsOf, type QuizSource } from './quiz'
 import { drawValues, materialize } from './values'
 
 /** How one quiz of a printing is graded now, for the instructor to read and change: each question
@@ -19,7 +19,7 @@ interface Grading {
   formulas: Array<{ name: string; formula: string }>
 }
 
-export function gradingOf(source: QuizSource): Grading {
+export function currentGrading(source: QuizSource): Grading {
   return {
     questions: materialize(
       source,
@@ -38,7 +38,7 @@ export function gradingOf(source: QuizSource): Grading {
             ? question.answerIndex
             : question.answer,
         tolerance: question.kind === 'numeric' ? question.tolerance : null,
-        points: points(question),
+        points: pointsOf(question),
       }
     }),
     formulas: (source.values?.variables ?? []).flatMap(variable =>

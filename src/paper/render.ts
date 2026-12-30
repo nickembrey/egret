@@ -1,8 +1,8 @@
 /** Makes the PDF of papers, and says where their boxes are. */
 import type { Block } from '../quiz/blocks'
-import { newDocument, pageFurniture } from './drawing'
+import { newDocument, drawPageFrame } from './drawing'
 import { BOTTOM, NAME_BOX, PAGE, type PaperLayout, TOP } from './measurements'
-import { pdfPages, type Turn } from './page-breaks'
+import { pdfPages, type PageStart } from './page-breaks'
 import { steps } from './steps'
 
 export interface PaperContent {
@@ -22,7 +22,7 @@ export interface PaperContent {
 export async function renderPapers(
   papers: PaperContent[],
   options: { duplex?: boolean } = {},
-): Promise<{ pdf: Buffer; layouts: PaperLayout[]; turns: Turn[][] }> {
+): Promise<{ pdf: Buffer; layouts: PaperLayout[]; turns: PageStart[][] }> {
   const doc = newDocument(PAGE.height)
   const scratch = newDocument(30_000)
   scratch.addPage()
@@ -33,7 +33,7 @@ export async function renderPapers(
     doc.on('error', reject)
   })
   const layouts: PaperLayout[] = []
-  const turns: Turn[][] = []
+  const turns: PageStart[][] = []
   let firstPage = 0
   for (const paper of papers) {
     const layout: PaperLayout = {
@@ -43,7 +43,7 @@ export async function renderPapers(
     const all = paper.blocks.flatMap((block, place) =>
       steps(block).map((step, nth) => ({ ...step, block: place, within: nth > 0 })),
     )
-    const turned: Turn[] = []
+    const turned: PageStart[] = []
     const heights = all.map(step => step.draw(scratch, 0) - 0)
     doc.addPage()
     let y = TOP
@@ -90,7 +90,7 @@ export async function renderPapers(
     })
     for (let page = 1; page <= layout.pages; page++) {
       doc.switchToPage(firstPage + page - 1)
-      pageFurniture(doc, paper, page, layout.pages)
+      drawPageFrame(doc, paper, page, layout.pages)
     }
     firstPage += layout.pages
     if (pdfPages(layout, options.duplex === true) > layout.pages) {

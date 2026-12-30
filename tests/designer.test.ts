@@ -8,14 +8,14 @@ import { addQuestion, fitted, insert, keys, lineAbove, move, whole } from '../ui
 import { formOfPaper, paperOf, series, type Sources } from '../ui/designer/convert'
 import { schema } from '../ui/designer/schema'
 import { sampleData } from './support'
-import { preview } from '../src/course/preview'
+import { previewPaper } from '../src/course/preview'
 import { type Block, type Inline, paperBlocks } from '../src/quiz/blocks'
 import type { QuizForm } from '../src/quiz/editor/form'
-import { formOf } from '../src/quiz/editor/same-quiz'
-import { write } from '../src/quiz/editor/to-files'
+import { openAsForm } from '../src/quiz/editor/same-quiz'
+import { filesFromForm } from '../src/quiz/editor/to-files'
 import type { QuizFiles } from '../src/quiz/files'
 import { parseQuiz } from '../src/quiz/parse'
-import { drawValues, fill, materialize } from '../src/quiz/values'
+import { drawValues, fillPlaceholders, materialize } from '../src/quiz/values'
 
 const quiz = (above: string, values: QuizForm['values'] = []): QuizForm => ({
   title: 'T',
@@ -38,7 +38,7 @@ const n: QuizForm['values'] = [
 ]
 /** What a form prints, a run of words in one style as one, however its Markdown says it. */
 function prints(form: QuizForm): unknown {
-  const made = write('t', form, null)
+  const made = filesFromForm('t', form, null)
   const source = parseQuiz('t', made.lesson, made.values, made.meta)
   const paper = materialize(
     source,
@@ -63,7 +63,7 @@ function prints(form: QuizForm): unknown {
   return [
     source.title,
     paperBlocks(paper).map(plain),
-    paper.questions.map(one => fill(JSON.stringify(one), paper.values)),
+    paper.questions.map(one => fillPlaceholders(JSON.stringify(one), paper.values)),
   ]
 }
 /** A form opened on the paper and saved: as it is, and with every block written anew as if it had
@@ -81,7 +81,7 @@ test('a quiz opened on the paper and saved is the quiz it was, and prints the sa
     values: await readFile(join(at, 'written-quiz-values.json'), 'utf8'),
     meta: null,
   }
-  const made = formOf('sample-quiz', files)
+  const made = openAsForm('sample-quiz', files)
   const form = 'form' in made ? made.form : assert.fail(made.why)
   assert.deepEqual(through(form), form)
   assert.deepEqual(prints(through(form, true)), prints(form))
@@ -316,7 +316,7 @@ test('what Egret cannot print is kept as it was written, and a paper of anything
       schema.node('doc', { title: 'T', values: [] }, [...list, question]),
       new WeakMap(),
     )
-    const made = write('t', form, null)
+    const made = filesFromForm('t', form, null)
     const source = parseQuiz('t', made.lesson, null, null)
     const blocks = paperBlocks(materialize(source, {})).slice(0, -1)
     const context = `${JSON.stringify(list.map(node => node.toJSON()))}\n${made.lesson}`
@@ -478,7 +478,7 @@ test("the preview tells the paper's numbers and answers while a question is stil
     { kind: 'calculated', name: 'd', label: 'D', formula: 'n * 2' },
   ])
   half.questions[0] = { ...half.questions[0]!, prompt: '', answer: 'd + 1' }
-  const early = await preview('t', write('t', half, null), 3, half)
+  const early = await previewPaper('t', filesFromForm('t', half, null), 3, half)
   assert.equal(early.problem, 'Question 1 has no words yet.')
   assert.deepEqual(
     [Number(early.values.d), Number(early.right.a)],
@@ -486,13 +486,16 @@ test("the preview tells the paper's numbers and answers while a question is stil
   )
   // A formula half written leaves the numbers that are drawn.
   half.values[1] = { kind: 'calculated', name: 'd', label: 'D', formula: 'n *' }
-  assert.equal((await preview('t', write('t', half, null), 3, half)).values.n, early.values.n)
+  assert.equal(
+    (await previewPaper('t', filesFromForm('t', half, null), 3, half)).values.n,
+    early.values.n,
+  )
   const long = quiz(
     Array.from({ length: 30 }, (_, index) => `### Part ${index}\n\nWords.\n\n- a\n- b`).join(
       '\n\n',
     ),
   )
-  const told = await preview('t', write('t', long, null), 1, long)
+  const told = await previewPaper('t', filesFromForm('t', long, null), 1, long)
   assert.deepEqual(
     [told.problem, told.blocks, told.turns.length],
     [undefined, 91, told.pages.length - 1],
@@ -506,7 +509,7 @@ test("the preview tells the paper's numbers and answers while a question is stil
     text: Array.from({ length: 90 }, (_, index) => `line ${index};`).join('\n'),
   }
   code.questions[0]!.above = [listing]
-  assert.deepEqual((await preview('t', write('t', code, null), 1, code)).turns, [
+  assert.deepEqual((await previewPaper('t', filesFromForm('t', code, null), 1, code)).turns, [
     { block: 0, within: true },
   ])
 })

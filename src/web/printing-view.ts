@@ -13,17 +13,17 @@ import {
   PRINTING_CODE,
 } from '../printing/record'
 import { messageOf, refuse } from '../shared/errors'
-import { there } from '../storage/data-folder'
+import { exists } from '../storage/data-folder'
 import { PRINTING_FILES, printingPath } from '../storage/paths'
 
 /** Each printing's progress, newest first. One that cannot be read is listed with the reason. A
  * printing's folder that has no record in it is one being made at this moment, or one that was
  * never made, and is not listed. */
-export async function printings(data: string) {
+export async function listPrintings(data: string) {
   const listed = await Promise.all(
     (await existingPrintings(data)).map(async code => {
       try {
-        if (!(await there(data, ...printingPath(code, PRINTING_FILES.record)))) return []
+        if (!(await exists(data, ...printingPath(code, PRINTING_FILES.record)))) return []
         const { printing, papers } = await gradePrinting(data, code)
         const scanned = papers.filter(paper => paper.scanned)
         // `scanned` papers have a page scanned, and `partly` of them still lack one, whose answers
@@ -65,7 +65,7 @@ export async function printings(data: string) {
 
 /** A printing as its screen shows it: its papers with their answers, pictures' names and scans, the
  * roster, the names' state, and the `state` of the printing. */
-export async function viewOf(data: string, code: string) {
+export async function printingForScreen(data: string, code: string) {
   const { printing, papers } = await gradePrinting(data, code)
   const results = await loadResults(data, code)
   // The scan a box of a paper was last read from, when its page has been scanned: its pictures are
@@ -109,9 +109,9 @@ export async function viewOf(data: string, code: string) {
 }
 
 /** Refuses a change sent from a screen that no longer shows its printing as it is. */
-export async function sameState(data: string, code: string, state: unknown): Promise<void> {
+export async function requireSameState(data: string, code: string, state: unknown): Promise<void> {
   if (typeof state !== 'string') refuse('say the state of the printing the screen read')
-  if ((await viewOf(data, code)).state !== state) {
+  if ((await printingForScreen(data, code)).state !== state) {
     refuse(
       'this printing has changed since this screen was read: a paper of it was scanned, or something was said of one elsewhere',
       409,
@@ -120,9 +120,12 @@ export async function sameState(data: string, code: string, state: unknown): Pro
 }
 
 /** A printing's code as an address names it, when that printing is in the data folder. */
-export async function printingAt(data: string, code: string | undefined): Promise<string | null> {
+export async function printingInAddress(
+  data: string,
+  code: string | undefined,
+): Promise<string | null> {
   if (!PRINTING_CODE.test(code ?? '')) return null
-  if (!(await there(data, ...printingPath(code!, PRINTING_FILES.record)))) {
+  if (!(await exists(data, ...printingPath(code!, PRINTING_FILES.record)))) {
     refuse(`there is no printing ${code} in the data folder`, 404)
   }
   return code!

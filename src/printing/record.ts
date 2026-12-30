@@ -3,13 +3,13 @@ import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Box, PaperLayout } from '../paper/measurements'
 import type { QuizValues } from '../praxis/quiz-values.js'
-import { gradingOf } from '../quiz/current-grading'
+import { currentGrading } from '../quiz/current-grading'
 import { loadQuiz } from '../quiz/files'
-import { regraded } from '../quiz/grading-change'
+import { applyGradingChange } from '../quiz/grading-change'
 import type { GradingChange, QuizSource } from '../quiz/quiz'
-import { isNotThere, plainly } from '../shared/errors'
+import { isNotThere, readableError } from '../shared/errors'
 import { printedQuizPath, PRINTING_FILES, printingPath } from '../storage/paths'
-import { loadGrading } from './history'
+import { loadGradingChanges } from './history'
 
 /** One quiz's share of a printing. Without `chosen` it is the whole quiz, and the printing has no
  * other part. With it, the printing is an exam, and the part is the quiz's opening text and its
@@ -86,19 +86,19 @@ export async function loadPrinting(
   if (printing.format !== 'praxis-lite-printing/v1' || printing.code !== code) {
     throw new Error(`${code}: unreadable printing record`)
   }
-  const changes = await loadGrading(data, code)
+  const changes = await loadGradingChanges(data, code)
   // A change in the history that is not one, or is of a quiz the printing is not made of, stops
   // with its place: the papers are not graded past it.
   const fitted = (source: QuizSource, entry: { change: GradingChange; line: number }) => {
     // Put on the quiz and tried on it, so a rule that does not fit its question is found here, with
     // its line.
     try {
-      const next = regraded(source, entry.change)
-      gradingOf(next)
+      const next = applyGradingChange(source, entry.change)
+      currentGrading(next)
       return next
     } catch (error) {
       throw new Error(
-        `${code}: the change of grading on line ${entry.line} of its history cannot be made: ${plainly(error).message}`,
+        `${code}: the change of grading on line ${entry.line} of its history cannot be made: ${readableError(error).message}`,
       )
     }
   }

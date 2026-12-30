@@ -54,7 +54,7 @@ interface Network {
 }
 
 /** The number a 16-bit float holds. */
-function half(bits: number): number {
+function fromHalfPrecision(bits: number): number {
   const sign = bits & 0x8000 ? -1 : 1
   const exponent = (bits >> 10) & 31
   const fraction = bits & 1023
@@ -65,7 +65,7 @@ function half(bits: number): number {
 
 let networks: Network[] | undefined
 
-function load(): Network[] {
+function loadNetworks(): Network[] {
   const file = readFileSync(MODEL)
   const view = new DataView(file.buffer, file.byteOffset, file.byteLength)
   if (file.subarray(0, 8).toString('latin1') !== 'PLDIGIT1') {
@@ -88,7 +88,7 @@ function load(): Network[] {
     }
     const out = new Float32Array(length)
     for (let index = 0; index < length; index++) {
-      out[index] = half(view.getUint16(position + 2 * index, true))
+      out[index] = fromHalfPrecision(view.getUint16(position + 2 * index, true))
     }
     position += 2 * length
     return out
@@ -278,7 +278,7 @@ export const MATCH = 0.9
  */
 export function readDigit(image: Float32Array): DigitReading {
   if (image.length !== 784) throw new Error('a digit image is 28 by 28')
-  networks ??= load()
+  networks ??= loadNetworks()
   const each = networks.map(network => chances(network, image))
   let digit = 0
   let best = -1

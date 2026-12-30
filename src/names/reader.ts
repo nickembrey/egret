@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises'
 import { createCanvas } from '@napi-rs/canvas'
 import type { Gray } from '../scan/pixels'
-import { writingOf } from './writing'
+import { cropToWriting } from './writing'
 
 // The name reader is PaddleOCR's PP-OCRv6 medium text-line recognizer, as
 // PaddlePaddle publishes it for ONNX, unchanged (Apache-2.0):
@@ -21,7 +21,7 @@ const MODEL = new URL('../models/name-reader/', import.meta.url)
 
 /** The characters the model can write, in its own order, from the list in its
  * description: one YAML scalar a line, plain or in single quotes. */
-export function characters(description: string): string[] {
+export function modelAlphabet(description: string): string[] {
   const lines = description.split('\n')
   const start = lines.findIndex(line => line.trim() === 'character_dict:')
   const listed: string[] = []
@@ -39,7 +39,7 @@ export function characters(description: string): string[] {
 
 /** The text in the model's output: at each step the likeliest character,
  * repeats and "no character" dropped (CTC's greedy decoding). */
-export function spell(
+export function textFromScores(
   scores: ArrayLike<number>,
   steps: number,
   classes: number,
@@ -65,7 +65,7 @@ export function spell(
 
 /** A name box is about nine times as wide as it is high; writing more than forty times as wide as
  * high is a line, not a name, and the model's time grows with the width. */
-const WIDEST = 48 * 40
+const WIDEST_PICTURE = 48 * 40
 
 /** The picture as the model takes it: 48 pixels high, its width in proportion
  * and at least 320, each value from -1 (black) to 1 (white), three equal planes. */
@@ -100,36 +100,36 @@ function modelInput(writing: Gray): { values: Float32Array; width: number } {
 /** Reads the name written in a picture of the name box; empty when nothing is written. */
 export type NameReader = (picture: Gray) => Promise<string>
 
-let ready: Promise<NameReader> | undefined
+let loadedReader: Promise<NameReader> | undefined
 
 /** The name reader, loaded the first time a name is read and kept. One that did not load is tried
  * again next time. */
 export function nameReader(): Promise<NameReader> {
-  ready ??= loadReader().catch(error => {
-    ready = undefined
+  loadedReader ??= loadReader().catch(error => {
+    loadedReader = undefined
     throw error
   })
-  return ready
+  return loadedReader
 }
 
 async function loadReader(): Promise<NameReader> {
   // Loaded only now, since most of what Egret does reads no name.
   const ort = await import('onnxruntime-web')
   const model = await readFile(new URL('inference.onnx', MODEL))
-  const alphabet = characters(await readFile(new URL('inference.yml', MODEL), 'utf8'))
+  const alphabet = modelAlphabet(await readFile(new URL('inference.yml', MODEL), 'utf8'))
   // The package supports one thread in Node.
   ort.env.wasm.numThreads = 1
   const session = await ort.InferenceSession.create(model)
   return async picture => {
-    const writing = writingOf(picture)
+    const writing = cropToWriting(picture)
     // Nothing written, or a line far too long and thin to be a name, is nothing that can be read.
-    if (!writing || (writing.width * 48) / writing.height > WIDEST) return ''
+    if (!writing || (writing.width * 48) / writing.height > WIDEST_PICTURE) return ''
     const { values, width } = modelInput(writing)
     const output = Object.values(
       await session.run({
         [session.inputNames[0]!]: new ort.Tensor('float32', values, [1, 3, 48, width]),
       }),
     )[0]!
-    return spell(output.data as Float32Array, output.dims[1]!, output.dims[2]!, alphabet)
+    return textFromScores(output.data as Float32Array, output.dims[1]!, output.dims[2]!, alphabet)
   }
 }

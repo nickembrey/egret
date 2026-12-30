@@ -2,12 +2,12 @@
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import { refuse } from '../shared/errors'
-import { put, readIfThere } from '../storage/data-folder'
+import { writeWhole, readIfThere } from '../storage/data-folder'
 import { ROSTER } from '../storage/paths'
 
 /** The list of students as it is in the data folder: `roster.txt`, a student on each line. Empty
  * when there is none. */
-const listed = async (data: string) => (await readIfThere(join(data, ROSTER))) ?? ''
+const rosterText = async (data: string) => (await readIfThere(join(data, ROSTER))) ?? ''
 
 const studentsIn = (text: string) =>
   text
@@ -16,11 +16,14 @@ const studentsIn = (text: string) =>
     .filter(line => line.trim())
 
 /** Each student as written: only the end of the line is taken off. */
-export const loadRoster = async (data: string): Promise<string[]> => studentsIn(await listed(data))
+export const loadRoster = async (data: string): Promise<string[]> =>
+  studentsIn(await rosterText(data))
 
 /** The list as its screen shows it, with the `state` that stands for it. */
-export async function rosterView(data: string): Promise<{ students: string[]; state: string }> {
-  const text = await listed(data)
+export async function rosterForScreen(
+  data: string,
+): Promise<{ students: string[]; state: string }> {
+  const text = await rosterText(data)
   return { students: studentsIn(text), state: createHash('sha256').update(text).digest('hex') }
 }
 
@@ -34,11 +37,11 @@ export async function saveRoster(data: string, state: unknown, students: unknown
   const names = (students as string[]).map(name => name.replace(/\s+/g, ' ').trim()).filter(Boolean)
   const long = names.find(name => name.length > 200)
   if (long) refuse(`a name is at most 200 characters; this is longer: ${long.slice(0, 60)}…`)
-  if (state !== (await rosterView(data)).state) {
+  if (state !== (await rosterForScreen(data)).state) {
     refuse(
       'the list of students was changed elsewhere since this screen was read; nothing was saved',
       409,
     )
   }
-  await put(data, names.map(name => `${name}\n`).join(''), ROSTER)
+  await writeWhole(data, names.map(name => `${name}\n`).join(''), ROSTER)
 }

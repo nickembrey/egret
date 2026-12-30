@@ -3,10 +3,10 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
 import { sampleData } from './support'
-import { preview } from '../src/course/preview'
+import { previewPaper } from '../src/course/preview'
 import type { QuizForm } from '../src/quiz/editor/form'
-import { checkKept, formOf } from '../src/quiz/editor/same-quiz'
-import { write } from '../src/quiz/editor/to-files'
+import { requireSameQuestions, openAsForm } from '../src/quiz/editor/same-quiz'
+import { filesFromForm } from '../src/quiz/editor/to-files'
 import type { QuizFiles } from '../src/quiz/files'
 import { parseQuiz } from '../src/quiz/parse'
 
@@ -15,7 +15,7 @@ const files = (lesson: string, values: unknown = null): QuizFiles => ({
   values: values === null ? null : JSON.stringify(values),
   meta: null,
 })
-const shown = (made: ReturnType<typeof formOf>): QuizForm =>
+const shown = (made: ReturnType<typeof openAsForm>): QuizForm =>
   'form' in made ? made.form : assert.fail(made.why)
 const sampleFiles = async (data: string): Promise<QuizFiles> => {
   const at = (name: string) => readFile(join(data, 'quizzes', 'sample-quiz', name), 'utf8')
@@ -25,8 +25,8 @@ const sampleFiles = async (data: string): Promise<QuizFiles> => {
 test('a quiz has a form only when the form gives the same quiz back, and what a form writes reads as the same form', async () => {
   const data = await sampleData()
   const sample = await sampleFiles(data)
-  const form = shown(formOf('sample-quiz', sample))
-  const again = shown(formOf('sample-quiz', write('sample-quiz', form, sample)))
+  const form = shown(openAsForm('sample-quiz', sample))
+  const again = shown(openAsForm('sample-quiz', filesFromForm('sample-quiz', form, sample)))
   const bare = (one: QuizForm) => ({
     ...one,
     questions: one.questions.map(({ kept: _kept, ...rest }) => rest),
@@ -35,7 +35,7 @@ test('a quiz has a form only when the form gives the same quiz back, and what a 
   // Code with a fence in it, a listing with no language, and text around them.
   const listing =
     '# T\n\nBefore.\n\n````md\n```\ninner\n```\n````\n\n:::numeric{id="a" prompt="One & two?" answer="3" tolerance="0.5" points="2"}\n:::\n\nAfter.\n'
-  const read = shown(formOf('t', files(listing)))
+  const read = shown(openAsForm('t', files(listing)))
   assert.deepEqual(
     [read.questions[0]!.above.map(one => [one.kind, one.text]), read.end.map(one => one.text)],
     [
@@ -47,13 +47,13 @@ test('a quiz has a form only when the form gives the same quiz back, and what a 
     ],
   )
   // What the forms do not cover is edited as text, with the reason.
-  const why = (made: ReturnType<typeof formOf>) => ('why' in made ? made.why : 'it has a form')
+  const why = (made: ReturnType<typeof openAsForm>) => ('why' in made ? made.why : 'it has a form')
   assert.match(
-    why(formOf('t', files(':::text{id="a" prompt="Say" answer="x"}\n:::\n'))),
+    why(openAsForm('t', files(':::text{id="a" prompt="Say" answer="x"}\n:::\n'))),
     /text question/,
   )
   assert.match(
-    why(formOf('t', files('# Broken\n\n:::numeric{id="a" prompt="x" answer="1"\n:::\n'))),
+    why(openAsForm('t', files('# Broken\n\n:::numeric{id="a" prompt="x" answer="1"\n:::\n'))),
     /not written as Egret reads one/,
   )
   // An introduction reads as the first text, and stays what the papers show.
@@ -67,8 +67,8 @@ test('a quiz has a form only when the form gives the same quiz back, and what a 
   })
   assert.deepEqual(
     [
-      shown(formOf('t', introduced)).questions[0]!.above[0]!.text,
-      shown(formOf('t', introduced)).questions[0]!.answer,
+      shown(openAsForm('t', introduced)).questions[0]!.above[0]!.text,
+      shown(openAsForm('t', introduced)).questions[0]!.answer,
     ],
     ['Take [[n]].', 'n * 2'],
   )
@@ -116,9 +116,9 @@ test('whatever is typed in a form is there when the quiz is opened again, whethe
           },
         ],
       }
-      const made = write('t', form, null)
-      checkKept('t', form, made)
-      const { questions, end } = shown(formOf('t', made))
+      const made = filesFromForm('t', form, null)
+      requireSameQuestions('t', form, made)
+      const { questions, end } = shown(openAsForm('t', made))
       assert.deepEqual(
         [
           questions.map(one => [
@@ -142,7 +142,7 @@ test('whatever is typed in a form is there when the quiz is opened again, whethe
     }
   }
   // Numbers half typed stay as typed.
-  const half = write(
+  const half = filesFromForm(
     't',
     {
       title: 'T',
@@ -152,7 +152,7 @@ test('whatever is typed in a form is there when the quiz is opened again, whethe
     },
     null,
   )
-  assert.deepEqual(shown(formOf('t', half)).values, [
+  assert.deepEqual(shown(openAsForm('t', half)).values, [
     { kind: 'number', name: 'n', label: 'N', min: '', max: '1x', step: '' },
   ])
   // A listing opened in the text above a question and not closed would take the question in.
@@ -172,7 +172,10 @@ test('whatever is typed in a form is there when the quiz is opened again, whethe
       },
     ],
   }
-  assert.throws(() => checkKept('t', open, write('t', open, null)), /would be lost/)
+  assert.throws(
+    () => requireSameQuestions('t', open, filesFromForm('t', open, null)),
+    /would be lost/,
+  )
 })
 
 test("a form's words that a quiz's text cannot hold stand beside its values, and are refused in plain words without values", async () => {
@@ -196,9 +199,9 @@ test("a form's words that a quiz's text cannot hold stand beside its values, and
     numbered('What does cout << "[[n]]" print, {in} braces?'),
     numbered('Pick [[n]]', ['`a`', '#include <iostream>', '*x*']),
   ]) {
-    const made = write('t', form, null)
+    const made = filesFromForm('t', form, null)
     const source = parseQuiz('t', made.lesson, made.values, made.meta)
-    const back = shown(formOf('t', made))
+    const back = shown(openAsForm('t', made))
     assert.deepEqual(
       [back.questions[0]!.prompt, back.questions[0]!.options, back.questions[0]!.answer],
       [
@@ -212,17 +215,22 @@ test("a form's words that a quiz's text cannot hold stand beside its values, and
   const plain = { ...numbered('Say "hi"'), values: [] }
   plain.questions[0]!.answer = '4'
   assert.match(
-    (await preview('t', write('t', plain, null), 1, plain)).problem!,
+    (await previewPaper('t', filesFromForm('t', plain, null), 1, plain)).problem!,
     /^Question 1: .*quotation mark/,
   )
   // A formula that works out on some papers only is said before any are made.
   const uneven = numbered('Half of [[n]]?')
   uneven.questions[0]!.answer = 'n / 7'
   assert.match(
-    (await preview('t', write('t', uneven, null), 1, uneven)).problem!,
+    (await previewPaper('t', filesFromForm('t', uneven, null), 1, uneven)).problem!,
     /question 1: the answer .* does not fit/i,
   )
-  const good = await preview('t', write('t', numbered('Next after [[n]]?'), null), 5, null)
+  const good = await previewPaper(
+    't',
+    filesFromForm('t', numbered('Next after [[n]]?'), null),
+    5,
+    null,
+  )
   assert.deepEqual(
     [
       good.problem,

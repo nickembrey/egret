@@ -4,7 +4,7 @@ import type { HistoryEvent } from '../printing/history'
 import { paperLabel } from '../printing/record'
 import { messageOf } from '../shared/errors'
 import { plural } from '../shared/wording'
-import { nameBoxes, nameless, type Nameless } from './name-boxes'
+import { nameBoxPictures, papersWithoutName, type UnnamedPaper } from './name-boxes'
 import { type NameReader, nameReader } from './reader'
 
 /** `read` names were read just now, and `empty` name boxes were found to hold
@@ -29,7 +29,7 @@ export async function readNames(
   codes: readonly string[],
   load: () => Promise<NameReader> = nameReader,
 ): Promise<NamesOutcome> {
-  const { papers, unscanned } = await nameless(data, [...new Set(codes)])
+  const { papers, unscanned } = await papersWithoutName(data, [...new Set(codes)])
   const waiting = papers.filter(paper => !paper.guess)
   if (!waiting.length) return { read: 0, empty: 0, waiting: 0, unscanned, problems: [] }
   let reader: NameReader
@@ -45,9 +45,9 @@ export async function readNames(
       problems: [],
     }
   }
-  const texts = new Map<Nameless, { text: string; readAt: string }>()
+  const texts = new Map<UnnamedPaper, { text: string; readAt: string }>()
   const problems: string[] = []
-  const boxes = await nameBoxes(data, waiting)
+  const boxes = await nameBoxPictures(data, waiting)
   for (const [index, entry] of waiting.entries()) {
     try {
       const box = boxes[index]!

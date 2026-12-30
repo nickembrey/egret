@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import PDFDocument from 'pdfkit'
 import { addFile, addQuiz } from '../src/course/files'
 import { loadCourse, newId, saveCourse } from '../src/course/outline'
-import { updatePaper } from '../src/grades/corrections'
+import { saveCorrections } from '../src/grades/corrections'
 import { gradePrinting } from '../src/grades/grade-paper'
 import { type Box, PAGE } from '../src/paper/measurements'
 import { createPrinting } from '../src/printing/create'
@@ -191,7 +191,7 @@ export async function sample(quiz: string, font: string): Promise<Record<string,
       }
     }
     for (const [index, person] of PEOPLE.entries()) {
-      if (person.typed) await updatePaper(data, code, index + 1, { name: person.name })
+      if (person.typed) await saveCorrections(data, code, index + 1, { name: person.name })
     }
     const files = (await readdir(data, { recursive: true, withFileTypes: true }))
       .filter(file => file.isFile())

@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import { updatePaper } from '../grades/corrections'
+import { saveCorrections } from '../grades/corrections'
 import { gradePrinting } from '../grades/grade-paper'
-import { gradesCsv } from '../grades/grades-file'
+import { gradesFile } from '../grades/grades-file'
 import { cropName, loadResults, NAME_CROP } from '../grades/results'
 import { namesReport, readNames } from '../names/read-names'
 import type { NameReader } from '../names/reader'
@@ -13,12 +13,17 @@ import { SLUG } from '../quiz/parse'
 import { readScan } from '../scan/read-scan'
 import { scansIn } from '../scan/scans-in-zip'
 import { messageOf, refuse } from '../shared/errors'
-import { there } from '../storage/data-folder'
+import { exists } from '../storage/data-folder'
 import { picturePath, PRINTING_FILES, printingPath, quizPath } from '../storage/paths'
 import { oneChangeAtATime } from './change'
 import { courseRoute } from './course-routes'
-import { type Answer, type Asked, input, json, LARGEST_UPLOAD } from './http'
-import { printingAt, printings, sameState, viewOf } from './printing-view'
+import { type PageAnswer, type PageRequest, jsonBody, answerJson, LARGEST_UPLOAD } from './http'
+import {
+  printingInAddress,
+  listPrintings,
+  requireSameState,
+  printingForScreen,
+} from './printing-view'
 
 /** Does what the page asks for at an address. */
 export async function route(
@@ -26,9 +31,9 @@ export async function route(
   page: Buffer,
   run: string,
   load: (() => Promise<NameReader>) | undefined,
-  request: Asked,
+  request: PageRequest,
   url: URL,
-): Promise<Answer> {
+): Promise<PageAnswer> {
   const path = url.pathname.split('/').filter(Boolean).map(decodeURIComponent)
   const method = request.method
   if (method === 'GET' && !path.length) return { type: 'text/html; charset=utf-8', body: page }
@@ -55,7 +60,7 @@ export async function route(
     path.length === 6 &&
     method === 'GET'
   ) {
-    const code = await printingAt(data, path[2])
+    const code = await printingInAddress(data, path[2])
     if (code === null) return refuse('not found', 404)
     const paper = paperOf((await loadPrinting(data, code)).printing, Number(path[4]))
     const box = paper?.layout.boxes.find(
@@ -73,25 +78,25 @@ export async function route(
       refuse('this page has been scanned again since the picture was asked for', 409)
     }
     const picture = picturePath(code, Number(path[4]), path[5]!)
-    return (await there(data, ...picture))
+    return (await exists(data, ...picture))
       ? { type: 'image/png', body: await readFile(join(data, ...picture)) }
       : refuse('that picture is not in the folder', 404)
   }
   const ofCourse = await courseRoute(data, path, request, url)
   if (ofCourse) return ofCourse
   if (path[0] !== 'api') refuse('not found', 404)
-  if (path[1] === 'run' && path.length === 2 && method === 'GET') return json({ run })
+  if (path[1] === 'run' && path.length === 2 && method === 'GET') return answerJson({ run })
   if (path[1] === 'printings' && path.length === 2 && method === 'GET') {
-    return json(await printings(data))
+    return answerJson(await listPrintings(data))
   }
   // Papers of a quiz, as the print command makes them: headed with the quiz's own title.
   if (path[1] === 'print' && path.length === 2 && method === 'POST') {
-    const { quiz, copies, duplex, ...more } = await input(request)
+    const { quiz, copies, duplex, ...more } = await jsonBody(request)
     if (Object.keys(more).length || typeof quiz !== 'string' || !SLUG.test(quiz)) {
       return refuse('name the quiz to print by its folder')
     }
     if (typeof copies !== 'number') refuse('say how many papers to make')
-    if (!(await there(data, ...quizPath(quiz)))) {
+    if (!(await exists(data, ...quizPath(quiz)))) {
       refuse(`there is no quiz ${quiz} in the data folder`, 404)
     }
     const printing = await oneChangeAtATime(async () =>
@@ -102,7 +107,7 @@ export async function route(
         duplex: duplex === true,
       }),
     )
-    return json({ code: printing.code, papers: printing.papers.length })
+    return answerJson({ code: printing.code, papers: printing.papers.length })
   }
   // A scanned file is read as the read command reads one, names left unread.
   if (path[1] === 'scans' && path.length === 2 && method === 'POST') {
@@ -113,13 +118,13 @@ export async function route(
       )
     }
     const scan = await request.body(LARGEST_UPLOAD)
-    return json(await oneChangeAtATime(() => readScan(data, scan, name)))
+    return answerJson(await oneChangeAtATime(() => readScan(data, scan, name)))
   }
   // A zip file of scans: each is read as one sent by itself is, and one that cannot be read is said
   // in its place.
   if (path[1] === 'zips' && path.length === 2 && method === 'POST') {
     const { scans, others } = scansIn(await request.body(LARGEST_UPLOAD))
-    return json(
+    return answerJson(
       await oneChangeAtATime(async () => {
         const files: {
           name: string
@@ -141,7 +146,7 @@ export async function route(
   // Reads the name boxes of the printings named that have no name yet, as the read command does. A
   // name read is a suggestion; when the reader does not load, the answer says why.
   if (path[1] === 'names' && path.length === 2 && method === 'POST') {
-    const { printings: asked, state, ...more } = await input(request)
+    const { printings: asked, state, ...more } = await jsonBody(request)
     const known = await existingPrintings(data)
     if (
       Object.keys(more).length ||
@@ -156,21 +161,25 @@ export async function route(
     if (state !== undefined && (asked as string[]).length !== 1) {
       refuse('a state is of one printing')
     }
-    return json(
+    return answerJson(
       await oneChangeAtATime(async () => {
-        if (state !== undefined) await sameState(data, (asked as string[])[0]!, state)
+        if (state !== undefined) await requireSameState(data, (asked as string[])[0]!, state)
         const outcome = await readNames(data, asked as string[], load)
         return {
           ...outcome,
           lines: namesReport(outcome),
-          ...(state === undefined ? {} : { view: await viewOf(data, (asked as string[])[0]!) }),
+          ...(state === undefined
+            ? {}
+            : { view: await printingForScreen(data, (asked as string[])[0]!) }),
         }
       }),
     )
   }
   if (path[1] === 'printings' && path.length === 3 && method === 'GET') {
-    const code = await printingAt(data, path[2])
-    return code === null ? refuse('not found', 404) : json(await viewOf(data, code))
+    const code = await printingInAddress(data, path[2])
+    return code === null
+      ? refuse('not found', 404)
+      : answerJson(await printingForScreen(data, code))
   }
   // What the instructor says a box holds, or takes back, and a paper's name: as `updatePaper` takes
   // them, with the state of the printing that the screen saying it read.
@@ -181,9 +190,9 @@ export async function route(
     path.length === 5 &&
     method === 'POST'
   ) {
-    const code = await printingAt(data, path[2])
+    const code = await printingInAddress(data, path[2])
     if (code === null) return refuse('not found', 404)
-    const { name, corrections, state, ...more } = await input(request)
+    const { name, corrections, state, ...more } = await jsonBody(request)
     if (Object.keys(more).length || (name === undefined && corrections === undefined)) {
       refuse("say a paper's name, or what its boxes hold")
     }
@@ -202,14 +211,14 @@ export async function route(
     }
     // Made only if the printing is still as the screen that sends this read it, and answered with
     // the printing as it then is.
-    return json(
+    return answerJson(
       await oneChangeAtATime(async () => {
-        await sameState(data, code, state)
-        await updatePaper(data, code, Number(path[4]), {
+        await requireSameState(data, code, state)
+        await saveCorrections(data, code, Number(path[4]), {
           ...(name === undefined ? {} : { name: name as string }),
           corrections: Object.fromEntries(says) as Record<string, string | null>,
         })
-        return viewOf(data, code)
+        return printingForScreen(data, code)
       }),
     )
   }
@@ -222,7 +231,7 @@ export async function route(
   ) {
     return {
       type: 'text/csv; charset=utf-8',
-      body: gradesCsv((await gradePrinting(data, path[2]!)).papers),
+      body: gradesFile((await gradePrinting(data, path[2]!)).papers),
     }
   }
   return refuse('not found', 404)

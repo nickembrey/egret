@@ -8,7 +8,7 @@ export const oneChangeAtATime = <T>(change: () => Promise<T>): Promise<T> =>
 
 /** Waits for the change in hand, and lets no other begin after it: this run of Egret is about to
  * end. */
-export const settled = () =>
+export const lastChangeMade = () =>
   new Promise<void>(done => {
     void oneChangeAtATime(() => {
       done()

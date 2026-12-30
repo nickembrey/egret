@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net'
 import type { NameReader } from '../names/reader'
 import { fontFile } from '../paper/fonts'
 import { refuse } from '../shared/errors'
-import { type Answer, answered, type Asked, body } from './http'
+import { type PageAnswer, answerOrRefusal, type PageRequest, readBody } from './http'
 import { route } from './routes'
 import { updateRoute, type Updating } from './version-routes'
 
@@ -38,7 +38,7 @@ export async function serve(
   const page = await readFile(new URL('../ui/index.html', import.meta.url))
   const designer = await readFile(new URL('./designer.js', import.meta.url))
   /** The page's other files: its designer of quizzes, and the fonts of the papers it shows. */
-  const part = async (path: string): Promise<Answer | null> => {
+  const part = async (path: string): Promise<PageAnswer | null> => {
     if (path === '/designer.js') return { type: 'text/javascript; charset=utf-8', body: designer }
     const font = /^\/packages\/dejavu-fonts-ttf\/ttf\/([\w-]+\.ttf)$/.exec(path)?.[1]
     const file = font ? fontFile(font) : null
@@ -51,7 +51,7 @@ export async function serve(
   const run = randomBytes(12).toString('hex')
   let allowed: string[] = []
   const server = createServer((request, response) => {
-    void answered(async () => {
+    void answerOrRefusal(async () => {
       if (!allowed.includes(request.headers.host ?? '')) {
         refuse('open Egret at the address it showed when it started', 403)
       }
@@ -72,7 +72,10 @@ export async function serve(
           409,
         )
       }
-      const asked: Asked = { method: request.method ?? 'GET', body: limit => body(request, limit) }
+      const asked: PageRequest = {
+        method: request.method ?? 'GET',
+        body: limit => readBody(request, limit),
+      }
       if (!updating || !/^\/api\/update(\/|$)/.test(url.pathname)) {
         return route(data, page, run, load, asked, url)
       }

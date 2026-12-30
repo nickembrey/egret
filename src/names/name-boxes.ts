@@ -7,14 +7,14 @@ import { loadPrinting, nameBoxOf, paperLabel } from '../printing/record'
 import { locatePage } from '../scan/find-page'
 import { scannedPages } from '../scan/open-scan'
 import type { Gray } from '../scan/pixels'
-import { cut } from '../scan/projection'
+import { cutPicture } from '../scan/projection'
 import { NAME_SCALE } from '../scan/read-scan'
 import { messageOf } from '../shared/errors'
 import { scanPath } from '../storage/paths'
 
 type NameGuess = NonNullable<PaperRecord['nameGuess']>
 
-export interface Nameless {
+export interface UnnamedPaper {
   code: string
   paper: number
   page: string
@@ -25,11 +25,11 @@ export interface Nameless {
 
 /** The scanned papers that have no name yet, each with what was read from its name box as now
  * scanned, if it has been read. */
-export async function nameless(
+export async function papersWithoutName(
   data: string,
   codes: string[],
-): Promise<{ papers: Nameless[]; unscanned: string[] }> {
-  const found: Nameless[] = []
+): Promise<{ papers: UnnamedPaper[]; unscanned: string[] }> {
+  const found: UnnamedPaper[] = []
   const unscanned: string[] = []
   for (const code of codes) {
     const { printing } = await loadPrinting(data, code)
@@ -63,12 +63,12 @@ export async function nameless(
  * kept file's name, `#`, and the page's place in it. The kept scan is never changed, so what is
  * read is of the scan it is said to be of, whatever has happened to the pictures since. One answer
  * per entry, in order: the picture, or why there is none. */
-export async function nameBoxes(
+export async function nameBoxPictures(
   data: string,
-  entries: readonly Nameless[],
+  entries: readonly UnnamedPaper[],
 ): Promise<Array<Gray | Error>> {
-  const found = new Map<Nameless, Gray | Error>()
-  const files = new Map<string, Nameless[]>()
+  const found = new Map<UnnamedPaper, Gray | Error>()
+  const files = new Map<string, UnnamedPaper[]>()
   for (const entry of entries) {
     const file = entry.scan.slice(0, entry.scan.lastIndexOf('#'))
     files.set(file, [...(files.get(file) ?? []), entry])
@@ -89,7 +89,7 @@ export async function nameBoxes(
             ) {
               throw new Error('it is not the page the record says')
             }
-            found.set(entry, cut(scanned.page.gray, located.project, entry.box, NAME_SCALE))
+            found.set(entry, cutPicture(scanned.page.gray, located.project, entry.box, NAME_SCALE))
           } catch (error) {
             found.set(
               entry,

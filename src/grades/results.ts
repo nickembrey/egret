@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { addHistory, type HistoryEvent } from '../printing/history'
 import type { Reading } from '../scan/reading'
 import { inTurn } from '../shared/queue'
-import { place, readIfThere } from '../storage/data-folder'
+import { safePath, readIfThere } from '../storage/data-folder'
 import { PRINTING_FILES, printingPath } from '../storage/paths'
 
 interface AnswerRecord {
@@ -54,8 +54,8 @@ async function saveResults(
   results: Results,
   events: HistoryEvent[],
 ): Promise<void> {
-  const path = await place(data, ...printingPath(code, PRINTING_FILES.results))
-  const fresh = await place(data, ...printingPath(code, `${PRINTING_FILES.results}.new`))
+  const path = await safePath(data, ...printingPath(code, PRINTING_FILES.results))
+  const fresh = await safePath(data, ...printingPath(code, `${PRINTING_FILES.results}.new`))
   await writeFile(fresh, JSON.stringify(results, null, 2) + '\n')
   await addHistory(data, code, events)
   await rename(fresh, path)
@@ -77,7 +77,7 @@ export function changeResults<T>(
   })
 }
 
-export const paperRecord = (results: Results, number: number): PaperRecord =>
+export const recordOf = (results: Results, number: number): PaperRecord =>
   (results.papers[String(number)] ??= { name: '', pages: {}, answers: {} })
 
 /** The file a question's picture is kept in. Each character other than a small letter, a digit, a
