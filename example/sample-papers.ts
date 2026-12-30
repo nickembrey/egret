@@ -8,7 +8,7 @@ import { type Box, PAGE } from '../src/paper/measurements'
 import { createPrinting } from '../src/printing/create'
 import { type ScanPage, scanPages } from '../src/scan/open-scan'
 import { readScan } from '../src/scan/read-scan'
-import { printingPath } from '../src/storage/paths'
+import { PRINTING_FILES, printingPath } from '../src/storage/paths'
 
 /** What the handwriting font is registered as. */
 export const HANDWRITING = 'Hand'
@@ -69,7 +69,7 @@ export async function makeScannedPapers(data: string, title: string): Promise<vo
       boxes: layout.boxes.filter(box => box.page === index + 1),
     })),
   )
-  const printed = await readFile(join(data, ...printingPath(code, 'papers.pdf')))
+  const printed = await readFile(join(data, ...printingPath(code, PRINTING_FILES.papers)))
   for await (const scan of scanPages(printed)) {
     const sheet = sheets.shift()!
     const index = sheet.paper - 1

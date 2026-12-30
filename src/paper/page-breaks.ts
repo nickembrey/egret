@@ -48,7 +48,8 @@ export function layOutPages<Step extends Measured>(steps: Step[]): Step[][] {
  * first of them; one that follows a heading never starts a page of its own.
  *
  * So where "Part 2" and "Loops" stand straight above five questions, "Part 2" needs room for both
- * headings and all five; if that is more than a page, for both headings and the first question. */
+ * headings and all five; or, when "Loops" with its five is more than a page, for both headings and
+ * the first question. */
 function roomNeeded(steps: Measured[], index: number): number {
   if (steps[index]!.opensSection && steps[index - 1]?.opensSection) return 0
   let room = 0
@@ -61,7 +62,8 @@ function roomNeeded(steps: Measured[], index: number): number {
 }
 
 /** A step and what it keeps with it: a heading the start of what follows, the first lines of a
- * listing the rest of its start. A section that fits on one page is never split. */
+ * listing the rest of its start. A section that fits on one page is not split, unless headings
+ * above its own take up its room. */
 function heightKeptTogether(steps: Measured[], index: number): number {
   let end = index
   while (steps[end]!.keepWithNext && end + 1 < steps.length) end++

@@ -75,9 +75,10 @@ async function pageFile(path: string, script: Buffer): Promise<PageAnswer | null
 }
 
 /** Refuses what does not come from this run's own page. Any request but a GET must carry a header
- * that a browser lets only this page's own scripts set. And all but the page and its files names
- * this run of Egret, in that header or, for a link the page shows, in its address: a page opened on
- * an earlier run, perhaps on another data folder, shows what this run does not hold. */
+ * that a browser lets only this page's own scripts set. And all but the page, its files and
+ * `/api/run` names this run of Egret, in that header or, for a link the page shows, in its address:
+ * a page opened on an earlier run, perhaps on another data folder, shows what this run does not
+ * hold. */
 function requireOwnPage(request: IncomingMessage, url: URL, run: string): void {
   const isGet = request.method === 'GET'
   const sent = request.headers['x-egret']

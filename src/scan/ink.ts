@@ -17,8 +17,8 @@ const TRACE_OF_INK = 0.92
  * samples each way. */
 const LEAST_WRITING = 9
 
-/** A speck is not read, but it is not passed over either: one this many samples across, about half
- * a point, makes the number wait for the instructor. Only a smaller one is taken for dust. */
+/** A speck is not read, but it is not passed over either: one this many samples across, two thirds
+ * of a point, makes the number wait for the instructor. Only a smaller one is taken for dust. */
 export const LEAST_UNREAD = 2
 
 /** The brightness most of an image has, which is its paper's. */
@@ -41,9 +41,9 @@ export const faintLevel = (level: number): number => (level * FAINT_INK) / CLEAR
 
 /** The marks in the cut-out of a cell that are large enough to be read, left to right, at a level
  * set by the writing's own darkness. `missed` says that something else in the cell may be writing,
- * be it a speck (see LEAST_UNREAD) or a paler stretch of a stroke; `edge` that
- * a thin line against a side, the top or the bottom was, which may be writing. `level` is the
- * page's ink level.
+ * be it a speck (see LEAST_UNREAD) or a paler stretch of a stroke; `edge` that a thin line against
+ * a side, the top or the bottom was left out, which may be writing too. `level` is the page's ink
+ * level.
  *
  * The cut-out starts three points inside the printed outline, which a scan places to within about a
  * third of a point, so no part of the outline is in it: every mark in it is writing or a speck. */

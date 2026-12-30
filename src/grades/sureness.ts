@@ -1,8 +1,9 @@
 /** How sure a reading must be for its answer to be graded without the instructor. */
 
-/** Whatever a reading says, it is graded without the instructor when every network gives each digit
- * read at least this chance. The value was chosen on calibration digits alone: 80,694 of NIST's and
- * those of writers of the other sets who trained nothing. */
+/** A reading is graded without the instructor when every network gives each digit read at least
+ * this chance, unless it is a wrong answer that may be the right one misread (SEEN). The value was
+ * chosen on calibration digits alone: 80,694 of NIST's and those of writers of the other sets who
+ * trained nothing. */
 export const SURE = 0.99
 
 /** A reading that is the paper's right answer is graded right without the instructor when every

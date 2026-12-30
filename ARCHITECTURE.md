@@ -108,7 +108,8 @@ folder in the tab's memory in place of a disk. It does not read names, and has n
 
 ## The data folder
 
-[`src/storage/paths.ts`](src/storage/paths.ts) is the only place these names are written.
+[`src/storage/paths.ts`](src/storage/paths.ts) is the only place in the program where these names
+are written.
 
 ```
 folder.json            only if a later Egret must be used: which one. None has needed it yet
@@ -122,15 +123,16 @@ printings/<code>/
   results.json         readings, corrections and names, as they stand now
   history.jsonl        everything that happened, a line each, only ever added to
   crops/<paper>/       a picture of the name and of each answer, cut from the scan
-scans/                 every scanned file as it was given, and each page that was not read
+scans/                 every scanned file as it was given, and the pages Egret could not make out
 roster.txt             the students, one on each line
 Removed/               what was taken out of the course, instead of deleting it
 ```
 
 A file that is written again is written beside its place and then moved into it, so it is always
-whole; the history is only added to. No write follows a link out of the folder (`safePath`). When a
-screen saves the outline, a quiz, the list of students or what a paper says, it sends the fingerprint
-of what it read, and is refused if that has changed since.
+whole. The history is only added to, and the pictures can be cut from the scans again. No write
+follows a link out of the folder (`safePath`). When a screen saves the outline, a quiz, the list of
+students or what a paper says, it sends the fingerprint of what it read, and is refused if that has
+changed since.
 
 ## What must stay as it is
 
@@ -154,10 +156,10 @@ of what it read, and is refused if that has changed since.
 ## How this code is written
 
 A formatter and a linter check what a tool can check in the program, the page and the tests: functions
-of at most 50 lines, files of at most 300, lines of at most 100 characters unless a long text is in
-them, one statement to a line, no `? :` inside another, no name used again for something else in its
-own scope, and nothing exported that no other file uses. Their packages are kept in `tools`, so that
-installing Egret does not install them:
+of at most 50 lines, files of at most 300 (the styles aside), lines of at most 100 characters unless a
+long text is in them, one statement to a line, no `? :` inside another, no name used again for
+something else in its own scope, and nothing exported that no other file uses. Their packages are kept
+in `tools`, so that installing Egret does not install them:
 
 ```sh
 npm ci --prefix tools

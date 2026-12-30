@@ -16,7 +16,7 @@ export interface Cut {
 
 /** A picture of a paper, asked for by its scan: it is given only while its page has not been
  * scanned again, so a picture is never shown beside a reading of another scan. What cannot be shown
- * says so. / */
+ * says so. */
 export function pictureOf({ code, paper, file, scan, shows }: Cut): HTMLElement {
   if (scan === null) {
     return h('div', { class: 'quiet' }, 'No picture: this page has not been scanned.')

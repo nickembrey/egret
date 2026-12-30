@@ -41,9 +41,9 @@ export const CELL_GAP = 4
 
 export type Rect = [x: number, y: number, width: number, height: number]
 
-/** A printed outline in which something is written by hand: the line for a name, one cell of a
+/** A printed outline in which something is written by hand: the place for a name, one cell of a
  * number, or one tick box. A question has as many boxes as it has cells or choices, all under its
- * `key`, and `option` numbers them, from the left or from the top. */
+ * `key`, and `option` numbers them from 0, from the left or from the top. */
 export interface Box {
   page: number
   key: string

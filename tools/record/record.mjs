@@ -8,7 +8,7 @@
  * end in `data`. Recorded twice, the same Egret gives the same two folders, so whatever `diff -r`
  * finds between the recordings of two versions is a change in what Egret does. Record both on the
  * same kind of computer: the last digits of a reading's confidence may differ from one to another.
- * / */
+ */
 import { cp, mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'

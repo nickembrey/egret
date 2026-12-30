@@ -113,7 +113,7 @@ export class PrintingWork {
 
   /** Counts what is entered and not saved: each answer set aside, each box changed from how the
    * screen set it, and each number or name typed. Leaving the screen drops it, and the line says
-   * so. / */
+   * so. */
   tellNotSaved(): void {
     const isChanged = (input: HTMLInputElement) =>
       input.type === 'checkbox'
