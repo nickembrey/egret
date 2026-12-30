@@ -1,0 +1,7 @@
+/* The page's styles. Of two rules that fit alike, the later one holds, so the order of these matters. */
+@import './base.css';
+@import './printing.css';
+@import './course.css';
+@import './quiz-paper.css';
+@import './quiz-editor.css';
+@import './narrow.css';

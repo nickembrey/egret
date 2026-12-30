@@ -20,9 +20,12 @@ export const loadRoster = async (data: string): Promise<string[]> =>
   studentsIn(await rosterText(data))
 
 /** The list as its screen shows it, with the `state` that stands for it. */
-export async function rosterForScreen(
-  data: string,
-): Promise<{ students: string[]; state: string }> {
+export interface RosterForScreen {
+  students: string[]
+  state: string
+}
+
+export async function rosterForScreen(data: string): Promise<RosterForScreen> {
   const text = await rosterText(data)
   return { students: studentsIn(text), state: createHash('sha256').update(text).digest('hex') }
 }

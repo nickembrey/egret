@@ -5,7 +5,8 @@ import { refuse } from '../shared/errors'
 import { safePath, writeWhole } from '../storage/data-folder'
 import { COURSE, coursePath, REMOVED } from '../storage/paths'
 import { moveToRemoved } from '../storage/removed'
-import { checkedCourse, classesOf, courseAsText, itemsOf, loadCourse, writeCourse } from './outline'
+import { checkedCourse, courseAsText, loadCourse, writeCourse } from './outline'
+import { classesOf, itemsOf } from './parts'
 import type { Course, CourseClass, Item } from './schema'
 
 /** Saves the outline whole, as a screen that read it in `state` changed it. What is no longer in

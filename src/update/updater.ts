@@ -21,6 +21,9 @@ export function updaterUnderStarter(data: string): Updater | null {
   return new Updater({ data, first, running: running ?? FIRST }, trouble)
 }
 
+/** What the screen of versions is told. */
+export type UpdaterState = Awaited<ReturnType<Updater['state']>>
+
 /** Updates Egret from a copy of its code on GitHub. Nothing here happens unless the instructor
  * asks. */
 export class Updater {

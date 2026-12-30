@@ -5,7 +5,8 @@ import { join } from 'node:path'
 import { readableError } from '../shared/errors'
 import { exists, readIfThere, writeWhole } from '../storage/data-folder'
 import { COURSE } from '../storage/paths'
-import { type Course, type CourseClass, courseSchema, type Item } from './schema'
+import { classesOf } from './parts'
+import { type Course, courseSchema } from './schema'
 
 export const newId = () => randomBytes(8).toString('hex')
 
@@ -19,11 +20,6 @@ const EMPTY_COURSE: Course = {
     name,
   })),
 }
-
-export const classesOf = (course: Course): CourseClass[] =>
-  course.units.flatMap(unit => unit.classes)
-
-export const itemsOf = (course: Course): Item[] => classesOf(course).flatMap(one => one.items)
 
 /** The outline as it is in the folder, and the `state` that stands for it. A folder with none yet
  * has an empty one. */

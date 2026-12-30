@@ -31,8 +31,8 @@ export async function serve(
   updating?: Updating,
 ): Promise<{ server: Server; link: string }> {
   // The page is read once, when the server starts.
-  const page = await readFile(new URL('../ui/index.html', import.meta.url))
-  const designer = await readFile(new URL('./designer.js', import.meta.url))
+  const page = await readFile(new URL('./index.html', import.meta.url))
+  const script = await readFile(new URL('./page.js', import.meta.url))
   const run = randomBytes(12).toString('hex')
   const running: Running = { data, page, run, loadReader, updating }
   let hosts: string[] = []
@@ -42,7 +42,7 @@ export async function serve(
       refuse('open Egret at the address it showed when it started', 403)
     }
     const url = new URL(request.url ?? '/', `http://${hosts[0]}`)
-    const file = request.method === 'GET' ? await pageFile(url.pathname, designer) : null
+    const file = request.method === 'GET' ? await pageFile(url.pathname, script) : null
     if (file) return file
     requireOwnPage(request, url, run)
     const method = request.method ?? 'GET'
@@ -63,9 +63,9 @@ export async function serve(
   return { server, link: `http://${hosts[0]}/` }
 }
 
-/** The page's other files: its designer of quizzes, and the fonts of the papers it shows. */
-async function pageFile(path: string, designer: Buffer): Promise<PageAnswer | null> {
-  if (path === '/designer.js') return { type: 'text/javascript; charset=utf-8', body: designer }
+/** The page's other files: its script, and the fonts of the papers it shows. */
+async function pageFile(path: string, script: Buffer): Promise<PageAnswer | null> {
+  if (path === '/page.js') return { type: 'text/javascript; charset=utf-8', body: script }
   const font = /^\/packages\/dejavu-fonts-ttf\/ttf\/([\w-]+\.ttf)$/.exec(path)?.[1]
   const file = font ? fontFile(font) : null
   return file === null ? null : { type: 'font/ttf', body: await readFile(file) }

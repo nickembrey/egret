@@ -18,7 +18,7 @@ import { PRINTING_FILES, printingPath } from '../storage/paths'
 
 /** Each printing's progress, newest first. A printing's folder that has no record in it is one
  * being made at this moment, or one that was never made, and is not listed. */
-export async function listPrintings(data: string) {
+export async function listPrintings(data: string): Promise<PrintingProgress[]> {
   const codes = await existingPrintings(data)
   const listed = await Promise.all(codes.map(code => progressOf(data, code)))
   return listed.flat().sort((one, other) => other.createdAt.localeCompare(one.createdAt))
@@ -27,26 +27,39 @@ export async function listPrintings(data: string) {
 const isMade = (data: string, code: string) =>
   exists(data, ...printingPath(code, PRINTING_FILES.record))
 
-/** How far a printing is. One that cannot be read is listed with the reason. */
-async function progressOf(data: string, code: string) {
+/** How far a printing is. */
+export interface PrintingProgress {
+  code: string
+  title: string
+  createdAt: string
+  papers: number
+  /** How many papers have a page scanned. */
+  scanned: number
+  /** How many of those still lack one, whose answers have no grade yet. */
+  partly: number
+  /** How many scanned answers wait for the instructor to say what is written. */
+  open: number
+  /** Why it cannot be read, when it cannot. */
+  error?: string
+}
+
+async function progressOf(data: string, code: string): Promise<PrintingProgress[]> {
   try {
     if (!(await isMade(data, code))) return []
     const { printing, papers } = await gradePrinting(data, code)
     const scanned = papers.filter(paper => paper.scanned)
     const answers = scanned.flatMap(paper => paper.answers)
-    const progress = {
-      code,
-      title: printing.title,
-      createdAt: printing.createdAt,
-      papers: papers.length,
-      // Papers with a page scanned, and those of them that still lack one, whose answers have no
-      // grade yet.
-      scanned: scanned.length,
-      partly: scanned.filter(paper => paper.unscanned.length).length,
-      // Scanned answers that wait for the instructor to say what is written.
-      open: answers.filter(answer => answer.status === 'check').length,
-    }
-    return [progress]
+    return [
+      {
+        code,
+        title: printing.title,
+        createdAt: printing.createdAt,
+        papers: papers.length,
+        scanned: scanned.length,
+        partly: scanned.filter(paper => paper.unscanned.length).length,
+        open: answers.filter(answer => answer.status === 'check').length,
+      },
+    ]
   } catch (error) {
     const nothing = { title: '', createdAt: '', papers: 0, scanned: 0, partly: 0, open: 0 }
     return [{ code, ...nothing, error: messageOf(error) }]
@@ -76,6 +89,8 @@ export async function printingForScreen(data: string, code: string) {
       .digest('hex'),
   }
 }
+
+export type PrintingForScreen = Awaited<ReturnType<typeof printingForScreen>>
 
 function paperForScreen(grade: PaperGrade, paper: PrintingPaper, record?: PaperRecord) {
   // The scan a box was last read from, when its page has been scanned: its picture is of that scan.

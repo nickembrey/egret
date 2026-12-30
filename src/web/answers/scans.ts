@@ -8,7 +8,7 @@ import { messageOf, refuse } from '../../shared/errors'
 import { type Asked, sentObject } from '../asked'
 import { answerChange } from '../change'
 import { LARGEST_UPLOAD } from '../http'
-import { printingForScreen, requireSameState } from '../printing-for-screen'
+import { type PrintingForScreen, printingForScreen, requireSameState } from '../printing-for-screen'
 
 /** Reads a scanned file as the read command does, names left unread. */
 export async function readOne({ data, request, url }: Asked) {
@@ -20,12 +20,18 @@ export async function readOne({ data, request, url }: Asked) {
   return answerChange(() => readScan(data, scan, name))
 }
 
+/** What came of each scanned file in a zip file, and how many other files it has. */
+export interface ZipReport {
+  files: { name: string; pages?: PageReport[]; error?: string }[]
+  others: number
+}
+
 /** Reads each scanned file in a zip file as one sent by itself is read. One that cannot be read is
  * said in its place. */
 export async function readZip({ data, request }: Asked) {
   const { scans, others } = scansIn(await request.body(LARGEST_UPLOAD))
   return answerChange(async () => {
-    const files: { name: string; pages?: PageReport[]; error?: string }[] = []
+    const files: ZipReport['files'] = []
     for (const { name, bytes } of scans) {
       try {
         files.push({ name, pages: await readScan(data, bytes, basename(name).slice(-150)) })
@@ -35,6 +41,12 @@ export async function readZip({ data, request }: Asked) {
     }
     return { files, others }
   })
+}
+
+/** What came of reading names, in lines to show, and the printing as it then is. */
+export interface NamesReport {
+  lines: string[]
+  view: PrintingForScreen
 }
 
 /** Reads the name boxes of the printings named that have no name yet, as the read command does. A

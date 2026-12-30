@@ -1,0 +1,98 @@
+/* How the page fits a narrow window, a phone's above all. These come last, since each takes the place of a rule before it. */
+
+@media (min-width: 901px) {
+  .paper-side {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100vh;
+    overflow: auto;
+  }
+}
+@media (max-width: 900px) {
+  main.wide {
+    display: block;
+    min-height: 0;
+  }
+  aside {
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 12px 14px;
+  }
+  .paper-side {
+    position: sticky;
+    bottom: 0;
+    z-index: 3;
+    max-height: 42vh;
+    overflow: auto;
+    border: 0;
+    border-top: 1px solid var(--edge);
+    padding: 4px 14px;
+  }
+  .tools {
+    position: static;
+  }
+  .tools .cells-row {
+    position: static;
+  }
+  .menu {
+    display: block;
+  }
+  aside .inner {
+    display: none;
+    padding-top: 12px;
+  }
+  aside.shown .inner {
+    display: block;
+  }
+  .body {
+    padding: 14px 14px 60px;
+  }
+  .thing .what {
+    flex: 1 1 150px;
+  }
+  header {
+    padding: 8px 14px;
+  }
+}
+/* A sheet as wide as a phone would be too small to read, so there its text is kept at a size and runs on to more lines. */
+@container (max-width: 520px) {
+  .quiz-paper .ProseMirror,
+  .furniture {
+    --pt: 1.3px;
+  }
+  .quiz-paper .ProseMirror {
+    padding: 60px 14px 30px 30px;
+  }
+  .furniture {
+    height: 56px;
+  }
+  .furniture > :not(.title) {
+    display: none;
+  }
+  .quiz-paper input.title {
+    left: 10px;
+    top: 14px;
+    width: calc(100% - 20px);
+  }
+  .cells-word {
+    display: none;
+  }
+  .question::before {
+    right: calc(100% + 8px);
+  }
+}
+@media (max-width: 600px) {
+  main {
+    padding: 12px 14px 60px;
+  }
+  .panel {
+    padding: 14px;
+  }
+  .right-answer {
+    padding: 6px 10px;
+  }
+  .paper .inside {
+    padding-left: 4px;
+  }
+}

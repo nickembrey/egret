@@ -15,6 +15,8 @@ import { createPrinting } from '../src/printing/create'
 import { scanPages } from '../src/scan/open-scan'
 import { readScan } from '../src/scan/read-scan'
 
+export { FONT_FILES } from '../src/paper/fonts'
+
 /** What each person got wrong or left out; every other answer is the right one. A list is of the
  * boxes ticked. `crowded` is an answer written against the edges of its boxes, which the reader
  * leaves for the instructor to check. */

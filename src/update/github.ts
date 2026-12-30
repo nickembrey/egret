@@ -1,9 +1,10 @@
-import { messageOf } from '../shared/errors'
-
 /** What Egret asks of GitHub, and only when the instructor asks for it: the branches of the copy of
  * Egret's code that it is updated from, the newest commit of one of them, and the files of that
  * commit. It sends nothing but those questions. */
-interface Branch {
+import { messageOf } from '../shared/errors'
+
+/** A branch of a copy, with its newest commit. */
+export interface Branch {
   name: string
   commit: string
 }

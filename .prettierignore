@@ -2,12 +2,9 @@ node_modules
 dist
 dist-test
 .versions
-.same
-.workbench
 src/praxis
 models
 package-lock.json
 *.md
-ui/index.html
 tests/fixtures
 tools/exceptions.json

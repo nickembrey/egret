@@ -30,6 +30,8 @@ async function courseForScreen(data: string) {
   }
 }
 
+export type CourseForScreen = Awaited<ReturnType<typeof courseForScreen>>
+
 export const showCourse = async ({ data }: Asked) => answerJson(await courseForScreen(data))
 
 export async function saveOutline(asked: Asked) {

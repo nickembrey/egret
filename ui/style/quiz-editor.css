@@ -1,0 +1,142 @@
+/* What stands around the paper a quiz is written on: the tools over it, and its settings beside it. */
+
+.tools {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 10px 0;
+  padding: 8px 0;
+  background: var(--ground);
+  border-bottom: 1px solid var(--line);
+}
+.tools .row {
+  gap: 6px 18px;
+}
+.tools .row + .row {
+  margin-top: 6px;
+}
+.tools .cells-row {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  gap: 6px;
+  margin: 0 !important;
+  padding: 6px 0;
+  background: var(--ground);
+  border-bottom: 1px solid var(--line);
+}
+.set {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.tools button,
+.tools select {
+  padding: 3px 10px;
+  font-size: 15px;
+  font-weight: 500;
+}
+button[aria-pressed='true'] {
+  background: var(--wash);
+  border-color: var(--accent);
+}
+.views {
+  gap: 6px;
+}
+.pictures img {
+  display: block;
+  width: 100%;
+  max-width: 816px;
+  background: #fff;
+  box-shadow: 0 2px 14px #0003;
+}
+.pictures.old {
+  opacity: 0.4;
+}
+figure {
+  max-width: 816px;
+  margin: 14px auto 22px;
+}
+figcaption {
+  margin-top: 6px;
+}
+.paper-side {
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  padding: 18px 20px;
+  min-width: 0;
+}
+.numbers {
+  padding: 12px 0;
+}
+.numbers + .numbers,
+.settings + .numbers,
+div + .numbers {
+  border-top: 1px solid var(--line);
+}
+.numbers .row {
+  gap: 6px 8px;
+  margin-top: 8px;
+  font-size: 15px;
+}
+.numbers > label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+  font-size: 15px;
+}
+.numbers > label input {
+  flex: 1;
+  min-width: 0;
+}
+.numbers input.small {
+  flex: none;
+  width: 3.3em;
+  padding: 4px 6px;
+}
+.numbers input.wide {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+.numbers button.plain {
+  font-size: 14px;
+  padding-block: 2px;
+}
+.number {
+  margin: 10px 0;
+  padding: 8px 12px 10px;
+  background: var(--ground);
+  border-radius: 10px;
+}
+.number .row {
+  gap: 6px;
+}
+.number .row:first-child {
+  margin-top: 0;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.number input.called {
+  flex: 1;
+  width: 5em;
+  min-width: 0;
+  padding: 4px 8px;
+  font:
+    600 15px ui-monospace,
+    Menlo,
+    monospace;
+}
+.number p {
+  margin: 6px 0 0;
+}
+.number textarea {
+  margin-top: 8px;
+  font:
+    14px/1.5 ui-monospace,
+    Menlo,
+    monospace;
+}

@@ -45,15 +45,11 @@ import { formOfPaper, paperOf, printed, series, type Sources, type Value } from 
 import { isQuestion, schema } from './schema'
 import type { Preview } from '../../src/course/preview'
 import type { QuizForm } from '../../src/quiz/editor/form'
+import { type Child, h } from '../shared/element'
 
-type Make = (
-  tag: string,
-  attributes?: Record<string, unknown>,
-  ...children: unknown[]
-) => HTMLElement
 /** What the page tells the designer of the paper as printed: its values and right answers, and
  * where its pages begin. */
-export type Sample = Pick<Preview, 'values' | 'right' | 'blocks' | 'turns'>
+type Sample = Pick<Preview, 'values' | 'right' | 'blocks' | 'turns'>
 export interface Designer {
   tools: HTMLElement
   paper: HTMLElement
@@ -70,9 +66,8 @@ const KINDS = { numeric: 'a number', choices: 'choices', true_false: 'true or fa
 const renamed = (formula: string, from: string, to: string) =>
   formula.replace(/"(?:[^"\\]|\\.)*"|[A-Za-z][A-Za-z0-9_]*/g, name => (name === from ? to : name))
 
-/** Makes a designer of a quiz. `h` builds the page's elements, and `changed` hears of each change.
- */
-export function designer(h: Make, form: QuizForm, changed: (form: QuizForm) => void): Designer {
+/** Makes a designer of a quiz. `changed` hears of each change. */
+export function designer(form: QuizForm, changed: (form: QuizForm) => void): Designer {
   const sources: Sources = new WeakMap()
   const start = paperOf(form, sources)
   const drawn = new Set<{ refresh(): void }>()
@@ -524,7 +519,7 @@ export function designer(h: Make, form: QuizForm, changed: (form: QuizForm) => v
   // ---- The tools above the paper. Pressing one leaves the cursor where it is.
   const fresh: Array<() => void> = []
   const tool = (
-    label: unknown,
+    label: Child,
     name: string,
     command: Command,
     on?: (state: EditorState) => boolean,

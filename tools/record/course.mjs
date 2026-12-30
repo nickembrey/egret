@@ -29,7 +29,7 @@ export async function recordCourse(egret) {
 async function strangers(page) {
   for (const path of [
     '/',
-    '/designer.js',
+    '/page.js',
     '/packages/dejavu-fonts-ttf/ttf/DejaVuSans.ttf',
     '/packages/dejavu-fonts-ttf/ttf/None.ttf',
     '/api/run',

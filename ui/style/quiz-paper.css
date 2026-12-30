@@ -1,0 +1,417 @@
+/* A quiz is written on its paper, set as src/paper prints it: in the fonts and the points it has there. A point is
+   --pt, as wide as the sheet makes it. The sheet is white in the dark too. */
+@font-face {
+  font-family: Paper;
+  src: url(/packages/dejavu-fonts-ttf/ttf/DejaVuSans.ttf);
+}
+@font-face {
+  font-family: Paper;
+  font-weight: 700;
+  src: url(/packages/dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf);
+}
+@font-face {
+  font-family: Paper;
+  font-style: italic;
+  src: url(/packages/dejavu-fonts-ttf/ttf/DejaVuSans-Oblique.ttf);
+}
+@font-face {
+  font-family: Paper;
+  font-weight: 700;
+  font-style: italic;
+  src: url(/packages/dejavu-fonts-ttf/ttf/DejaVuSans-BoldOblique.ttf);
+}
+@font-face {
+  font-family: 'Paper code';
+  src: url(/packages/dejavu-fonts-ttf/ttf/DejaVuSansMono.ttf);
+}
+@font-face {
+  font-family: 'Paper code';
+  font-weight: 700;
+  src: url(/packages/dejavu-fonts-ttf/ttf/DejaVuSansMono-Bold.ttf);
+}
+.quiz-paper {
+  container-type: inline-size;
+  position: relative;
+  max-width: 816px;
+  margin: 12px auto;
+  background: #fff;
+  box-shadow: 0 2px 14px #0003;
+  color-scheme: light;
+  color: #000;
+  --dim: #5d616a;
+  --edge: #8b8778;
+  --accent: #4a4640;
+  --wash: #f1ead9;
+  --wait: #825200;
+  --wait-wash: #f8ecd3;
+}
+.quiz-paper > * {
+  --pt: calc(100cqw / 612);
+}
+.quiz-paper .ProseMirror {
+  position: relative;
+  min-height: calc(500 * var(--pt));
+  padding: calc(100 * var(--pt)) calc(54 * var(--pt)) calc(62 * var(--pt));
+  font:
+    calc(10.5 * var(--pt))/1.384 Paper,
+    sans-serif;
+  white-space: break-spaces;
+  overflow-wrap: break-word;
+  outline: none;
+  counter-reset: question;
+}
+.ProseMirror > *,
+.quiz-paper li > p,
+.quiz-paper td > p,
+.quiz-paper th > p {
+  margin: calc(7 * var(--pt)) 0 0;
+}
+.quiz-paper .ProseMirror > :first-child,
+.quiz-paper li > p,
+.quiz-paper td > p,
+.quiz-paper th > p {
+  margin-top: 0;
+}
+.ProseMirror > :is(h1, h2, h3, h4, h5, h6) {
+  margin-top: calc(12 * var(--pt));
+  font-size: calc(11.5 * var(--pt));
+  font-weight: 700;
+  line-height: inherit;
+  letter-spacing: normal;
+}
+.ProseMirror > :is(h1, h2) {
+  font-size: calc(13 * var(--pt));
+}
+.quiz-paper code {
+  font:
+    0.95em 'Paper code',
+    monospace;
+}
+.quiz-paper :is(strong, b) code {
+  font-weight: 700;
+}
+.quiz-paper .ProseMirror > pre {
+  padding: calc(1.5 * var(--pt)) calc(8 * var(--pt)) calc(3 * var(--pt));
+  background: #f1f1f1;
+  font:
+    calc(9 * var(--pt))/1.289 'Paper code',
+    monospace;
+  white-space: pre;
+  overflow-x: auto;
+  tab-size: 4;
+}
+.quiz-paper .ProseMirror > hr {
+  margin-top: calc(9 * var(--pt));
+  border: 0;
+  border-top: 1px solid #555;
+  height: 1px;
+}
+.quiz-paper :is(ul, ol) {
+  padding: 0 0 0 calc(24 * var(--pt));
+}
+.quiz-paper li {
+  position: relative;
+  list-style: none;
+}
+.quiz-paper li::before {
+  content: '•';
+  position: absolute;
+  left: calc(-18 * var(--pt));
+}
+.quiz-paper ol > li::before {
+  content: counter(list-item) '.';
+}
+.quiz-paper li + li {
+  margin-top: calc(3 * var(--pt));
+}
+.quiz-paper table {
+  margin-top: calc(8 * var(--pt));
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: calc(10 * var(--pt));
+}
+.quiz-paper :is(td, th) {
+  position: relative;
+  height: calc(21 * var(--pt));
+  padding: calc(4 * var(--pt)) calc(5 * var(--pt)) calc(3 * var(--pt));
+  border: 1px solid #555;
+  text-align: left;
+  vertical-align: top;
+  font-weight: 400;
+}
+.quiz-paper tr:first-child > * {
+  font-weight: 700;
+}
+.selectedCell {
+  background: var(--wash);
+}
+.furniture {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(98 * var(--pt));
+  font:
+    calc(10.5 * var(--pt))/1.384 Paper,
+    sans-serif;
+}
+.furniture > * {
+  position: absolute;
+}
+.furniture i {
+  left: calc(27 * var(--pt));
+  top: calc(27 * var(--pt));
+  width: calc(12 * var(--pt));
+  height: calc(12 * var(--pt));
+  background: #000;
+}
+.furniture i + i {
+  left: calc(573 * var(--pt));
+}
+.quiz-paper input.title {
+  left: calc(50 * var(--pt));
+  top: calc(27 * var(--pt));
+  width: calc(438 * var(--pt));
+  max-width: none;
+  padding: 0 calc(4 * var(--pt));
+  border: 0;
+  background: none;
+  color: #000;
+  font:
+    700 calc(14 * var(--pt))/1.5 Paper,
+    sans-serif;
+  z-index: 1;
+}
+.quiz-paper input.title:hover {
+  background: var(--wash);
+}
+.name-word {
+  left: calc(54 * var(--pt));
+  top: calc(67 * var(--pt));
+}
+.name-box {
+  left: calc(92 * var(--pt));
+  top: calc(56 * var(--pt));
+  width: calc(250 * var(--pt));
+  height: calc(34 * var(--pt));
+  border: 1px solid #000;
+}
+.date-word {
+  left: calc(356 * var(--pt));
+  top: calc(67 * var(--pt));
+}
+.date-word::after {
+  content: '';
+  position: absolute;
+  left: calc(64 * var(--pt));
+  top: calc(19 * var(--pt));
+  width: calc(66 * var(--pt));
+  border-top: 1px solid #000;
+}
+.code-box {
+  left: calc(505 * var(--pt));
+  top: calc(33 * var(--pt));
+  width: calc(48 * var(--pt));
+  height: calc(48 * var(--pt));
+  background: repeating-conic-gradient(#bbb 0 25%, #fff 0 50%) 0 0 / 12% 12%;
+}
+/* A question: its number is beside the paper's text, and is not printed. */
+.question {
+  position: relative;
+  counter-increment: question;
+  padding-bottom: calc(3 * var(--pt));
+  border-radius: 3px;
+}
+.question:has(.option) {
+  padding-bottom: calc(5 * var(--pt));
+}
+.question:not(:first-child) {
+  margin-top: calc(9 * var(--pt)) !important;
+}
+.question::before {
+  content: counter(question);
+  position: absolute;
+  right: calc(100% + 12 * var(--pt));
+  font:
+    600 calc(9 * var(--pt))/1.6 system-ui,
+    sans-serif;
+  color: var(--dim);
+}
+.question:hover {
+  box-shadow:
+    0 0 0 5px #fff,
+    0 0 0 6px #ddd8cc;
+}
+.question.on {
+  box-shadow:
+    0 0 0 5px #fff,
+    0 0 0 7px var(--accent);
+}
+[data-prompt]::after {
+  content: var(--worth);
+  font-style: italic;
+}
+.question .foot,
+.question .option {
+  margin-top: calc(5 * var(--pt));
+}
+.option {
+  display: flex;
+  gap: calc(10 * var(--pt));
+  padding-left: calc(4 * var(--pt));
+  align-items: flex-start;
+}
+.option > div {
+  flex: 1;
+  min-width: 0;
+  padding-top: calc(0.5 * var(--pt));
+}
+.foot > .option:first-child {
+  margin-top: 0;
+}
+.foot:empty {
+  display: none;
+}
+.quiz-paper button.tick {
+  display: block;
+  width: calc(12 * var(--pt));
+  height: calc(12 * var(--pt));
+  margin-top: calc(1 * var(--pt));
+  padding: 0;
+  border: 1px solid #000;
+  border-radius: 0;
+  background: #fff;
+  color: #1d6b3a;
+  font:
+    700 calc(11 * var(--pt))/1 system-ui,
+    sans-serif;
+}
+.quiz-paper button.tick:hover {
+  background: var(--wash);
+}
+.foot:has(.cells) {
+  display: flex;
+  align-items: center;
+  font-size: calc(9.5 * var(--pt));
+}
+.answer-word {
+  width: calc(52 * var(--pt));
+  color: #333;
+}
+.cells-word {
+  margin-left: calc(12 * var(--pt));
+  font-size: calc(8.5 * var(--pt));
+  font-style: italic;
+  color: #555;
+}
+.quiz-paper button.cells {
+  display: flex;
+  gap: calc(4 * var(--pt));
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 0;
+}
+.cells span {
+  width: calc(24 * var(--pt));
+  height: calc(34 * var(--pt));
+  border: 1px solid #000;
+  color: #1d6b3a;
+  font:
+    600 calc(18 * var(--pt))/1.75 system-ui,
+    sans-serif;
+}
+.cells:hover span {
+  background: var(--wash);
+}
+/* What changes from paper to paper: the number this paper has, on a tint that takes no room. */
+.value {
+  background: #ffe7a6;
+  border-radius: 2px;
+  cursor: default;
+}
+.value.lost {
+  background: #f6c8c3;
+}
+.value.ProseMirror-selectednode {
+  outline: 2px solid var(--accent);
+}
+.refused {
+  border: 1px dashed var(--wait);
+  background: var(--wait-wash);
+  color: var(--wait);
+  padding: 6px 10px;
+  font:
+    14px/1.5 system-ui,
+    sans-serif;
+}
+.refused button {
+  padding: 2px 8px;
+}
+.refused pre {
+  margin: 6px 0 0;
+  color: #000;
+  font:
+    13px/1.5 'Paper code',
+    monospace;
+  white-space: pre-wrap;
+}
+.turn {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font:
+    12px/1.4 system-ui,
+    sans-serif;
+  color: var(--dim);
+}
+.turn::before,
+.turn::after {
+  content: '';
+  flex: 1;
+  border-top: 1px dashed var(--edge);
+}
+:is([data-prompt], .option > div, .ProseMirror > p:only-child):has(
+    > br.ProseMirror-trailingBreak:only-child
+  )::before {
+  float: left;
+  height: 0;
+  color: #767676;
+  pointer-events: none;
+  content: 'A choice';
+}
+[data-prompt]:has(> br.ProseMirror-trailingBreak:only-child)::before {
+  content: 'Write the question' !important;
+}
+.ProseMirror > p:only-child:has(> br:only-child)::before {
+  content: 'Write here, or add a question' !important;
+}
+.ProseMirror-selectednode {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.ProseMirror-hideselection *::selection {
+  background: transparent;
+}
+.ProseMirror-separator {
+  display: inline !important;
+  border: 0 !important;
+  margin: 0 !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+.ProseMirror-gapcursor {
+  display: none;
+  position: absolute;
+  pointer-events: none;
+}
+.ProseMirror-gapcursor::after {
+  content: '';
+  display: block;
+  position: absolute;
+  top: -4px;
+  width: 40px;
+  border-top: 2px solid #000;
+}
+.ProseMirror-focused .ProseMirror-gapcursor {
+  display: block;
+}

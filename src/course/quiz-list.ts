@@ -57,7 +57,7 @@ async function whatPrintingMade(data: string, code: string) {
   return made
 }
 
-interface ListedQuiz {
+export interface ListedQuiz {
   slug: string
   title: string
   randomized?: boolean
@@ -124,3 +124,5 @@ export async function quizForEditor(data: string, slug: string) {
   const title = titleIn(files.meta) ?? slug
   return { slug, title, ...files, state: fingerprintOf(files), ...made }
 }
+
+export type QuizForEditor = Awaited<ReturnType<typeof quizForEditor>>

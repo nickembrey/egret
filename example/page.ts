@@ -5,10 +5,10 @@ import { fs } from 'memfs'
 import { GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { HERE, OURS, type Looking, type Question, type Reply } from './asked'
 import { PACKAGES } from './stand-ins'
+import { FONT_FILES } from '../src/paper/fonts'
 import { answerOrRefusal, tooLarge } from '../src/web/http'
 import { answerRequest } from '../src/web/routes'
 
-declare const FONTS: string[]
 const DATA = '/example'
 const run = crypto.randomUUID()
 GlobalWorkerOptions.workerSrc = `${PACKAGES}/pdfjs-dist/legacy/build/pdf.worker.min.mjs`
@@ -35,7 +35,7 @@ async function fill(): Promise<void> {
     }
   }
   await Promise.all([
-    ...FONTS.map(font => file(`${PACKAGES}/dejavu-fonts-ttf/ttf/${font}`)),
+    ...Object.values(FONT_FILES).map(font => file(`${PACKAGES}/dejavu-fonts-ttf/ttf/${font}`)),
     file('/models/digit-reader.bin'),
     sample(),
   ])
@@ -122,7 +122,8 @@ try {
     await steered
   }
   await Promise.all([taken(), fill()])
-  document.body.append(Object.assign(document.createElement('script'), { src: '/egret-page.js' }))
+  const script = document.createElement('script')
+  document.body.append(Object.assign(script, { type: 'module', src: '/egret-page.js' }))
 } catch (error) {
   console.error(error)
   app.replaceChildren(

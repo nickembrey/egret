@@ -2,7 +2,7 @@
   "entry": [
     "src/egret.ts",
     "src/program.ts",
-    "ui/designer/designer.ts",
+    "ui/page.ts",
     "example/*.ts",
     "tests/*.test.ts",
     "*.mjs"

@@ -6,7 +6,8 @@ import { refuse } from '../shared/errors'
 import { makeNewFolder, unusedName, fileNameFrom, writeWhole, exists } from '../storage/data-folder'
 import { coursePath } from '../storage/paths'
 import { DOWNLOAD, contentTypeOf } from './content-types'
-import { classesOf, itemsOf, loadCourse, newId, writeCourse } from './outline'
+import { loadCourse, newId, writeCourse } from './outline'
+import { classesOf, itemsOf } from './parts'
 import type { Course, CourseClass, Item } from './schema'
 
 /** A thing of a class that is kept in `course/`. */

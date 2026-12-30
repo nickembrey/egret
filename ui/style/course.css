@@ -1,0 +1,237 @@
+/* The course's screens, with the outline beside them. */
+
+/* The course: its outline at the left, a class at the right. The editor of a quiz has what belongs to the paper at the right instead. */
+main.wide {
+  max-width: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 290px minmax(0, 1fr);
+  min-height: calc(100vh - 63px);
+}
+main.two {
+  grid-template-columns: minmax(0, 1fr) 372px;
+}
+aside {
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+  padding: 20px 16px;
+}
+aside h2 {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+aside input[type='text'] {
+  width: 100%;
+}
+.inner > input {
+  margin: 10px 0;
+}
+.menu {
+  display: none;
+  width: 100%;
+  text-align: left;
+}
+.body {
+  padding: 22px 34px 80px;
+  max-width: 980px;
+  min-width: 0;
+}
+.about {
+  max-width: 44em;
+}
+.unit {
+  display: flex;
+  align-items: center;
+  margin-top: 12px;
+  border-radius: 8px;
+  font-weight: 650;
+  font-size: 15px;
+}
+.unit a {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 4px;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.unit a:hover,
+.hit:hover span {
+  text-decoration: underline;
+}
+button.fold {
+  border: 0;
+  background: none;
+  width: 26px;
+  padding: 2px 0;
+  color: var(--dim);
+}
+.class {
+  display: flex;
+  gap: 6px;
+  padding: 7px 10px;
+  margin-left: 12px;
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.class i {
+  flex: none;
+  width: 22px;
+  font-style: normal;
+  color: var(--dim);
+}
+.class.all {
+  margin-left: 0;
+}
+.class:hover,
+.unit.on,
+.class.on {
+  background: var(--wash);
+}
+.class.on {
+  font-weight: 600;
+}
+.hit {
+  display: block;
+  padding: 7px 10px;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.hit small,
+.what small {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--dim);
+}
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin: 14px 0;
+  padding: 12px 18px;
+}
+.card h2 {
+  font-size: 16px;
+}
+.card.open {
+  border: 2px solid var(--accent);
+}
+.over {
+  outline: 2px dashed var(--accent);
+  outline-offset: -2px;
+  border-radius: 12px;
+}
+body.dragging [data-drop] {
+  border-style: dashed;
+  border-color: var(--accent);
+}
+.thing {
+  display: flex;
+  gap: 8px 14px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  margin-top: 6px;
+}
+.card > .thing:first-child {
+  border-top: 0;
+  margin-top: 0;
+}
+.thing .under,
+.thing > .error {
+  flex-basis: 100%;
+}
+.under,
+.adding {
+  padding: 6px 0;
+}
+.kind {
+  flex: none;
+  min-width: 58px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 650;
+  background: var(--wash);
+  border-radius: 6px;
+  padding: 3px 6px;
+  color: var(--dim);
+}
+.what {
+  flex: 1 1 14em;
+  min-width: 0;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.what a {
+  color: inherit;
+}
+.what ul {
+  margin: 6px 0;
+  padding-left: 20px;
+  font-weight: 400;
+  font-size: 14px;
+}
+button.dots {
+  border-color: transparent;
+  background: none;
+  padding: 6px 8px;
+}
+.grip {
+  cursor: grab;
+  color: var(--dim);
+}
+.fields > label {
+  display: block;
+  margin: 10px 0;
+  font-size: 14px;
+  color: var(--dim);
+}
+.fields label input[type='text'],
+.fields textarea {
+  color: var(--ink);
+  font-size: 16px;
+}
+.fields > label input[type='text'],
+textarea {
+  display: block;
+  width: 100%;
+}
+.fields .row label {
+  font-size: 14px;
+  color: var(--dim);
+}
+.fields .row label input[type='text'] {
+  margin-left: 6px;
+}
+textarea {
+  padding: 8px 10px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--ground);
+  resize: vertical;
+  field-sizing: content;
+  max-height: 460px;
+}
+textarea.list {
+  min-height: 260px;
+}
+.fields textarea.code {
+  font:
+    14px/1.5 ui-monospace,
+    Menlo,
+    monospace;
+  white-space: pre;
+  overflow-x: auto;
+}
+.note {
+  background: var(--wait-wash);
+  color: var(--wait);
+  border-radius: 8px;
+  padding: 8px 14px;
+  overflow-wrap: anywhere;
+}

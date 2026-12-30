@@ -174,11 +174,11 @@ test("the page answers this computer only as itself: another site's request, or 
       [await named(`localhost:${port}`), await named(`127.0.0.1:${port}`)],
       [200, 200],
     )
-    // The page asks for its designer and the paper's fonts as any page asks for its parts, with no
+    // The page asks for its script and the paper's fonts as any page asks for its parts, with no
     // header: they tell nothing of the course.
     const parts = await Promise.all(
       [
-        'designer.js',
+        'page.js',
         'packages/dejavu-fonts-ttf/ttf/DejaVuSans.ttf',
         'packages/dejavu-fonts-ttf/ttf/DejaVuSerif.ttf',
         'packages/dejavu-fonts-ttf/ttf/..%2f..%2fpackage.json',
@@ -196,7 +196,7 @@ test("the page answers this computer only as itself: another site's request, or 
       parts.slice(2).every(part => part.status >= 400),
       parts.map(part => part.status).join(),
     )
-    assert.match(await parts[0]!.text(), /export\s*\{[^}]*designer/)
+    assert.match(await parts[0]!.text(), /Version and updates/)
     // Every answer, a refusal too, tells the browser not to keep it, not to guess its type, and not
     // to give it to another site's page or frame.
     assert.equal(address, `http://${hostsOn(port)[0]}/`)
