@@ -1,4 +1,5 @@
-/** Makes a quiz of its three files, and refuses one that no paper can be made of. */
+/** Makes a quiz of its three files, and refuses one that Praxis would refuse or that has a question
+ * Egret cannot grade. */
 import { type WrittenQuizValues, writtenQuizValuesSchema } from '../praxis/written-quiz-values.js'
 import type { QuizSource } from './quiz'
 import { materializeSmallest } from './values'
@@ -52,8 +53,8 @@ export function parseQuiz(
   const title = typeof meta.title === 'string' ? meta.title.trim() : slug
   checkTitle(title, values)
   const source = { slug, title, lesson, values, meta: metaJson }
-  // Compiling and materializing one draw checks the quiz exactly as Praxis would;
-  // `loadQuiz` goes on to lay a paper out.
+  // Working out one paper checks the quiz exactly as Praxis would. Whether it can be printed is
+  // known only when a paper is laid out.
   materializeSmallest(source)
   return source
 }

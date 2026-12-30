@@ -1,7 +1,7 @@
 /** Takes in a scanned file: reads its pages, and records what they say in their printings' results.
  */
 import { writeFile } from 'node:fs/promises'
-import { changeResults, cropName, NAME_CROP, recordOf, type Results } from '../grades/results'
+import { changeResults, recordOf, type Results } from '../grades/results'
 import { PAGE } from '../paper/measurements'
 import type { HistoryEvent } from '../printing/history'
 import {
@@ -14,7 +14,7 @@ import {
 import { isNotThere, messageOf } from '../shared/errors'
 import { inTurn } from '../shared/queue'
 import { safePath } from '../storage/data-folder'
-import { picturePath, scanPath } from '../storage/paths'
+import { cropName, NAME_CROP, picturePath, scanPath } from '../storage/paths'
 import { locatePage, NoPageCode } from './find-page'
 import { inkLevel, traceLevel } from './ink'
 import { findMarks, longestSide } from './marks'

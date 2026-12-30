@@ -1,8 +1,13 @@
-/** The printed boxes a question is answered in. */
+/** The boxes that a question is answered in by a tick. */
 import type { PaperQuestion } from './quiz'
 
 /** A true-false question's two tick boxes, in the order they are printed and read. */
 const TRUE_FALSE = ['True', 'False']
+
+/** Whether a question is answered by ticking a printed box, and not by writing a number. */
+export const hasTickBoxes = (
+  question: PaperQuestion,
+): question is Exclude<PaperQuestion, { kind: 'numeric' }> => question.kind !== 'numeric'
 
 /** The words beside each of a question's tick boxes; a number has none. */
 export function choicesOf(question: PaperQuestion): string[] {

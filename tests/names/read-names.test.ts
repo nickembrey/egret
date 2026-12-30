@@ -3,7 +3,7 @@ import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
 import { saveCorrections } from '../../src/grades/corrections'
-import { loadResults, NAME_CROP } from '../../src/grades/results'
+import { loadResults } from '../../src/grades/results'
 import { readNames } from '../../src/names/read-names'
 import { nameSuggestions } from '../../src/names/suggestions'
 import { readScan } from '../../src/scan/read-scan'
@@ -19,6 +19,7 @@ import {
 } from '../support/names'
 import { historyOf, print, printingFolder } from '../support/printings'
 import { pictureOfPage } from '../support/scans'
+import { NAME_CROP } from '../../src/storage/paths'
 
 // In most of these tests a stand-in takes the place of the model: what matters is what is done
 // with what it reads.

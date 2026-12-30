@@ -3,7 +3,7 @@ import QRCode from 'qrcode'
 import type { PaperContent } from './content'
 import { type Doc, drawBox, drawText } from './drawing'
 import { requirePrintable } from './fonts'
-import { LEFT, MARK_SIZE, MARKS, NAME_BOX, QR, TEXT_WIDTH } from './measurements'
+import { LEFT, CORNER_MARK_SIZE, CORNER_MARKS, NAME_BOX, QR, TEXT_WIDTH } from './measurements'
 
 /** The room for a title beside the page's code. */
 const TITLE_WIDTH = 430
@@ -30,7 +30,7 @@ export function drawPageFrame(doc: Doc, paper: PaperContent, page: number, pages
 
 function drawMarks(doc: Doc): void {
   doc.fillColor('#000')
-  for (const [x, y] of MARKS) doc.rect(x, y, MARK_SIZE, MARK_SIZE).fill('#000')
+  for (const [x, y] of CORNER_MARKS) doc.rect(x, y, CORNER_MARK_SIZE, CORNER_MARK_SIZE).fill('#000')
 }
 
 /** Each module is drawn a little too wide, so that no white line shows between two of them. */

@@ -22,8 +22,9 @@ const GUARDS = {
 
 /** Egret as a page on this computer only. It listens on 127.0.0.1 alone, so no other computer can
  * reach it, and has no accounts: anyone using this computer can open the page while Egret runs. A
- * page of some other site, open in a browser here, cannot use it (`requireOwnPage`), and every
- * answer tells the browser not to show it in another site's frame nor hand it to another site's
+ * page of some other site, open in a browser here, cannot use it: a request must name this address
+ * as its host and come from this run's own page (`requireOwnPage`), and every answer tells the
+ * browser not to show it in another site's frame nor hand it to another site's
  * page as a picture or script. Port 0 takes any free port. */
 export async function serve(
   data: string,
@@ -39,6 +40,7 @@ export async function serve(
   let hosts: string[] = []
 
   const answer = async (request: IncomingMessage): Promise<PageAnswer> => {
+    // A site reached under a name of its own that leads here does not name this address.
     if (!hosts.includes(request.headers.host ?? '')) {
       refuse('open Egret at the address it showed when it started', 403)
     }
@@ -72,8 +74,7 @@ async function pageFile(path: string, script: Buffer): Promise<PageAnswer | null
   return file === null ? null : { type: 'font/ttf', body: await readFile(file) }
 }
 
-/** Refuses what does not come from this run's own page. A request must name this address as its
- * host, which a site reached under another name does not. Any request but a GET must carry a header
+/** Refuses what does not come from this run's own page. Any request but a GET must carry a header
  * that a browser lets only this page's own scripts set. And all but the page and its files names
  * this run of Egret, in that header or, for a link the page shows, in its address: a page opened on
  * an earlier run, perhaps on another data folder, shows what this run does not hold. */

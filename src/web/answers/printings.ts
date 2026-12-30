@@ -4,14 +4,21 @@ import { join } from 'node:path'
 import { saveCorrections } from '../../grades/corrections'
 import { gradePrinting } from '../../grades/grade-paper'
 import { gradesFile } from '../../grades/grades-file'
-import { cropName, loadResults, NAME_CROP } from '../../grades/results'
+import { loadResults } from '../../grades/results'
 import { createPrinting } from '../../printing/create'
 import { loadPrinting, paperOf } from '../../printing/record'
 import { loadQuiz } from '../../quiz/files'
 import { SLUG } from '../../quiz/parse'
 import { refuse } from '../../shared/errors'
 import { exists } from '../../storage/data-folder'
-import { picturePath, PRINTING_FILES, printingPath, quizPath } from '../../storage/paths'
+import {
+  cropName,
+  NAME_CROP,
+  picturePath,
+  PRINTING_FILES,
+  printingPath,
+  quizPath,
+} from '../../storage/paths'
 import { type Asked, sentObject } from '../asked'
 import { answerChange } from '../change'
 import { answerJson } from '../http'

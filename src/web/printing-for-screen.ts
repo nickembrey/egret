@@ -1,6 +1,6 @@
 /** A printing as its screens show it. */
 import { gradePrinting, type PaperGrade } from '../grades/grade-paper'
-import { cropName, loadResults, NAME_CROP, type PaperRecord } from '../grades/results'
+import { loadResults, type PaperRecord } from '../grades/results'
 import { loadRoster } from '../names/roster'
 import { nameSuggestions } from '../names/suggestions'
 import type { Box } from '../paper/measurements'
@@ -14,7 +14,7 @@ import {
 import { messageOf, refuse } from '../shared/errors'
 import { fingerprintOf } from '../shared/fingerprint'
 import { exists } from '../storage/data-folder'
-import { PRINTING_FILES, printingPath } from '../storage/paths'
+import { cropName, NAME_CROP, PRINTING_FILES, printingPath } from '../storage/paths'
 
 /** Each printing's progress, newest first. A printing's folder that has no record in it is one
  * being made at this moment, or one that was never made, and is not listed. */

@@ -1,11 +1,11 @@
 /** Grades one answer of a paper. */
 import { gradeSubmission } from '../praxis/lesson.js'
 import type { ComposedPaper } from '../printing/compose'
-import { rightChoice } from '../quiz/choices'
+import { hasTickBoxes, rightChoice } from '../quiz/choices'
 import { type PaperQuestion, pointsOf } from '../quiz/quiz'
-import { MATCH, SEEN, SURE } from '../scan/digits'
 import type { Reading } from '../scan/reading'
 import type { AnswerRecord } from './results'
+import { MATCH, SEEN, SURE } from './sureness'
 
 /** correct, wrong and blank are grades. check is a reading the reader was not
  * sure of, which has no grade until the instructor says what is written.
@@ -69,14 +69,14 @@ export function gradeAnswer(
 /** What a number's cells hold goes to Praxis's grader as it is, which reads the number it begins
  * with. More than one box ticked, which Praxis cannot have, is graded as wrong. */
 function isGradedRight(question: PaperQuestion, text: string): boolean {
-  if (question.kind !== 'numeric' && text.includes(',')) return false
+  if (hasTickBoxes(question) && text.includes(',')) return false
   const answer = question.kind === 'true-false' ? String(text === '0') : text
   const graded = gradeSubmission([question], { [question.id]: answer })
   return graded.perQuestion[question.id] === true
 }
 
 function expectedAnswer(question: PaperQuestion, options: string[]): string {
-  if (question.kind !== 'numeric') return options[rightChoice(question)!]!
+  if (hasTickBoxes(question)) return options[rightChoice(question)!]!
   const { answer, tolerance } = question
   return String(answer) + (tolerance ? ` (within ${tolerance})` : '')
 }

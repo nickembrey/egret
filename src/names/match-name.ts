@@ -33,39 +33,50 @@ function nameWords(name: string): string[] {
 
 /** The fewest letters wrong, missing or too many when `read` is taken as some of a student's words,
  * in any order and run together: words the student left out count for nothing, so "Ana Diaz" is
- * none away from "Ana Maria Diaz". */
+ * none away from "Ana Maria Diaz". Every choice of the words is tried, each made of a smaller
+ * choice with one more word after it. */
 function lettersOff(read: string[], name: string): number {
-  // A line of more than ten words is no name; what is past the tenth is taken as one word, so that
-  // the time stays small.
-  const all = nameWords(name)
-  const words = [...all.slice(0, 9), ...(all.length > 9 ? [all.slice(9).join('')] : [])].map(
-    word => [...word],
+  const words = wordsToTry(name)
+  // A choice of words is a number with a bit for each word. Its row says how many letters are off
+  // when its words stand for the first 0, 1, 2… letters read.
+  const rows = Array.from({ length: 1 << words.length }, () =>
+    Array<number>(read.length + 1).fill(Infinity),
   )
-  // For each choice of words, the fewest letters off when they are laid over the first 0, 1, 2…
-  // letters read.
-  const over: number[][] = Array.from({ length: 1 << words.length }, () =>
-    read.map(() => Infinity).concat(Infinity),
-  )
-  over[0] = [...read.map((_, at) => at), read.length]
-  for (let used = 0; used < over.length; used++) {
+  rows[0] = [...read.keys(), read.length]
+  for (const choice of rows.keys()) {
     for (const [at, word] of words.entries()) {
-      if (used & (1 << at)) continue
-      let row = over[used]!
-      for (const letter of word) {
-        const next = [row[0]! + 1]
-        for (const [place, one] of read.entries()) {
-          next.push(
-            Math.min(next[place]! + 1, row[place + 1]! + 1, row[place]! + (one === letter ? 0 : 1)),
-          )
-        }
-        row = next
-      }
-      over[used | (1 << at)] = over[used | (1 << at)]!.map((least, place) =>
-        Math.min(least, row[place]!),
-      )
+      const longer = choice | (1 << at)
+      if (longer === choice) continue
+      const row = rowWithWord(rows[choice]!, word, read)
+      rows[longer] = rows[longer]!.map((least, count) => Math.min(least, row[count]!))
     }
   }
-  return Math.min(...over.slice(1).map(row => row[read.length]!))
+  return Math.min(...rows.slice(1).map(row => row.at(-1)!))
+}
+
+/** A student's words, as letters. A line of more than ten words is no name: what is past the ninth
+ * is taken as one word, so that the time stays small. */
+function wordsToTry(name: string): string[][] {
+  const words = nameWords(name)
+  const kept = words.length > 10 ? [...words.slice(0, 9), words.slice(9).join('')] : words
+  return kept.map(word => [...word])
+}
+
+/** The row of some words once one more is put after them, a letter at a time: the usual way to
+ * count the letters by which two texts differ. */
+function rowWithWord(row: number[], word: string[], read: string[]): number[] {
+  let before = row
+  for (const letter of word) {
+    const after = [before[0]! + 1]
+    for (const [place, written] of read.entries()) {
+      const same = before[place]! + (written === letter ? 0 : 1)
+      const missing = before[place + 1]! + 1
+      const tooMany = after[place]! + 1
+      after.push(Math.min(same, missing, tooMany))
+    }
+    before = after
+  }
+  return before
 }
 
 /** The student on the list that a name read from a paper is taken to be, or null when no one

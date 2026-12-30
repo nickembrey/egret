@@ -2,7 +2,7 @@
 import type { Rect } from '../paper/measurements'
 import { digitImage } from './digit-image'
 import { readDigit } from './digits'
-import { faintLevel, findInk, traceLevel } from './ink'
+import { faintLevel, findInk, LEAST_UNREAD, traceLevel } from './ink'
 import {
   type Bounds,
   boundsOf,
@@ -137,7 +137,8 @@ function readAsDigit(crop: Gray, marks: Mark[], { width, height }: Bounds): Read
     text: String(digit),
     clear: whole && single && shapedAsDigit && !marksFarApart(marks, crop.width),
     confidence,
-    // Kept to six places: enough to compare with SEEN, small enough to store with every box.
+    // Kept to six places: enough to compare with SEEN
+    // (`src/grades/sureness.ts`), small enough to store with every box.
     seen: seen.map(chance => Math.round(chance * 1e6) / 1e6),
   }
 }
@@ -149,10 +150,10 @@ const LINE_REACH = 0.85
 const BLUR_REACH = 1.1
 
 /** Whether a mark any part of which lies outside every cell's inside is in the row, apart from the
- * printed lines. Such a mark of two samples or more across, about half a point and measured whole,
- * is writing the cells did not read alone: a point beside or against a line, a stroke in a cell's
- * margin, a point lying across the edge of a cell's read part, or a digit that reaches into the
- * margin (a mark that is small, or close to a printed line, can go unseen). */
+ * printed lines. Such a mark of LEAST_UNREAD samples or more across, measured whole, is writing the
+ * cells did not read alone: a point beside or against a line, a stroke in a cell's margin, a point
+ * lying across the edge of a cell's read part, or a digit that reaches into the margin (a mark that
+ * is small, or close to a printed line, can go unseen). */
 function hasWritingOutside(
   page: Gray,
   project: Projection,
@@ -178,7 +179,7 @@ function hasWritingOutside(
   })
   const isRead = (index: number) => insides.some(inside => isInside(placeOf(index), inside))
   return findMarks({ ...picture, data: isWriting }, value => value === 1).some(
-    mark => longestSide(mark) >= 2 && !mark.pixels.every(isRead),
+    mark => longestSide(mark) >= LEAST_UNREAD && !mark.pixels.every(isRead),
   )
 }
 

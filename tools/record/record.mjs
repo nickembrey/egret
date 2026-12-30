@@ -3,11 +3,12 @@
  *   node tools/record/record.mjs <a built Egret> <a new folder> [commands] [course] [papers]
  *
  * It runs every command, and asks the page's server everything the page can ask, on a made-up
- * course. The new folder gets a note of each answer in `notes`, and the data folder as it is at the
+ * course: all but fetching another version of Egret and going back to one, which `tests/update`
+ * try. The new folder gets a note of each answer in `notes`, and the data folder as it is at the
  * end in `data`. Recorded twice, the same Egret gives the same two folders, so whatever `diff -r`
  * finds between the recordings of two versions is a change in what Egret does. Record both on the
  * same kind of computer: the last digits of a reading's confidence may differ from one to another.
- */
+ * / */
 import { cp, mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'

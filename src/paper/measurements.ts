@@ -4,9 +4,9 @@
 export const PAGE = { width: 612, height: 792 } as const
 
 /** Four solid squares, one per corner, that a scan is straightened by. */
-export const MARK_SIZE = 12
+export const CORNER_MARK_SIZE = 12
 
-export const MARKS: ReadonlyArray<readonly [number, number]> = [
+export const CORNER_MARKS: ReadonlyArray<readonly [number, number]> = [
   [27, 27],
   [573, 27],
   [27, 753],
@@ -41,8 +41,9 @@ export const CELL_GAP = 4
 
 export type Rect = [x: number, y: number, width: number, height: number]
 
-/** Where on a paper something is written by hand. `option` numbers a tick box, or a number's cell
- * from the left. */
+/** A printed outline in which something is written by hand: the line for a name, one cell of a
+ * number, or one tick box. A question has as many boxes as it has cells or choices, all under its
+ * `key`, and `option` numbers them, from the left or from the top. */
 export interface Box {
   page: number
   key: string

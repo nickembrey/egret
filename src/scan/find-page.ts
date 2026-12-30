@@ -1,6 +1,6 @@
 /** Finds which page of which paper a scan is of, and how it lies. */
 import QRCode from 'qrcode'
-import { MARK_SIZE, MARKS, QR } from '../paper/measurements'
+import { CORNER_MARK_SIZE, CORNER_MARKS, QR } from '../paper/measurements'
 import { type CodeSquares, findCode } from './find-code'
 import { findMarks, type Mark } from './marks'
 import type { ScanPage } from './open-scan'
@@ -38,9 +38,9 @@ export function locatePage(scan: ScanPage): LocatedPage {
   const rough = affineFrom(printed, code.squares)
   const pixelsPerPoint =
     distance(code.squares[0], code.squares[1]) / distance(printed[0], printed[1])
-  const project = mapFromCorners(rough, findSquares(scan.gray, MARK_SIZE * pixelsPerPoint))
+  const project = mapFromCorners(rough, findSquares(scan.gray, CORNER_MARK_SIZE * pixelsPerPoint))
   requireAgreement(project, printed, code.squares, pixelsPerPoint)
-  return { ...pageCode, marksFound: MARKS.length, project }
+  return { ...pageCode, marksFound: CORNER_MARKS.length, project }
 }
 
 function parsePageCode(text: string): PageCode {
@@ -129,7 +129,10 @@ const CORNER_REACH = 0.12
 /** The map from the four corner marks, each taken as the square nearest where the rough map puts
  * it. */
 function mapFromCorners(rough: Projection, squares: Point[]): Projection {
-  const corners = MARKS.map(([x, y]): Point => [x + MARK_SIZE / 2, y + MARK_SIZE / 2])
+  const corners = CORNER_MARKS.map(([x, y]): Point => [
+    x + CORNER_MARK_SIZE / 2,
+    y + CORNER_MARK_SIZE / 2,
+  ])
   const expected = corners.map(rough)
   const reach = CORNER_REACH * distance(expected[0]!, expected[3]!)
   const free = new Set(squares)

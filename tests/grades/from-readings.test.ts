@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { couldBeRight } from '../../src/grades/grade-answer'
-import { MATCH, SURE } from '../../src/scan/digits'
+import { MATCH, SURE } from '../../src/grades/sureness'
 import type { Reading } from '../../src/scan/reading'
 import { sampleData } from '../support/data'
 import { chances, gradeOf, gradesLines, setReadings, statuses } from '../support/grading'

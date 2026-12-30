@@ -1,6 +1,6 @@
 /** What was read in an answer box. `confidence` is that of the least certain
- * digit, 0 to 1; a number is sure when it reaches SURE
- * (digits.ts). */
+ * digit, 0 to 1; how much is enough to grade it is said in
+ * `src/grades/sureness.ts`. */
 export interface Reading {
   state: 'read' | 'blank' | 'unclear'
   text: string

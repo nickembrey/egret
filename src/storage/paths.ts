@@ -44,3 +44,14 @@ export const printedQuizPath = (code: string, slug: string, ...inside: string[])
 /** A picture of one box of a paper, cut from its scan. */
 export const picturePath = (code: string, paper: number, picture: string) =>
   printingPath(code, 'crops', String(paper), picture)
+
+/** The file a question's picture is kept in. Each character other than a small letter, a digit, a
+ * dot or a dash is written as its number between tildes, so two keys never share a file, on a disk
+ * that does not tell capitals from small letters either. */
+export const cropName = (key: string) =>
+  `q-${[...key].map(character => (/[a-z0-9.-]/.test(character) ? character : `~${character.codePointAt(0)!.toString(16)}~`)).join('')}.png`
+
+/** The file the name box's picture is kept in, as last scanned, for the instructor to look at. The
+ * name reader does not read it: it reads the name box from the kept scan the paper's record names
+ * (`nameBoxPictures`). */
+export const NAME_CROP = 'name.png'

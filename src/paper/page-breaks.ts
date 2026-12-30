@@ -25,7 +25,9 @@ export const countPdfPages = (layout: PaperLayout, duplex: boolean) =>
 /** Nothing leaves space above it at the top of a page. */
 export const spaceAbove = (y: number, step: Measured): number => (y === TOP ? 0 : step.before)
 
-/** Deals a paper's steps out onto pages. */
+/** Deals a paper's steps out onto pages. A step begins a new page when it does not fit on this one
+ * together with what must stay with it: under a heading, the start of what follows, or its whole
+ * section when a page can hold that. */
 export function layOutPages<Step extends Measured>(steps: Step[]): Step[][] {
   const pages: Step[][] = [[]]
   let y = TOP
@@ -43,7 +45,10 @@ export function layOutPages<Step extends Measured>(steps: Step[]): Step[][] {
 
 /** The room a step must find below it to stand on a page. Headings one straight after another go
  * together with what the last of them keeps. Whether they need a new page is decided once, at the
- * first of them; one that follows a heading never starts a page of its own. */
+ * first of them; one that follows a heading never starts a page of its own.
+ *
+ * So where "Part 2" and "Loops" stand straight above five questions, "Part 2" needs room for both
+ * headings and all five; if that is more than a page, for both headings and the first question. */
 function roomNeeded(steps: Measured[], index: number): number {
   if (steps[index]!.opensSection && steps[index - 1]?.opensSection) return 0
   let room = 0

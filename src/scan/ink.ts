@@ -13,8 +13,13 @@ const FAINT_INK = 0.88
  * than this is not seen at all (a faint mark can go unseen). */
 const TRACE_OF_INK = 0.92
 
-/** Fewer samples than this are a speck: a point is three samples each way. */
+/** A mark of fewer samples than this is a speck, too small to be a character: a point is three
+ * samples each way. */
 const LEAST_WRITING = 9
+
+/** A speck is not read, but it is not passed over either: one this many samples across, about half
+ * a point, makes the number wait for the instructor. Only a smaller one is taken for dust. */
+export const LEAST_UNREAD = 2
 
 /** The brightness most of an image has, which is its paper's. */
 function paperBrightness(image: Gray): number {
@@ -34,8 +39,9 @@ export const traceLevel = (level: number): number => (level * TRACE_OF_INK) / CL
 /** The brightness up to which a stroke is followed, on a page whose ink level is `level`. */
 export const faintLevel = (level: number): number => (level * FAINT_INK) / CLEARLY_INK
 
-/** The marks in the cut-out of a cell, left to right, at a level set by the writing's own darkness,
- * without specks. `missed` says that some trace darker than paper was left out of them; `edge` that
+/** The marks in the cut-out of a cell that are large enough to be read, left to right, at a level
+ * set by the writing's own darkness. `missed` says that something else in the cell may be writing,
+ * be it a speck (see LEAST_UNREAD) or a paler stretch of a stroke; `edge` that
  * a thin line against a side, the top or the bottom was, which may be writing. `level` is the
  * page's ink level.
  *
@@ -100,8 +106,8 @@ const SOFT_EDGE = 2
 
 /** Whether some mark, down to the faintest seen, is not in what was read. A mark not touching what
  * was read, however close, was not read. A mark touching it may be its soft edge; ink of it further
- * out than that is a pale stretch of the stroke that the reading left out. Either counts from half
- * a point across, two samples. */
+ * out than that is a pale stretch of the stroke that the reading left out. Either counts
+ * from LEAST_UNREAD samples across. */
 function hasUnreadInk(crop: Gray, read: Mark[], trace: number): boolean {
   const taken = new Uint8Array(crop.width * crop.height)
   for (const mark of read) for (const index of mark.pixels) taken[index] = 1
@@ -114,7 +120,7 @@ function hasUnreadInk(crop: Gray, read: Mark[], trace: number): boolean {
       for (const index of mark.pixels) if (!near[index]) beyond[index] = 1
       return findMarks({ ...crop, data: beyond }, value => value === 1)
     })
-    .some(mark => longestSide(mark) >= 2)
+    .some(mark => longestSide(mark) >= LEAST_UNREAD)
 }
 
 /** A shape with one more sample on every side, the corners included. */

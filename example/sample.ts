@@ -4,6 +4,7 @@ import { GlobalFonts } from '@napi-rs/canvas'
 import { cp, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { QUIZ_FILES, quizPath } from '../src/storage/paths'
 import { makeCourse } from './sample-course'
 import { HANDWRITING, makeScannedPapers } from './sample-papers'
 
@@ -17,9 +18,9 @@ export async function sample(quiz: string, font: string): Promise<Record<string,
   GlobalFonts.registerFromPath(font, HANDWRITING)
   const data = await mkdtemp(join(tmpdir(), 'egret-example-'))
   try {
-    const folder = join(data, 'quizzes', 'sample-quiz')
+    const folder = join(data, ...quizPath('sample-quiz'))
     await cp(quiz, folder, { recursive: true })
-    await writeFile(join(folder, 'meta.json'), JSON.stringify({ title: TITLE }))
+    await writeFile(join(folder, QUIZ_FILES.meta), JSON.stringify({ title: TITLE }))
     await makeCourse(data)
     await makeScannedPapers(data, TITLE)
     return await filesIn(data)

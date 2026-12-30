@@ -7,6 +7,7 @@ const FOLDERS = [
   'storage',
   'praxis',
   'quiz',
+  'quiz/editor',
   'paper',
   'printing',
   'scan',
@@ -24,7 +25,11 @@ const only = (files, group, message) => ({
 const folderOrder = FOLDERS.map((folder, place) =>
   only(
     [`src/${folder}/**`],
-    [...FOLDERS.slice(place + 1).map(later => `**/${later}/*`), '**/program', '**/egret'],
+    [
+      ...FOLDERS.slice(place + 1).map(later => `**/${later.split('/').at(-1)}/*`),
+      '**/program',
+      '**/egret',
+    ],
     `src/${folder} may use only the folders before it in FOLDERS (tools/eslint.config.mjs)`,
   ),
 )

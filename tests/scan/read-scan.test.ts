@@ -3,11 +3,12 @@ import { readdir, readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
 import { loadImage } from '@napi-rs/canvas'
-import { cropName, loadResults, NAME_CROP } from '../../src/grades/results'
+import { loadResults } from '../../src/grades/results'
 import type { Printing } from '../../src/printing/record'
 import { sampleData } from '../support/data'
 import { historyOf, print, printedPapers, printingFolder } from '../support/printings'
 import { readPrinted } from '../support/scans'
+import { cropName, NAME_CROP } from '../../src/storage/paths'
 
 /** Two unmarked papers of the sample, of two pages each, scanned as one file. */
 async function twoPapersRead() {

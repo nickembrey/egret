@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
-import { loadResults, NAME_CROP } from '../../src/grades/results'
+import { loadResults } from '../../src/grades/results'
 import { readNames } from '../../src/names/read-names'
 import { nameSuggestions } from '../../src/names/suggestions'
 import { nameBoxOf, type Printing } from '../../src/printing/record'
@@ -13,6 +13,7 @@ import { sampleData } from '../support/data'
 import { frontsScanned, outcome, reads } from '../support/names'
 import { historyOf, print, printingFolder } from '../support/printings'
 import { pictureOfPage } from '../support/scans'
+import { NAME_CROP } from '../../src/storage/paths'
 
 // A name is read from the scan that was kept, and is known to be that scan's.
 

@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import test from 'node:test'
 import { createCanvas, loadImage } from '@napi-rs/canvas'
-import { cropName } from '../../src/grades/results'
 import { composePaper } from '../../src/printing/compose'
 import { loadPrinting } from '../../src/printing/record'
 import { addQuiz, sampleData } from '../support/data'
@@ -10,6 +9,7 @@ import { gradeOf } from '../support/grading'
 import { lesson, trueFalse } from '../support/lessons'
 import { print, printingFolder } from '../support/printings'
 import { readPrinted } from '../support/scans'
+import { cropName } from '../../src/storage/paths'
 
 test("a question and its right answer are shown with the paper's own numbers", async () => {
   const data = await sampleData()
