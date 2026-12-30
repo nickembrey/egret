@@ -97,10 +97,13 @@ async function main() {
     const empty = await mkdtemp(join(tmpdir(), 'egret-check-'))
     try {
       const { server, link } = await serve(empty, 0)
-      const run = ((await (await fetch(`${link}api/run`)).json()) as { run: string }).run
-      for (const path of ['', 'api/quizzes', 'api/printings']) if (!(await fetch(`${link}${path}`, { headers: { 'x-egret': run } })).ok) throw new Error('its page does not open')
-      server.close()
-      server.closeAllConnections()
+      try {
+        const run = ((await (await fetch(`${link}api/run`)).json()) as { run: string }).run
+        for (const path of ['', 'api/course', 'api/printings']) if (!(await fetch(`${link}${path}`, { headers: { 'x-egret': run } })).ok) throw new Error('its page does not open')
+      } finally {
+        server.close()
+        server.closeAllConnections()
+      }
     } finally { await rm(empty, { recursive: true, force: true }) }
     return
   }

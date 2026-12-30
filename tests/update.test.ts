@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { access, mkdir, mkdtemp, readFile, readdir, realpath, writeFile } from 'node:fs/promises'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import test, { type TestContext } from 'node:test'
+import { fileURLToPath } from 'node:url'
 import { zipSync } from 'fflate'
 import { readable } from '../src/folder'
 import { copyNamed } from '../src/github'
@@ -235,4 +236,11 @@ test('the starter changes versions at the same address, keeps the choice, and re
   assert.deepEqual(await chosen(first), { current: FIRST, previous: sha('a') })
   assert.equal(await (await begin('back')).ended, 0)
   assert.deepEqual(await chosen(first), { current: sha('a'), previous: FIRST })
+})
+
+test('Egret as it is built here passes the check an update makes of a version before using it', async () => {
+  const root = fileURLToPath(new URL('..', import.meta.url)), data = await sampleData()
+  execFileSync(process.execPath, ['build.mjs'], { cwd: root, stdio: 'ignore' })
+  const { status, stderr } = spawnSync(process.execPath, [join(root, 'dist', 'program.mjs'), 'check', '--data', data], { encoding: 'utf8', timeout: 30_000 })
+  assert.deepEqual([status, stderr], [0, ''])
 })
