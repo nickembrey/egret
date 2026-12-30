@@ -1,4 +1,5 @@
-import { findMarks, type Gray } from '../scan/pixels'
+import { findMarks } from '../scan/marks'
+import type { Gray } from '../scan/pixels'
 
 /** The edge of a box's picture that may hold its printed outline: 3 points, at the 3 pixels a point
  * readScan cuts pictures at. */

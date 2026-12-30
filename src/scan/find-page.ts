@@ -1,57 +1,11 @@
 /** Finds which page of which paper a scan is of, and how it lies. */
-import { createCanvas } from '@napi-rs/canvas'
-import jsQR from 'jsqr'
 import QRCode from 'qrcode'
 import { MARK_SIZE, MARKS, QR } from '../paper/measurements'
+import { type CodeSquares, findCode } from './find-code'
+import { findMarks, type Mark } from './marks'
 import type { ScanPage } from './open-scan'
-import { findMarks, type Gray, threshold } from './pixels'
+import { type Gray, threshold } from './pixels'
 import { affineFrom, type Point, type Projection, projectionFrom } from './projection'
-
-type Rough = { x: number; y: number }
-
-/** The page's QR code: its text and the centres of its three large squares.
- * The reader can miss a code whose squares fall badly on the pixel grid, so a
- * page it misses is tried again at a few other sizes. */
-function findPageCode(scan: ScanPage): {
-  data: string
-  location: Record<
-    'topLeftFinderPattern' | 'topRightFinderPattern' | 'bottomLeftFinderPattern',
-    Rough
-  >
-} | null {
-  const { width, height } = scan.gray
-  const direct = jsQR(scan.rgba, width, height)
-  if (direct) return direct
-  const source = createCanvas(width, height)
-  const context = source.getContext('2d')
-  const pixels = context.createImageData(width, height)
-  pixels.data.set(scan.rgba)
-  context.putImageData(pixels, 0, 0)
-  for (const factor of [0.8, 1.25, 0.62, 0.9]) {
-    const resized = createCanvas(Math.round(width * factor), Math.round(height * factor))
-    const brush = resized.getContext('2d')
-    brush.drawImage(source, 0, 0, resized.width, resized.height)
-    const again = jsQR(
-      brush.getImageData(0, 0, resized.width, resized.height).data,
-      resized.width,
-      resized.height,
-    )
-    if (!again) continue
-    const back = (spot: Rough): Rough => ({
-      x: (spot.x * width) / resized.width,
-      y: (spot.y * height) / resized.height,
-    })
-    return {
-      data: again.data,
-      location: {
-        topLeftFinderPattern: back(again.location.topLeftFinderPattern),
-        topRightFinderPattern: back(again.location.topRightFinderPattern),
-        bottomLeftFinderPattern: back(again.location.bottomLeftFinderPattern),
-      },
-    }
-  }
-  return null
-}
 
 interface PageCode {
   printing: string
@@ -64,127 +18,159 @@ interface LocatedPage extends PageCode {
   marksFound: number
 }
 
-/** Finds a scanned page's code and its corner marks, at any rotation, and
- * returns the map from the printed page onto the scan. */
-export function locatePage(scan: ScanPage): LocatedPage {
-  const { gray } = scan
-  const found = findPageCode(scan)
-  if (!found) {
-    throw new Error(
+/** No code was found on a page: it is not an Egret paper, or an empty back. */
+export class NoPageCode extends Error {
+  constructor() {
+    super(
       'no page code found; the page may not be an Egret paper, or its top right corner is cut off',
     )
   }
-  const match = /^PL1:([A-Z2-9]{4}):(\d{1,3}):(\d{1,2})$/.exec(found.data)
-  if (!match) throw new Error(`the page code "${found.data}" is not an Egret page code`)
+}
 
+/** Finds a scanned page's code and its corner marks, at any rotation, and
+ * returns the map from the printed page onto the scan. */
+export function locatePage(scan: ScanPage): LocatedPage {
+  const code = findCode(scan)
+  if (!code) throw new NoPageCode()
+  const pageCode = parsePageCode(code.text)
+  const printed = printedSquares(code.text)
   // The three large squares of the code give a first, rough map of the page.
-  const count = QRCode.create(found.data, { errorCorrectionLevel: 'Q' }).modules.size
-  const module = QR.size / (count + 2 * QR.quietModules)
-  const near = QR.x + (QR.quietModules + 3.5) * module
-  const far = (start: number) => start + (QR.quietModules + count - 3.5) * module
-  const top = QR.y + (QR.quietModules + 3.5) * module
-  const finders: Point[] = [
-    [near, top],
-    [far(QR.x), top],
-    [near, far(QR.y)],
-  ]
-  const {
-    topLeftFinderPattern: a,
-    topRightFinderPattern: b,
-    bottomLeftFinderPattern: c,
-  } = found.location
-  const rough = affineFrom(finders, [
-    [a.x, a.y],
-    [b.x, b.y],
-    [c.x, c.y],
-  ])
-  const pixelsPerPoint = Math.hypot(b.x - a.x, b.y - a.y) / (finders[1]![0] - finders[0]![0])
+  const rough = affineFrom(printed, code.squares)
+  const pixelsPerPoint =
+    distance(code.squares[0], code.squares[1]) / distance(printed[0], printed[1])
+  const project = mapFromCorners(rough, findSquares(scan.gray, MARK_SIZE * pixelsPerPoint))
+  requireAgreement(project, printed, code.squares, pixelsPerPoint)
+  return { ...pageCode, marksFound: MARKS.length, project }
+}
 
-  // Solid squares of the right size are looked for on a half-size copy, which
-  // is enough to place them to within half a pixel.
-  const half: Gray = {
-    width: gray.width >> 1,
-    height: gray.height >> 1,
-    data: new Uint8Array((gray.width >> 1) * (gray.height >> 1)),
+function parsePageCode(text: string): PageCode {
+  const match = /^PL1:([A-Z2-9]{4}):(\d{1,3}):(\d{1,2})$/.exec(text)
+  if (!match) throw new Error(`the page code "${text}" is not an Egret page code`)
+  return { printing: match[1]!, paper: Number(match[2]), page: Number(match[3]) }
+}
+
+const distance = ([ax, ay]: Point, [bx, by]: Point): number => Math.hypot(bx - ax, by - ay)
+
+/** Where the centres of a code's three large squares are printed. Each square is seven modules
+ * across, so its centre is three and a half in from the code's side. */
+function printedSquares(text: string): CodeSquares {
+  const count = QRCode.create(text, { errorCorrectionLevel: 'Q' }).modules.size
+  const module = QR.size / (count + 2 * QR.quietModules)
+  const near = (start: number) => start + (QR.quietModules + 3.5) * module
+  const far = (start: number) => start + (QR.quietModules + count - 3.5) * module
+  return [
+    [near(QR.x), near(QR.y)],
+    [far(QR.x), near(QR.y)],
+    [near(QR.x), far(QR.y)],
+  ]
+}
+
+/** The centres of the solid squares on a scan that are about `side` pixels across. They are looked
+ * for on a half-size copy, which is enough to place them to within half a pixel. */
+function findSquares(gray: Gray, side: number): Point[] {
+  const half = halfSize(gray)
+  const level = threshold(half)
+  return findMarks(half, value => value <= level)
+    .filter(mark => isSolidSquare(mark, side / 2))
+    .map(mark => {
+      const [x, y] = centreOfWeight(mark, half.width)
+      return [2 * x + 1, 2 * y + 1]
+    })
+}
+
+/** Half the size across and down, with the darkest of each four pixels. */
+function halfSize({ width, height, data }: Gray): Gray {
+  const half = {
+    width: width >> 1,
+    height: height >> 1,
+    data: new Uint8Array((width >> 1) * (height >> 1)),
   }
   for (let y = 0; y < half.height; y++) {
     for (let x = 0; x < half.width; x++) {
-      const index = 2 * y * gray.width + 2 * x
+      const index = 2 * y * width + 2 * x
       half.data[y * half.width + x] = Math.min(
-        gray.data[index]!,
-        gray.data[index + 1]!,
-        gray.data[index + gray.width]!,
-        gray.data[index + gray.width + 1]!,
+        data[index]!,
+        data[index + 1]!,
+        data[index + width]!,
+        data[index + width + 1]!,
       )
     }
   }
-  const level = threshold(half)
-  const side = (MARK_SIZE * pixelsPerPoint) / 2
-  const candidates = findMarks(half, value => value <= level)
-    .filter(blob => {
-      const width = blob.right - blob.left + 1
-      const height = blob.bottom - blob.top + 1
-      return (
-        width > side * 0.6 &&
-        width < side * 1.7 &&
-        height > side * 0.6 &&
-        height < side * 1.7 &&
-        width / height > 0.7 &&
-        width / height < 1.43 &&
-        blob.area / (width * height) > 0.45
-      )
-    })
-    .map((blob): Point => [(2 * blob.sumX) / blob.area + 1, (2 * blob.sumY) / blob.area + 1])
+  return half
+}
 
-  const centres = MARKS.map(([x, y]): Point => [x + MARK_SIZE / 2, y + MARK_SIZE / 2])
-  const predicted = centres.map(rough)
-  const reach =
-    0.12 * Math.hypot(predicted[3]![0] - predicted[0]![0], predicted[3]![1] - predicted[0]![1])
-  const used = new Set<number>()
-  const from: Point[] = []
-  const to: Point[] = []
-  predicted.forEach((guess, index) => {
-    let best = -1
-    let distance = reach
-    candidates.forEach((candidate, position) => {
-      const away = Math.hypot(candidate[0] - guess[0], candidate[1] - guess[1])
-      if (away < distance && !used.has(position)) {
-        best = position
-        distance = away
-      }
-    })
-    if (best >= 0) {
-      used.add(best)
-      from.push(centres[index]!)
-      to.push(candidates[best]!)
-    }
-  })
-  if (from.length < 4) {
-    throw new Error(
-      `only ${from.length} of the four corner marks were found; scan the whole page, flat`,
-    )
-  }
-  // The map from the four marks must also put the code's three squares where they were found; if
-  // not, a mark was matched to something else, or the page is not flat, and its boxes cannot be
-  // found.
-  const project = projectionFrom(from, to)
-  const off = Math.max(
-    ...finders.map((finder, index) => {
-      const found = [a, b, c][index]!
-      const [x, y] = project(finder)
-      return Math.hypot(x - found.x, y - found.y)
-    }),
+/** A square may be turned, blurred or a little cut off. */
+function isSolidSquare({ width, height, area }: Mark, side: number): boolean {
+  const isAbout = (length: number) => length > side * 0.6 && length < side * 1.7
+  const ratio = width / height
+  return (
+    isAbout(width) &&
+    isAbout(height) &&
+    ratio > 0.7 &&
+    ratio < 1.43 &&
+    area / (width * height) > 0.45
   )
-  if (off > 2 * pixelsPerPoint) {
+}
+
+function centreOfWeight({ pixels, area }: Mark, imageWidth: number): Point {
+  let across = 0
+  let down = 0
+  for (const index of pixels) {
+    across += index % imageWidth
+    down += Math.floor(index / imageWidth)
+  }
+  return [across / area, down / area]
+}
+
+/** How far from where the code puts it a corner mark is looked for, as a share of the way between
+ * two opposite corners. */
+const CORNER_REACH = 0.12
+
+/** The map from the four corner marks, each taken as the square nearest where the rough map puts
+ * it. */
+function mapFromCorners(rough: Projection, squares: Point[]): Projection {
+  const corners = MARKS.map(([x, y]): Point => [x + MARK_SIZE / 2, y + MARK_SIZE / 2])
+  const expected = corners.map(rough)
+  const reach = CORNER_REACH * distance(expected[0]!, expected[3]!)
+  const free = new Set(squares)
+  const found = expected.flatMap(place => {
+    const square = nearest(place, free, reach)
+    if (!square) return []
+    free.delete(square)
+    return [square]
+  })
+  if (found.length < corners.length) {
     throw new Error(
-      'the corner marks and the page code do not agree on where the page lies; scan the page flat',
+      `only ${found.length} of the four corner marks were found; scan the whole page, flat`,
     )
   }
-  return {
-    printing: match[1]!,
-    paper: Number(match[2]),
-    page: Number(match[3]),
-    marksFound: from.length,
-    project,
+  return projectionFrom(corners, found)
+}
+
+function nearest(place: Point, points: Iterable<Point>, reach: number): Point | null {
+  let best: Point | null = null
+  let least = reach
+  for (const point of points) {
+    const away = distance(place, point)
+    if (away >= least) continue
+    best = point
+    least = away
   }
+  return best
+}
+
+/** The map from the four marks must also put the code's three squares where they were found, to
+ * within two points; if not, a mark was matched to something else, or the page is not flat, and its
+ * boxes cannot be found. */
+function requireAgreement(
+  project: Projection,
+  printed: CodeSquares,
+  found: CodeSquares,
+  pixelsPerPoint: number,
+): void {
+  const off = Math.max(...printed.map((square, index) => distance(project(square), found[index]!)))
+  if (off <= 2 * pixelsPerPoint) return
+  throw new Error(
+    'the corner marks and the page code do not agree on where the page lies; scan the page flat',
+  )
 }

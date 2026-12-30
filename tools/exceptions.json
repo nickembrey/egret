@@ -45,42 +45,6 @@
       "count": 1
     }
   },
-  "src/scan/cells.ts": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
-  "src/scan/digit-image.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/scan/digits.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/scan/find-page.ts": {
-    "@typescript-eslint/no-shadow": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/scan/ink.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/scan/read-scan.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/shared/errors.ts": {
     "no-nested-ternary": {
       "count": 1

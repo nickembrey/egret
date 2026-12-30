@@ -1,5 +1,6 @@
 /** What was read in an answer box. `confidence` is that of the least certain
- * digit, 0 to 1; a number is sure when it reaches SURE (digits.ts). */
+ * digit, 0 to 1; a number is sure when it reaches SURE
+ * (digits.ts). */
 export interface Reading {
   state: 'read' | 'blank' | 'unclear'
   text: string
@@ -8,3 +9,6 @@ export interface Reading {
    * giving for the digits 0 to 9 the greatest chance any network gave it. */
   seen?: number[][]
 }
+
+/** The most confidence a reading has that waits for the instructor. */
+export const UNSURE = 0.5

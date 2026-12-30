@@ -1,8 +1,8 @@
 /** Opens a scanned file as pictures of its pages. */
 import { createRequire } from 'node:module'
 import { dirname, join, sep } from 'node:path'
-import { createCanvas, loadImage } from '@napi-rs/canvas'
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import { type Canvas, createCanvas, loadImage, type SKRSContext2D } from '@napi-rs/canvas'
+import { getDocument, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { messageOf } from '../shared/errors'
 import type { Gray } from './pixels'
 
@@ -22,17 +22,39 @@ export interface ScanPage {
   rgba: Uint8ClampedArray
 }
 
-function grayFrom(rgba: Uint8ClampedArray, width: number, height: number): Gray {
-  const data = new Uint8Array(width * height)
-  for (let index = 0; index < data.length; index++) {
-    data[index] = Math.round(
-      0.299 * rgba[index * 4]! + 0.587 * rgba[index * 4 + 1]! + 0.114 * rgba[index * 4 + 2]!,
-    )
+/** One page of a scanned file, or why that page could not be opened. */
+type ScannedPage = { page: ScanPage } | { unopened: string }
+
+/** Every page of a scanned PDF, or the one page of a PNG or JPEG image, in order. A page of a PDF
+ * that cannot be opened is given as that, and the pages the file still shows after it follow; a PDF
+ * damaged there can show fewer pages than it has. A file that cannot be opened at all throws. */
+export async function* scannedPages(file: Uint8Array): AsyncGenerator<ScannedPage> {
+  if (Buffer.from(file.subarray(0, 5)).toString('latin1') !== '%PDF-') {
+    yield { page: await openPicture(file) }
+    return
   }
-  return { width, height, data }
+  const pdf = await openPdf(file)
+  try {
+    for (let number = 1; number <= pdf.numPages; number++) {
+      yield await openPdfPage(pdf, number).then(
+        page => ({ page }),
+        (error: unknown) => ({ unopened: messageOf(error) }),
+      )
+    }
+  } finally {
+    await pdf.loadingTask.destroy()
+  }
 }
 
-const openPdf = (file: Uint8Array) =>
+/** Every page of a scanned file; a page that cannot be opened throws. */
+export async function* scanPages(file: Uint8Array): AsyncGenerator<ScanPage> {
+  for await (const scanned of scannedPages(file)) {
+    if ('unopened' in scanned) throw new Error(scanned.unopened)
+    yield scanned.page
+  }
+}
+
+const openPdf = (file: Uint8Array): Promise<PDFDocumentProxy> =>
   getDocument({ data: new Uint8Array(file), verbosity: 0, wasmUrl: PDF_DECODERS }).promise
 
 /** How many pages a PDF has, when it can be opened. */
@@ -47,64 +69,46 @@ export async function countPages(file: Uint8Array): Promise<number | undefined> 
   }
 }
 
-/** One page of a scanned file, or why that page could not be opened. */
-type ScannedPage = { page: ScanPage } | { unopened: string }
+async function openPdfPage(pdf: PDFDocumentProxy, number: number): Promise<ScanPage> {
+  const page = await pdf.getPage(number)
+  const { width, height } = page.getViewport({ scale: 1 })
+  const viewport = page.getViewport({ scale: SCAN_WIDTH / Math.min(width, height) })
+  const { canvas, context } = whiteCanvas(viewport.width, viewport.height)
+  const render = { canvasContext: context as never, viewport, canvas: canvas as never }
+  await page.render(render).promise
+  const scan = scanFrom(canvas, context)
+  page.cleanup()
+  return scan
+}
 
-/** Every page of a scanned PDF, or the one page of a PNG or JPEG image, in order. A page of a PDF
- * that cannot be opened is given as that, and the pages the file still shows after it follow; a PDF
- * damaged there can show fewer pages than it has. A file that cannot be opened at all throws. */
-export async function* scannedPages(file: Uint8Array): AsyncGenerator<ScannedPage> {
-  if (Buffer.from(file.subarray(0, 5)).toString('latin1') === '%PDF-') {
-    const pdf = await openPdf(file)
-    try {
-      for (let number = 1; number <= pdf.numPages; number++) {
-        let scanned: ScannedPage
-        try {
-          const page = await pdf.getPage(number)
-          const base = page.getViewport({ scale: 1 })
-          const viewport = page.getViewport({
-            scale: SCAN_WIDTH / Math.min(base.width, base.height),
-          })
-          const canvas = createCanvas(Math.round(viewport.width), Math.round(viewport.height))
-          const context = canvas.getContext('2d')
-          context.fillStyle = '#fff'
-          context.fillRect(0, 0, canvas.width, canvas.height)
-          await page.render({ canvasContext: context as never, viewport, canvas: canvas as never })
-            .promise
-          const rgba = context.getImageData(0, 0, canvas.width, canvas.height).data
-          scanned = { page: { rgba, gray: grayFrom(rgba, canvas.width, canvas.height) } }
-          page.cleanup()
-        } catch (error) {
-          scanned = { unopened: messageOf(error) }
-        }
-        yield scanned
-      }
-    } finally {
-      await pdf.loadingTask.destroy()
-    }
-    return
-  }
+/** An image is scaled to the size PDFs are read at, up or down. */
+async function openPicture(file: Uint8Array): Promise<ScanPage> {
   const image = await loadImage(Buffer.from(file))
-  // Scaled to the size PDFs are read at, up or down.
   const scale = SCAN_WIDTH / Math.min(image.width, image.height)
-  const canvas = createCanvas(Math.round(image.width * scale), Math.round(image.height * scale))
-  const context = canvas.getContext('2d')
-  context.fillStyle = '#fff'
-  context.fillRect(0, 0, canvas.width, canvas.height)
+  const { canvas, context } = whiteCanvas(image.width * scale, image.height * scale)
   // An image made larger is not blended, so a faint stroke one of its pixels wide keeps its
   // darkness.
   if (scale > 1) context.imageSmoothingEnabled = false
   context.drawImage(image, 0, 0, canvas.width, canvas.height)
-  const rgba = context.getImageData(0, 0, canvas.width, canvas.height).data
-  yield { page: { rgba, gray: grayFrom(rgba, canvas.width, canvas.height) } }
+  return scanFrom(canvas, context)
 }
 
-/** Every page of a scanned file; a page that cannot be opened throws. */
-export async function* scanPages(file: Uint8Array): AsyncGenerator<ScanPage> {
-  for await (const scanned of scannedPages(file)) {
-    if ('unopened' in scanned) throw new Error(scanned.unopened)
-    yield scanned.page
+function whiteCanvas(width: number, height: number) {
+  const canvas = createCanvas(Math.round(width), Math.round(height))
+  const context = canvas.getContext('2d')
+  context.fillStyle = '#fff'
+  context.fillRect(0, 0, canvas.width, canvas.height)
+  return { canvas, context }
+}
+
+function scanFrom({ width, height }: Canvas, context: SKRSContext2D): ScanPage {
+  const rgba = context.getImageData(0, 0, width, height).data
+  const data = new Uint8Array(width * height)
+  for (let index = 0; index < data.length; index++) {
+    const [red, green, blue] = [rgba[index * 4]!, rgba[index * 4 + 1]!, rgba[index * 4 + 2]!]
+    data[index] = Math.round(0.299 * red + 0.587 * green + 0.114 * blue)
   }
+  return { rgba, gray: { width, height, data } }
 }
 
 export function pngFrom(image: Gray): Buffer {

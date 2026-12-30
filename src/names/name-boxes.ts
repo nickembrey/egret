@@ -8,7 +8,7 @@ import { locatePage } from '../scan/find-page'
 import { scannedPages } from '../scan/open-scan'
 import type { Gray } from '../scan/pixels'
 import { cutPicture } from '../scan/projection'
-import { NAME_SCALE } from '../scan/read-scan'
+import { NAME_SCALE } from '../scan/read-boxes'
 import { messageOf } from '../shared/errors'
 import { scanPath } from '../storage/paths'
 

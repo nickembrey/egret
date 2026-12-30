@@ -1,35 +1,8 @@
 /** From a place on the paper to its place in a scan. */
-import { type Gray, brightnessAt } from './pixels'
+import type { Rect } from '../paper/measurements'
+import { brightnessAt, type Gray } from './pixels'
 
 export type Point = readonly [x: number, y: number]
-
-/** Solves A x = b by elimination with pivoting. */
-function solve(a: number[][], b: number[]): number[] {
-  const n = b.length
-  for (let column = 0; column < n; column++) {
-    let pivot = column
-    for (let row = column + 1; row < n; row++) {
-      if (Math.abs(a[row]![column]!) > Math.abs(a[pivot]![column]!)) pivot = row
-    }
-    if (Math.abs(a[pivot]![column]!) < 1e-9) {
-      throw new Error('the page marks do not form a usable shape')
-    }
-    ;[a[column], a[pivot]] = [a[pivot]!, a[column]!]
-    ;[b[column], b[pivot]] = [b[pivot]!, b[column]!]
-    for (let row = column + 1; row < n; row++) {
-      const factor = a[row]![column]! / a[column]![column]!
-      for (let k = column; k < n; k++) a[row]![k]! -= factor * a[column]![k]!
-      b[row]! -= factor * b[column]!
-    }
-  }
-  const x = new Array<number>(n).fill(0)
-  for (let row = n - 1; row >= 0; row--) {
-    let sum = b[row]!
-    for (let k = row + 1; k < n; k++) sum -= a[row]![k]! * x[k]!
-    x[row] = sum / a[row]![row]!
-  }
-  return x
-}
 
 /** A map from positions on the printed page to positions in a scan. */
 export type Projection = (point: Point) => Point
@@ -78,17 +51,52 @@ export function affineFrom(from: readonly Point[], to: readonly Point[]): Projec
 export function cutPicture(
   scan: Gray,
   project: Projection,
-  rect: readonly [number, number, number, number],
+  [left, top, across, down]: Readonly<Rect>,
   scale: number,
 ): Gray {
-  const width = Math.round(rect[2] * scale)
-  const height = Math.round(rect[3] * scale)
+  const width = Math.round(across * scale)
+  const height = Math.round(down * scale)
   const data = new Uint8Array(width * height)
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const [u, v] = project([rect[0] + (x + 0.5) / scale, rect[1] + (y + 0.5) / scale])
+      const [u, v] = project([left + (x + 0.5) / scale, top + (y + 0.5) / scale])
       data[y * width + x] = brightnessAt(scan, u - 0.5, v - 0.5)
     }
   }
   return { width, height, data }
+}
+
+/** The size of one of the scan's pixels, in points of the printed page, near a box. */
+export function scanPixel(project: Projection, [x, y]: Readonly<Rect>): number {
+  const [x0, y0] = project([x, y])
+  const [x1, y1] = project([x + 10, y])
+  return 10 / Math.hypot(x1 - x0, y1 - y0)
+}
+
+/** Solves A x = b by elimination with pivoting. */
+function solve(a: number[][], b: number[]): number[] {
+  const n = b.length
+  for (let column = 0; column < n; column++) {
+    let pivot = column
+    for (let row = column + 1; row < n; row++) {
+      if (Math.abs(a[row]![column]!) > Math.abs(a[pivot]![column]!)) pivot = row
+    }
+    if (Math.abs(a[pivot]![column]!) < 1e-9) {
+      throw new Error('the page marks do not form a usable shape')
+    }
+    ;[a[column], a[pivot]] = [a[pivot]!, a[column]!]
+    ;[b[column], b[pivot]] = [b[pivot]!, b[column]!]
+    for (let row = column + 1; row < n; row++) {
+      const factor = a[row]![column]! / a[column]![column]!
+      for (let k = column; k < n; k++) a[row]![k]! -= factor * a[column]![k]!
+      b[row]! -= factor * b[column]!
+    }
+  }
+  const x = new Array<number>(n).fill(0)
+  for (let row = n - 1; row >= 0; row--) {
+    let sum = b[row]!
+    for (let k = row + 1; k < n; k++) sum -= a[row]![k]! * x[k]!
+    x[row] = sum / a[row]![row]!
+  }
+  return x
 }
