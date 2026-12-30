@@ -1,5 +1,17 @@
 import { lstat, mkdir, readFile, realpath, rename, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative } from 'node:path'
+import { isNotThere } from './shared/errors'
+import { COURSE, FOLDER_VERSION, REMOVED } from './storage/paths'
+
+/** The text of a file, or null when there is none. */
+export async function readIfThere(path: string): Promise<string | null> {
+  try {
+    return await readFile(path, 'utf8')
+  } catch (error) {
+    if (isNotThere(error)) return null
+    throw error
+  }
+}
 
 /** What this Egret can read of a data folder. A later Egret that keeps something in a way this one
  * would misread or damage raises the number and writes it to the folder's `folder.json` as `{
@@ -9,12 +21,7 @@ const READS = 1
 /** Refuses a data folder that only a later Egret can read, before anything in it is read or
  * changed. */
 export async function readable(data: string): Promise<void> {
-  const text = await readFile(join(data, 'folder.json'), 'utf8').catch(
-    (error: NodeJS.ErrnoException) => {
-      if (error.code === 'ENOENT') return null
-      throw error
-    },
-  )
+  const text = await readIfThere(join(data, FOLDER_VERSION))
   if (text === null) return
   let needs: unknown
   try {
@@ -24,7 +31,7 @@ export async function readable(data: string): Promise<void> {
   }
   if (!Number.isInteger(needs)) {
     throw new Error(
-      `${join(data, 'folder.json')} does not say which Egret can read this folder; nothing was changed`,
+      `${join(data, FOLDER_VERSION)} does not say which Egret can read this folder; nothing was changed`,
     )
   }
   if ((needs as number) > READS) {
@@ -59,8 +66,8 @@ export async function place(data: string, ...parts: string[]): Promise<string> {
   while (
     !(await lstat(there).then(
       () => true,
-      (error: NodeJS.ErrnoException) => {
-        if (error.code === 'ENOENT') return false
+      (error: unknown) => {
+        if (isNotThere(error)) return false
         throw error
       },
     ))
@@ -72,8 +79,8 @@ export async function place(data: string, ...parts: string[]): Promise<string> {
   if (outside(await realpath(folder))) refuse()
   const link = await lstat(path).then(
     found => found.isSymbolicLink() || (found.isFile() && found.nlink > 1),
-    (error: NodeJS.ErrnoException) => {
-      if (error.code === 'ENOENT') return false
+    (error: unknown) => {
+      if (isNotThere(error)) return false
       throw error
     },
   )
@@ -164,9 +171,9 @@ export async function setAside(
 ): Promise<string> {
   const two = (value: number) => String(value).padStart(2, '0')
   const stamp = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}.${two(now.getMinutes())}.${two(now.getSeconds())}`
-  const folder = await free(data, ['Removed'], `${stamp} ${named(what, 'removed')}`)
+  const folder = await free(data, [REMOVED], `${stamp} ${named(what, 'removed')}`)
   const moves: [string, string][] = []
-  const taken = new Set(['course.json'])
+  const taken = new Set<string>([COURSE])
   for (const parts of moved) {
     if (!(await there(data, ...parts))) continue
     const from = await place(data, ...parts)
@@ -174,7 +181,7 @@ export async function setAside(
     let name = last
     for (let count = 2; taken.has(name.toLowerCase()); count++) name = `${count} ${last}`
     taken.add(name.toLowerCase())
-    moves.push([from, await place(data, 'Removed', folder, name)])
+    moves.push([from, await place(data, REMOVED, folder, name)])
   }
   await then(folder)
   for (const [from, to] of moves) await rename(from, to)

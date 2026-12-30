@@ -1,3 +1,5 @@
+import { messageOf } from './shared/errors'
+
 /** What Egret asks of GitHub, and only when the instructor asks for it: the branches of the copy of
  * Egret's code that it is updated from, the newest commit of one of them, and the files of that
  * commit. It sends nothing but those questions. */
@@ -105,9 +107,7 @@ export async function filesOf(copy: string, commit: string): Promise<Uint8Array>
       parts.push(part)
     }
   } catch (error) {
-    throw new Error(
-      `the download from GitHub did not finish: ${error instanceof Error ? error.message : String(error)}`,
-    )
+    throw new Error(`the download from GitHub did not finish: ${messageOf(error)}`)
   }
   return Buffer.concat(parts)
 }

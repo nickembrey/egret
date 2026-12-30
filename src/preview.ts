@@ -6,6 +6,7 @@ import { generateQuizValues, quizVariablesSchema, type QuizValues } from './prax
 import type { WrittenQuizValues } from './praxis/written-quiz-values.js'
 import { drawValues, materialize, parseQuiz, plainly, points } from './quiz'
 import { pngOf, scanPages } from './scan'
+import { sumPoints } from './shared/points'
 
 /** Draws that come out the same each time for the same seed, so a paper on show keeps its numbers
  * while it is edited. */
@@ -94,13 +95,11 @@ export async function preview(
     const pageOf = (id: string) =>
       layouts[0]!.boxes.find(box => box.kind !== 'name' && box.key === id)!.page
     const asked = [...paper.questions.values()]
-    const sum = (list: typeof asked) =>
-      Math.round(list.reduce((total, one) => total + points(one), 0) * 1e6) / 1e6
     for await (const { gray } of scanPages(pdf)) {
       const number = pages.length + 1
       pages.push({
         picture: `data:image/png;base64,${pngOf(gray).toString('base64')}`,
-        points: sum(asked.filter(one => pageOf(one.id) === number)),
+        points: sumPoints(asked.filter(one => pageOf(one.id) === number).map(points)),
       })
     }
     let problem: string | undefined
@@ -122,7 +121,7 @@ export async function preview(
       blocks: paper.content.blocks.length,
       turns: turns[0]!,
       pages,
-      points: sum(asked),
+      points: sumPoints(asked.map(points)),
       answers: asked.map(one => ({
         id: one.id,
         page: pageOf(one.id),

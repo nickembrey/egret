@@ -1,4 +1,4 @@
-import { input, inTurn, json, refuse, type Answer, type Asked } from './asked'
+import { input, json, LARGEST_UPLOAD, oneChangeAtATime, type Answer, type Asked } from './asked'
 import {
   addFile,
   addFolder,
@@ -25,6 +25,8 @@ import {
 import { preview } from './preview'
 import { plainly } from './quiz'
 import { loadRoster, rosterView, saveRoster } from './roster'
+import { refuse } from './shared/errors'
+import { QUIZ_FILES } from './storage/paths'
 
 /** The whole course as its screens show it, with the state that stands for its outline. */
 async function courseView(data: string) {
@@ -62,7 +64,7 @@ async function sentFiles(
       files: {
         lesson: text(sent.lesson, 'the quiz', 1_000_000).replace(/\r\n?/g, '\n'),
         values: optional(sent.values, 'the values'),
-        meta: optional(sent.meta, 'meta.json'),
+        meta: optional(sent.meta, QUIZ_FILES.meta),
       },
       form: null,
     }
@@ -76,8 +78,6 @@ async function sentFiles(
     throw plainly(error)
   }
 }
-
-const MOST = 400_000_000
 
 /** What the course's, the students' and the quizzes' screens ask for; null for what is none of
  * theirs. */
@@ -101,7 +101,7 @@ export async function courseRoute(
       const sent = await input(request)
       only(sent, 'state', 'course')
       return json(
-        await inTurn(async () => {
+        await oneChangeAtATime(async () => {
           await saveCourse(data, sent.state, sent.course)
           return courseView(data)
         }),
@@ -113,9 +113,9 @@ export async function courseRoute(
       const to = asked('class')
       const section = asked('section')
       const name = asked('name')
-      const content = await request.body(MOST)
+      const content = await request.body(LARGEST_UPLOAD)
       return json(
-        await inTurn(async () => {
+        await oneChangeAtATime(async () => {
           const { quizzes: found, others } = /\.zip$/i.test(name)
             ? quizzesIn(content, name)
             : { quizzes: [], others: 0 }
@@ -134,7 +134,7 @@ export async function courseRoute(
       const sent = await input(request)
       only(sent, 'class', 'section', 'name')
       return json(
-        await inTurn(() =>
+        await oneChangeAtATime(() =>
           addFolder(
             data,
             text(sent.class, 'the class', 24),
@@ -146,9 +146,9 @@ export async function courseRoute(
     }
     if (which === 'folders' && what && path.length === 4 && post) {
       const place = asked('path')
-      const content = await request.body(MOST)
+      const content = await request.body(LARGEST_UPLOAD)
       return json(
-        await inTurn(async () => {
+        await oneChangeAtATime(async () => {
           await addInto(data, what, place, content)
           return {}
         }),
@@ -162,7 +162,7 @@ export async function courseRoute(
     const sent = await input(request)
     only(sent, 'state', 'students')
     return json(
-      await inTurn(async () => {
+      await oneChangeAtATime(async () => {
         await saveRoster(data, sent.state, sent.students)
         return rosterView(data)
       }),
@@ -174,7 +174,7 @@ export async function courseRoute(
       const sent = await input(request)
       only(sent, 'title', 'copy', 'lesson', 'values', 'meta', 'class', 'section')
       return json(
-        await inTurn(async () => {
+        await oneChangeAtATime(async () => {
           const slug =
             sent.copy !== undefined
               ? await copyQuiz(
@@ -205,14 +205,14 @@ export async function courseRoute(
     }
     if (which === 'zip' && path.length === 3 && post) {
       const name = asked('name')
-      const content = await request.body(MOST)
+      const content = await request.body(LARGEST_UPLOAD)
       const { quizzes: found, others, wrong } = quizzesIn(content, name)
       if (wrong) refuse(wrong)
       if (!found.length) {
         refuse('there is no quiz in that zip file: a quiz is a folder with a lesson.md in it')
       }
       return json(
-        await inTurn(async () => {
+        await oneChangeAtATime(async () => {
           const slugs: string[] = []
           for (const one of found) slugs.push(await addQuizFiles(data, one.name, one.files))
           return { slugs, others }
@@ -228,7 +228,7 @@ export async function courseRoute(
       const sent = await input(request)
       only(sent, 'state', 'form', 'lesson', 'values', 'meta')
       return json(
-        await inTurn(async () => {
+        await oneChangeAtATime(async () => {
           await saveQuiz(data, which, sent.state, (await sentFiles(data, which, sent)).files)
           return quizView(data, which)
         }),
@@ -243,7 +243,7 @@ export async function courseRoute(
     if (what === 'remove' && path.length === 4 && post) {
       only(await input(request))
       return json(
-        await inTurn(async () => {
+        await oneChangeAtATime(async () => {
           await removeQuiz(data, which)
           return {}
         }),

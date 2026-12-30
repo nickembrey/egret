@@ -20,3 +20,6 @@ export async function pagesOf(file: Uint8Array): Promise<ScanPage[]> {
   for await (const page of scanPages(file)) pages.push(page)
   return pages
 }
+
+/** The folder that a printing is kept in. */
+export const printingFolder = (data: string, code: string) => join(data, 'printings', code)

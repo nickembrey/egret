@@ -12,10 +12,9 @@ import {
   listQuizSlugs,
   loadPrinting,
   loadQuiz,
-  printingFolder,
 } from '../src/printing'
 import { drawValues, materialize, parseQuiz, type QuizSource } from '../src/quiz'
-import { sampleData } from './support'
+import { printingFolder, sampleData } from './support'
 
 const whole = [{ quiz: 'sample-quiz' }]
 

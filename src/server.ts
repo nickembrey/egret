@@ -1,17 +1,21 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { lstat, readFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { basename, join } from 'node:path'
-import { input, inTurn, json, refuse, Refusal, type Answer, type Asked } from './asked'
+import { input, json, LARGEST_UPLOAD, oneChangeAtATime, type Answer, type Asked } from './asked'
 import { courseRoute } from './course-routes'
 import { nameSuggestions, namesReport, readNames, type NameReader } from './names'
-import { fontFile } from './pdf'
+import { there } from './folder'
+import { fontFile, type Box } from './pdf'
 import {
+  answerBoxOf,
   createPrinting,
   existingPrintings,
   loadPrinting,
   loadQuiz,
+  nameBoxOf,
+  paperOf,
   PRINTING_CODE,
 } from './printing'
 import { SLUG } from './quiz'
@@ -25,16 +29,17 @@ import {
   updatePaper,
 } from './results'
 import { loadRoster } from './roster'
+import { isNotThere, messageOf, refuse, Refusal } from './shared/errors'
+import { picturePath, PRINTING_FILES, printingPath, quizPath } from './storage/paths'
 import type { Updater } from './update'
 import { scansIn } from './zip'
 
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
-
-/** What a request sends, up to `limit` bytes. One that sends more is read to its end without being
- * kept, so that its sender hears the refusal instead of losing the connection. */
 /** Why more bytes were sent than the page's server takes, or null when they were not. */
 export const tooLarge = (size: number, limit: number): Refusal | null =>
   size > limit ? new Refusal('the upload is too large', 413) : null
+
+/** What a request sends, up to `limit` bytes. One that sends more is read to its end without being
+ * kept, so that its sender hears the refusal instead of losing the connection. */
 function body(request: IncomingMessage, limit: number): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = []
@@ -55,13 +60,6 @@ function body(request: IncomingMessage, limit: number): Promise<Buffer> {
   })
 }
 
-const absent =
-  <T>(otherwise: T) =>
-  (error: unknown): T => {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return otherwise
-    throw error
-  }
-
 /** Each printing's progress, newest first. One that cannot be read is listed with the reason. A
  * printing's folder that has no record in it is one being made at this moment, or one that was
  * never made, and is not listed. */
@@ -69,14 +67,7 @@ async function printings(data: string) {
   const listed = await Promise.all(
     (await existingPrintings(data)).map(async code => {
       try {
-        if (
-          !(await lstat(join(data, 'printings', code, 'printing.json')).then(
-            () => true,
-            absent(false),
-          ))
-        ) {
-          return []
-        }
+        if (!(await there(data, ...printingPath(code, PRINTING_FILES.record)))) return []
         const { printing, papers } = await gradePrinting(data, code)
         const scanned = papers.filter(paper => paper.scanned)
         // `scanned` papers have a page scanned, and `partly` of them still lack one, whose answers
@@ -107,7 +98,7 @@ async function printings(data: string) {
             scanned: 0,
             partly: 0,
             open: 0,
-            error: message(error),
+            error: messageOf(error),
           },
         ]
       }
@@ -121,13 +112,8 @@ export async function answered(work: () => Promise<Answer>): Promise<Required<An
   try {
     return { status: 200, type: 'text/plain; charset=utf-8', ...(await work()) }
   } catch (error) {
-    const status =
-      error instanceof Refusal
-        ? error.status
-        : (error as NodeJS.ErrnoException).code === 'ENOENT'
-          ? 404
-          : 400
-    return { status, type: 'application/json', body: JSON.stringify({ error: message(error) }) }
+    const status = error instanceof Refusal ? error.status : isNotThere(error) ? 404 : 400
+    return { status, type: 'application/json', body: JSON.stringify({ error: messageOf(error) }) }
   }
 }
 
@@ -148,18 +134,14 @@ async function viewOf(data: string, code: string) {
   const results = await loadResults(data, code)
   // The scan a box of a paper was last read from, when its page has been scanned: its pictures are
   // of that scan.
-  const scanOf = (number: number, named: (box: { kind: string; key: string }) => boolean) => {
-    const page = printing.papers
-      .find(paper => paper.number === number)
-      ?.layout.boxes.find(named)?.page
-    return results.papers[String(number)]?.pages[String(page)]?.scan ?? null
-  }
-  const isNameBox = (box: { kind: string }) => box.kind === 'name'
+  const scanOf = (number: number, box: Box | undefined) =>
+    results.papers[String(number)]?.pages[String(box?.page)]?.scan ?? null
+  const nameScan = (number: number) => scanOf(number, nameBoxOf(paperOf(printing, number)!))
   // What was read of a paper's name box as it is now scanned, whether or not the paper has a name
   // since.
   const nameRead = (number: number) => {
     const guess = results.papers[String(number)]?.nameGuess
-    return guess && guess.scan === scanOf(number, isNameBox) ? guess.text : null
+    return guess && guess.scan === nameScan(number) ? guess.text : null
   }
   // Each answer comes with the name its picture is kept by and the scan that picture is of, and
   // each paper with its name box's. `state` stands for the printing as this answer shows it and its
@@ -169,11 +151,11 @@ async function viewOf(data: string, code: string) {
   const shown = papers.map(paper => ({
     ...paper,
     nameRead: nameRead(paper.number),
-    nameScan: scanOf(paper.number, isNameBox),
+    nameScan: nameScan(paper.number),
     answers: paper.answers.map(answer => ({
       ...answer,
       picture: cropName(answer.key),
-      scan: scanOf(paper.number, box => box.kind !== 'name' && box.key === answer.key),
+      scan: scanOf(paper.number, answerBoxOf(paperOf(printing, paper.number)!, answer.key)),
     })),
   }))
   // The state is of the printing alone: its papers as shown and its results. The list of names is
@@ -194,7 +176,7 @@ async function viewOf(data: string, code: string) {
  * end. */
 const settled = () =>
   new Promise<void>(done => {
-    void inTurn(() => {
+    void oneChangeAtATime(() => {
       done()
       return new Promise<never>(() => undefined)
     })
@@ -213,9 +195,7 @@ async function sameState(data: string, code: string, state: unknown): Promise<vo
 /** A printing's code as an address names it, when that printing is in the data folder. */
 async function printingAt(data: string, code: string | undefined): Promise<string | null> {
   if (!PRINTING_CODE.test(code ?? '')) return null
-  if (
-    !(await lstat(join(data, 'printings', code!, 'printing.json')).then(() => true, absent(false)))
-  ) {
+  if (!(await there(data, ...printingPath(code!, PRINTING_FILES.record)))) {
     refuse(`there is no printing ${code} in the data folder`, 404)
   }
   return code!
@@ -285,7 +265,7 @@ export async function route(
   ) {
     return {
       type: 'application/pdf',
-      body: await readFile(join(data, 'printings', path[2]!, 'papers.pdf')),
+      body: await readFile(join(data, ...printingPath(path[2]!, PRINTING_FILES.papers))),
     }
   }
   // A picture of a printing's paper: its name box, or one of its answers, under the name Egret
@@ -300,9 +280,7 @@ export async function route(
   ) {
     const code = await printingAt(data, path[2])
     if (code === null) return refuse('not found', 404)
-    const paper = (await loadPrinting(data, code)).printing.papers.find(
-      one => one.number === Number(path[4]),
-    )
+    const paper = paperOf((await loadPrinting(data, code)).printing, Number(path[4]))
     const box = paper?.layout.boxes.find(
       one => (one.kind === 'name' ? NAME_CROP : cropName(one.key)) === path[5],
     )
@@ -317,11 +295,9 @@ export async function route(
     if (url.searchParams.get('scan') !== scan) {
       refuse('this page has been scanned again since the picture was asked for', 409)
     }
-    const picture = await readFile(
-      join(data, 'printings', code, 'crops', path[4]!, path[5]!),
-    ).catch(absent(null))
-    return picture
-      ? { type: 'image/png', body: picture }
+    const picture = picturePath(code, Number(path[4]), path[5]!)
+    return (await there(data, ...picture))
+      ? { type: 'image/png', body: await readFile(join(data, ...picture)) }
       : refuse('that picture is not in the folder', 404)
   }
   const ofCourse = await courseRoute(data, path, request, url)
@@ -338,12 +314,12 @@ export async function route(
       return refuse('name the quiz to print by its folder')
     }
     if (typeof copies !== 'number') refuse('say how many papers to make')
-    if (!(await lstat(join(data, 'quizzes', quiz)).then(() => true, absent(false)))) {
+    if (!(await there(data, ...quizPath(quiz)))) {
       refuse(`there is no quiz ${quiz} in the data folder`, 404)
     }
-    const printing = await inTurn(async () =>
+    const printing = await oneChangeAtATime(async () =>
       createPrinting(data, {
-        title: (await loadQuiz(join(data, 'quizzes', quiz), quiz)).title,
+        title: (await loadQuiz(join(data, ...quizPath(quiz)), quiz)).title,
         parts: [{ quiz }],
         copies: copies as number,
         duplex: duplex === true,
@@ -359,15 +335,15 @@ export async function route(
         "the scanned file's name is too long to keep; give it a name of at most 150 characters",
       )
     }
-    const scan = await request.body(400_000_000)
-    return json(await inTurn(() => readScan(data, scan, name)))
+    const scan = await request.body(LARGEST_UPLOAD)
+    return json(await oneChangeAtATime(() => readScan(data, scan, name)))
   }
   // A zip file of scans: each is read as one sent by itself is, and one that cannot be read is said
   // in its place.
   if (path[1] === 'zips' && path.length === 2 && method === 'POST') {
-    const { scans, others } = scansIn(await request.body(400_000_000))
+    const { scans, others } = scansIn(await request.body(LARGEST_UPLOAD))
     return json(
-      await inTurn(async () => {
+      await oneChangeAtATime(async () => {
         const files: {
           name: string
           pages?: Awaited<ReturnType<typeof readScan>>
@@ -377,7 +353,7 @@ export async function route(
           files.push(
             await readScan(data, bytes, basename(name).slice(-150)).then(
               pages => ({ name, pages }),
-              error => ({ name, error: message(error) }),
+              error => ({ name, error: messageOf(error) }),
             ),
           )
         }
@@ -404,7 +380,7 @@ export async function route(
       refuse('a state is of one printing')
     }
     return json(
-      await inTurn(async () => {
+      await oneChangeAtATime(async () => {
         if (state !== undefined) await sameState(data, (asked as string[])[0]!, state)
         const outcome = await readNames(data, asked as string[], load)
         return {
@@ -450,7 +426,7 @@ export async function route(
     // Made only if the printing is still as the screen that sends this read it, and answered with
     // the printing as it then is.
     return json(
-      await inTurn(async () => {
+      await oneChangeAtATime(async () => {
         await sameState(data, code, state)
         await updatePaper(data, code, Number(path[4]), {
           ...(name === undefined ? {} : { name: name as string }),

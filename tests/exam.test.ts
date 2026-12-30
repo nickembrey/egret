@@ -11,12 +11,11 @@ import {
   existingPrintings,
   loadPrinting,
   loadQuiz,
-  printingFolder,
   type PrintingPart,
 } from '../src/printing'
 import { drawValues, materialize, parseQuiz } from '../src/quiz'
 import { gradePrinting, gradesCsv, readScan } from '../src/results'
-import { sampleData } from './support'
+import { printingFolder, sampleData } from './support'
 
 const numeric = (id: string, prompt = 'How many?') =>
   `:::numeric{id="${id}" prompt="${prompt}" answer="1"}\n:::`

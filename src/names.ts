@@ -2,7 +2,10 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createCanvas } from '@napi-rs/canvas'
 import { components, cut, type Gray } from './image'
-import { loadPrinting, paperLabel, type HistoryEvent } from './printing'
+import { loadPrinting, nameBoxOf, paperLabel, type HistoryEvent } from './printing'
+import { messageOf } from './shared/errors'
+import { plural } from './shared/wording'
+import { scanPath } from './storage/paths'
 import type { Rect } from './pdf'
 import { changeResults, loadResults, NAME_SCALE, type PaperRecord } from './results'
 import { locatePage, scannedPages } from './scan'
@@ -22,8 +25,6 @@ import { loadRoster, matchRoster } from './roster'
 // onnxruntime-web (MIT), ONNX Runtime compiled to WebAssembly. It uses no
 // network, and no picture leaves this computer.
 const MODEL = new URL('../models/name-reader/', import.meta.url)
-
-const message = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 /** The characters the model can write, in its own order, from the list in its
  * description: one YAML scalar a line, plain or in single quotes. */
@@ -216,7 +217,7 @@ async function nameBoxes(data: string, entries: readonly Nameless[]): Promise<Ar
   for (const [file, wanted] of files) {
     try {
       let number = 0
-      for await (const scanned of scannedPages(await readFile(join(data, 'scans', file)))) {
+      for await (const scanned of scannedPages(await readFile(join(data, ...scanPath(file))))) {
         number++
         for (const entry of wanted.filter(candidate => candidate.scan === `${file}#${number}`)) {
           try {
@@ -234,7 +235,7 @@ async function nameBoxes(data: string, entries: readonly Nameless[]): Promise<Ar
             found.set(
               entry,
               new Error(
-                `page ${number} of the kept scan ${file} could not be read again: ${message(error)}`,
+                `page ${number} of the kept scan ${file} could not be read again: ${messageOf(error)}`,
               ),
             )
           }
@@ -245,7 +246,7 @@ async function nameBoxes(data: string, entries: readonly Nameless[]): Promise<Ar
         if (!found.has(entry)) {
           found.set(
             entry,
-            new Error(`the kept scan ${file} could not be opened: ${message(error)}`),
+            new Error(`the kept scan ${file} could not be opened: ${messageOf(error)}`),
           )
         }
       }
@@ -291,7 +292,7 @@ async function nameless(
     const results = await loadResults(data, code)
     for (const paper of printing.papers) {
       const record = results.papers[String(paper.number)]
-      const box = paper.layout.boxes.find(candidate => candidate.kind === 'name')
+      const box = nameBoxOf(paper)
       const scan = box && record?.pages[String(box.page)]?.scan
       // A paper with some page scanned but not the one with its name box cannot have its name read,
       // and is said.
@@ -354,7 +355,7 @@ export function namesReport(outcome: NamesOutcome): string[] {
       : []),
     ...(outcome.empty
       ? [
-          `names: ${outcome.empty} name ${outcome.empty === 1 ? 'box holds' : 'boxes hold'} nothing that could be read`,
+          `names: ${outcome.empty} name ${plural(outcome.empty, 'box holds', 'boxes hold')} nothing that could be read`,
         ]
       : []),
     ...outcome.unscanned.map(paper => `names: ${paper}`),
@@ -385,7 +386,7 @@ export async function readNames(
       empty: 0,
       waiting: waiting.length,
       unscanned,
-      unavailable: `the name reader did not load: ${message(error)}`,
+      unavailable: `the name reader did not load: ${messageOf(error)}`,
       problems: [],
     }
   }
@@ -398,7 +399,7 @@ export async function readNames(
       if (box instanceof Error) throw box
       texts.set(entry, { text: await reader(box), readAt: new Date().toISOString() })
     } catch (error) {
-      problems.push(`${paperLabel(entry.code, entry.paper)}: ${message(error)}`)
+      problems.push(`${paperLabel(entry.code, entry.paper)}: ${messageOf(error)}`)
     }
   }
   // Stored in one short step per printing, so a name typed meanwhile is not lost.

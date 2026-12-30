@@ -15,7 +15,7 @@ import {
   spell,
   writingOf,
 } from '../src/names'
-import { createPrinting, printingFolder } from '../src/printing'
+import { createPrinting } from '../src/printing'
 import {
   NAME_CROP,
   gradePrinting,
@@ -26,7 +26,7 @@ import {
 } from '../src/results'
 import { loadRoster, matchRoster, rosterView, saveRoster } from '../src/roster'
 import { pngOf } from '../src/scan'
-import { pagesOf, sampleData } from './support'
+import { pagesOf, printingFolder, sampleData } from './support'
 
 // Made-up names, some of them easy to take for one another.
 const ROSTER = [

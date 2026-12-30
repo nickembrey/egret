@@ -1,10 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { lstat, readFile, readdir, rmdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { z } from 'zod'
-import { refuse } from './asked'
-import { claim, free, named, place, put, setAside, there } from './folder'
+import { refuse } from './shared/errors'
+import { claim, free, named, place, put, readIfThere, setAside, there } from './folder'
+import { COURSE, coursePath, REMOVED } from './storage/paths'
+import { pagesIn } from './scan'
 import { listQuizSlugs } from './printing'
 import { plainly, SLUG } from './quiz'
 
@@ -127,12 +128,7 @@ const itemsOf = (course: Course) =>
 /** The outline as it is in the folder, and the `state` that stands for it. A folder with none yet
  * has an empty one. */
 export async function loadCourse(data: string): Promise<{ course: Course; state: string }> {
-  const text = await readFile(join(data, 'course.json'), 'utf8').catch(
-    (error: NodeJS.ErrnoException) => {
-      if (error.code === 'ENOENT') return ''
-      throw error
-    },
-  )
+  const text = (await readIfThere(join(data, COURSE))) ?? ''
   const state = createHash('sha256').update(text).digest('hex')
   if (text === '') return { course: structuredClone(START), state }
   try {
@@ -142,7 +138,7 @@ export async function loadCourse(data: string): Promise<{ course: Course; state:
   }
 }
 const write = (data: string, course: Course) =>
-  put(data, `${JSON.stringify(checked(course), null, 2)}\n`, 'course.json')
+  put(data, `${JSON.stringify(checked(course), null, 2)}\n`, COURSE)
 const checked = (course: unknown): Course => {
   try {
     return outline.parse(course)
@@ -206,9 +202,9 @@ export async function saveCourse(data: string, state: unknown, sent: unknown): P
   await setAside(
     data,
     what,
-    gone.flatMap(one => ('path' in one ? [['course', ...one.path]] : [])),
+    gone.flatMap(one => ('path' in one ? [coursePath(...one.path)] : [])),
     async folder => {
-      await put(data, `${JSON.stringify(was, null, 2)}\n`, 'Removed', folder, 'course.json')
+      await put(data, `${JSON.stringify(was, null, 2)}\n`, REMOVED, folder, COURSE)
       await write(data, next)
     },
   )
@@ -219,7 +215,7 @@ export async function saveCourse(data: string, state: unknown, sent: unknown): P
       one.folder &&
       !itemsOf(next).some(thing => 'path' in thing && thing.path[0] === one.folder)
     ) {
-      await place(data, 'course', one.folder)
+      await place(data, ...coursePath(one.folder))
         .then(rmdir)
         .catch(() => undefined)
     }
@@ -252,21 +248,9 @@ async function folderOf(data: string, one: Meeting): Promise<string> {
   if (one.folder) return one.folder
   const wanted = named(one.title, 'Class')
   do {
-    one.folder = await free(data, ['course'], wanted)
-  } while (!(await claim(data, 'course', one.folder)))
+    one.folder = await free(data, coursePath(), wanted)
+  } while (!(await claim(data, ...coursePath(one.folder))))
   return one.folder
-}
-
-/** How many pages a PDF has, when it can be opened. */
-async function pagesIn(file: Uint8Array): Promise<number | undefined> {
-  try {
-    const pdf = await getDocument({ data: new Uint8Array(file), verbosity: 0 }).promise
-    const pages = pdf.numPages
-    await pdf.loadingTask.destroy()
-    return pages
-  } catch {
-    return undefined
-  }
 }
 
 const called = (file: string) => file.replace(/\.[A-Za-z0-9]{1,8}$/, '') || file
@@ -280,8 +264,8 @@ export const addFile = (
 ): Promise<Item> =>
   added(data, meetingId, section, async one => {
     const folder = await folderOf(data, one)
-    const kept = await free(data, ['course', folder], named(file, 'file'))
-    await put(data, content, 'course', folder, kept)
+    const kept = await free(data, coursePath(folder), named(file, 'file'))
+    await put(data, content, ...coursePath(folder, kept))
     const pages = /\.pdf$/i.test(kept) ? await pagesIn(content) : undefined
     return {
       id: newId(),
@@ -303,8 +287,8 @@ export const addFolder = (
 ): Promise<Item> =>
   added(data, meetingId, section, async one => {
     const folder = await folderOf(data, one)
-    const kept = await free(data, ['course', folder], named(wanted, 'Folder'))
-    if (!(await claim(data, 'course', folder, kept))) {
+    const kept = await free(data, coursePath(folder), named(wanted, 'Folder'))
+    if (!(await claim(data, ...coursePath(folder, kept)))) {
       refuse('a folder of that name was just made; try again')
     }
     return {
@@ -342,7 +326,7 @@ export async function addInto(
     .filter(Boolean)
     .map(part => named(part, 'file'))
   if (!parts.length || parts.length > 20) refuse('say where in the folder the file goes')
-  const folder = ['course', ...one.path, ...parts.slice(0, -1)]
+  const folder = coursePath(...one.path, ...parts.slice(0, -1))
   await put(data, content, ...folder, await free(data, folder, parts.at(-1)!))
 }
 
@@ -378,12 +362,12 @@ export async function contents(data: string, course: Course): Promise<Record<str
         itemsOf(course).map(async one => {
           if (!('path' in one)) return []
           const shown = (file: string) => shownAs(file) !== DOWNLOAD
-          const holds: Contents = !(await there(data, 'course', ...one.path))
+          const holds: Contents = !(await there(data, ...coursePath(...one.path)))
             ? { missing: true }
             : one.kind === 'file'
               ? { shown: shown(one.path[1]!) }
               : {
-                  files: (await within(join(data, 'course', ...one.path))).map(file => ({
+                  files: (await within(join(data, ...coursePath(...one.path)))).map(file => ({
                     ...file,
                     shown: shown(file.path),
                   })),
@@ -424,7 +408,7 @@ export async function courseFile(
 ): Promise<{ type: string; body: Buffer }> {
   const one = await itemAt(data, wanted)
   if (!('path' in one)) return refuse('not found', 404)
-  const folder = join(data, 'course', ...one.path)
+  const folder = join(data, ...coursePath(...one.path))
   const rest = inside.join('/')
   // A file of a folder is given only when the folder's own list has it, so that no other path is
   // read.
@@ -448,6 +432,6 @@ export async function forgetQuiz(data: string, slug: string): Promise<void> {
     }
   }
   for (const folder of course.folders) folder.quizzes = folder.quizzes.filter(quiz => quiz !== slug)
-  if (await there(data, 'course.json')) await write(data, course)
+  if (await there(data, COURSE)) await write(data, course)
 }
 export const isSlug = (text: unknown): text is string => typeof text === 'string' && SLUG.test(text)

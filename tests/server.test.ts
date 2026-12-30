@@ -6,11 +6,10 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { zipSync } from 'fflate'
 import { readFiles } from '../src/commands'
-import { printingFolder } from '../src/printing'
 import { changeResults, paperRecord } from '../src/results'
 import { hostsOn, serve } from '../src/server'
 import { pngOf } from '../src/scan'
-import { pagesOf, sampleData } from './support'
+import { pagesOf, printingFolder, sampleData } from './support'
 
 // The page's server is tested over this computer's own loopback address, which is the only one it
 // listens on. Papers are Egret's own unmarked prints. The page itself is looked at in a browser,

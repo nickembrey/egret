@@ -1,12 +1,8 @@
-import remarkDirective from 'remark-directive'
-import remarkGfm from 'remark-gfm'
-import remarkMath from 'remark-math'
-import remarkParse from 'remark-parse'
-import { unified } from 'unified'
-import { saysItsAddress } from './address'
 import { questionTextParts } from './praxis/question-formulas.js'
 import type { QuizValues } from './praxis/quiz-values.js'
 import { fill, type MaterializedQuiz, type PaperQuestion } from './quiz'
+import { readMarkdown, saysItsAddress, wordsOf, type MarkdownNode } from './quiz/markdown'
+import { messageOf } from './shared/errors'
 
 export interface Inline {
   text: string
@@ -33,21 +29,6 @@ export type Block =
    * heading that cannot be printed is a heading still, with what stands under it: `heading` is its
    * size, and `words` its plain words. */
   | { kind: 'refused'; reason: string; heading?: number; words?: string }
-
-interface Node {
-  type: string
-  value?: string
-  lang?: string | null
-  depth?: number
-  ordered?: boolean | null
-  start?: number | null
-  checked?: boolean | null
-  url?: string
-  name?: string
-  attributes?: Record<string, string | null | undefined> | null
-  align?: Array<string | null> | null
-  children?: Node[]
-}
 
 /** Parts of Markdown that show nothing on a page by themselves. */
 const HIDDEN = new Set(['definition', 'footnoteDefinition'])
@@ -82,7 +63,7 @@ const INLINE_NAMES: Record<string, string> = {
   inlineMath: 'a formula',
 }
 
-function inlines(nodes: Node[], put: Put, style: Omit<Inline, 'text'> = {}): Inline[] {
+function inlines(nodes: MarkdownNode[], put: Put, style: Omit<Inline, 'text'> = {}): Inline[] {
   return nodes.flatMap((node): Inline[] => {
     switch (node.type) {
       case 'text':
@@ -109,7 +90,7 @@ function inlines(nodes: Node[], put: Put, style: Omit<Inline, 'text'> = {}): Inl
 
 /** A part of the quiz text as blocks. Text that cannot be printed becomes a refused block, so it
  * stops only a paper it would be on. */
-function blocksOf(node: Node, put: Put, questions: Map<string, PaperQuestion>): Block[] {
+function blocksOf(node: MarkdownNode, put: Put, questions: Map<string, PaperQuestion>): Block[] {
   // A question the quiz's text and its grading disagree on is refused for every paper; anything
   // else only where it would be printed.
   if (
@@ -121,18 +102,17 @@ function blocksOf(node: Node, put: Put, questions: Map<string, PaperQuestion>): 
   try {
     return convert(node, put, questions)
   } catch (error) {
-    const words = (inner: Node): string => inner.value ?? (inner.children ?? []).map(words).join('')
     return [
       {
         kind: 'refused',
-        reason: error instanceof Error ? error.message : String(error),
-        ...(node.type === 'heading' ? { heading: node.depth ?? 2, words: put(words(node)) } : {}),
+        reason: messageOf(error),
+        ...(node.type === 'heading' ? { heading: node.depth ?? 2, words: put(wordsOf(node)) } : {}),
       },
     ]
   }
 }
 
-function convert(node: Node, put: Put, questions: Map<string, PaperQuestion>): Block[] {
+function convert(node: MarkdownNode, put: Put, questions: Map<string, PaperQuestion>): Block[] {
   switch (node.type) {
     case 'heading':
       return [
@@ -248,16 +228,11 @@ function convert(node: Node, put: Put, questions: Map<string, PaperQuestion>): B
 
 /** A quiz's text as blocks, one list for each top-level part of its Markdown, with `values` put
  * where the text names them. */
-function parsed(quiz: MaterializedQuiz, values: QuizValues): { nodes: Node[]; blocks: Block[][] } {
-  const nodes =
-    (
-      unified()
-        .use(remarkParse)
-        .use(remarkGfm)
-        .use(remarkDirective)
-        .use(remarkMath, { singleDollarTextMath: false })
-        .parse(quiz.body) as Node
-    ).children ?? []
+function parsed(
+  quiz: MaterializedQuiz,
+  values: QuizValues,
+): { nodes: MarkdownNode[]; blocks: Block[][] } {
+  const nodes = readMarkdown(quiz.body)
   const questions = new Map(quiz.questions.map(question => [question.id, question]))
   const blocks = nodes.map(node => blocksOf(node, text => fill(text, values), questions))
   const seen = blocks
@@ -316,7 +291,7 @@ export function examParts(
 ): { opening: Block[]; choices: Choice[]; loose: number } {
   const { nodes, blocks } = parsed(quiz, values)
   const first = nodes[0]
-  const words = (node: Node): string | null => {
+  const words = (node: MarkdownNode): string | null => {
     if (node.type === 'text' || node.type === 'inlineCode') return node.value ?? ''
     if (!['heading', 'emphasis', 'strong', 'delete'].includes(node.type)) return null
     const parts = (node.children ?? []).map(words)

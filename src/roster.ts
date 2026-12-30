@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { refuse } from './asked'
-import { put } from './folder'
+import { put, readIfThere } from './folder'
+import { refuse } from './shared/errors'
+import { ROSTER } from './storage/paths'
 
 /** Apostrophes of every kind, and the accents typed in their place: they part nothing. A full stop
  * parts words, as any other punctuation does: A.L. is two initials. */
@@ -110,11 +110,8 @@ export function matchRoster(text: string, roster: readonly string[]): string | n
 
 /** The list of students as it is in the data folder: `roster.txt`, a student on each line. Empty
  * when there is none. */
-const listed = (data: string) =>
-  readFile(join(data, 'roster.txt'), 'utf8').catch((error: NodeJS.ErrnoException) => {
-    if (error.code === 'ENOENT') return ''
-    throw error
-  })
+const listed = async (data: string) => (await readIfThere(join(data, ROSTER))) ?? ''
+
 const studentsIn = (text: string) =>
   text
     .split('\n')
@@ -146,5 +143,5 @@ export async function saveRoster(data: string, state: unknown, students: unknown
       409,
     )
   }
-  await put(data, names.map(name => `${name}\n`).join(''), 'roster.txt')
+  await put(data, names.map(name => `${name}\n`).join(''), ROSTER)
 }

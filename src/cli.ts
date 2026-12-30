@@ -10,11 +10,13 @@ import {
   existingPrintings,
   listQuizSlugs,
   loadQuiz,
-  printingFolder,
   type Printing,
 } from './printing'
 import { gradePrinting, gradesCsv } from './results'
 import { serve } from './server'
+import { isNotThere, messageOf } from './shared/errors'
+import { plural } from './shared/wording'
+import { PRINTING_FILES, printingPath, quizPath } from './storage/paths'
 import type { Told } from './start'
 import { said, updater } from './update'
 import { choose, chosen, FIRST } from './versions'
@@ -73,7 +75,7 @@ async function main() {
     console.log(
       `Printing ${printing.code}: ${printing.papers.length} papers, ${printing.papers.reduce((sum, paper) => sum + pdfPages(paper.layout, printing.duplex), 0)} pages in the PDF`,
     )
-    console.log(resolve(printingFolder(data, printing.code), 'papers.pdf'))
+    console.log(resolve(data, ...printingPath(printing.code, PRINTING_FILES.papers)))
   }
 
   const { values, positionals } = parseArgs({
@@ -191,13 +193,11 @@ async function main() {
   } else if (command === 'quizzes') {
     // A quiz that cannot be read is listed with the reason; the others still are.
     for (const slug of await listQuizSlugs(data)) {
-      const quiz = await loadQuiz(resolve(data, 'quizzes', slug), slug).catch((error: unknown) =>
-        error instanceof Error ? error : new Error(String(error)),
-      )
       console.log(
-        quiz instanceof Error
-          ? `${slug}\tNOT READ: ${quiz.message}`
-          : `${slug}\t${quiz.title}${quiz.values ? '\t(randomized)' : ''}`,
+        await loadQuiz(resolve(data, ...quizPath(slug)), slug).then(
+          quiz => `${slug}\t${quiz.title}${quiz.values ? '\t(randomized)' : ''}`,
+          error => `${slug}\tNOT READ: ${messageOf(error)}`,
+        ),
       )
     }
     console.log(`printings: ${(await existingPrintings(data)).join(' ') || 'none'}`)
@@ -206,7 +206,7 @@ async function main() {
     if (rest.length !== 1 || !values.copies || values.title !== undefined) {
       throw new Error('usage: node dist/egret.mjs print <quiz> --copies N')
     }
-    const quiz = await loadQuiz(resolve(data, 'quizzes', rest[0]!), rest[0]!)
+    const quiz = await loadQuiz(resolve(data, ...quizPath(rest[0]!)), rest[0]!)
     made(
       await createPrinting(data, {
         title: quiz.title,
@@ -217,7 +217,9 @@ async function main() {
     )
   } else if (command === 'headings') {
     if (rest.length !== 1) throw new Error('usage: node dist/egret.mjs headings <quiz>')
-    for (const line of headingLines(await loadQuiz(resolve(data, 'quizzes', rest[0]!), rest[0]!))) {
+    for (const line of headingLines(
+      await loadQuiz(resolve(data, ...quizPath(rest[0]!)), rest[0]!),
+    )) {
       console.log(line)
     }
   } else if (command === 'exam') {
@@ -242,17 +244,15 @@ async function main() {
     if (said.problems.length) process.exitCode = 1
   } else if (command === 'grades') {
     if (rest.length !== 1) throw new Error('usage: node dist/egret.mjs grades <printing>')
-    const graded = await gradePrinting(data, rest[0]!).catch((error: NodeJS.ErrnoException) => {
-      throw error.code === 'ENOENT'
-        ? new Error(`there is no printing ${rest[0]} in ${data}`)
-        : error
+    const graded = await gradePrinting(data, rest[0]!).catch((error: unknown) => {
+      throw isNotThere(error) ? new Error(`there is no printing ${rest[0]} in ${data}`) : error
     })
     process.stdout.write(gradesCsv(graded.papers))
     // The file has a row for each scanned paper only; how many have none is said beside it.
     const unscanned = graded.papers.filter(paper => !paper.scanned).length
     if (unscanned) {
       console.error(
-        `egret: ${unscanned} of ${graded.papers.length} papers ${unscanned === 1 ? 'has' : 'have'} not been scanned and ${unscanned === 1 ? 'has' : 'have'} no row`,
+        `egret: ${unscanned} of ${graded.papers.length} papers ${plural(unscanned, 'has', 'have')} not been scanned and ${plural(unscanned, 'has', 'have')} no row`,
       )
     }
   } else if (command === 'regrade') {
@@ -266,7 +266,7 @@ async function main() {
 }
 
 main().catch(async (error: unknown) => {
-  const failed = error instanceof Error ? error.message : String(error)
+  const failed = messageOf(error)
   console.error(`egret: ${failed}`)
   process.exitCode = 1
   await tell({ failed })

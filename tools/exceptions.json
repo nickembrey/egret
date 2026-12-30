@@ -91,9 +91,6 @@
   "src/library.ts": {
     "max-lines-per-function": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
   "src/names.ts": {
@@ -161,7 +158,7 @@
   },
   "src/results.ts": {
     "@typescript-eslint/no-shadow": {
-      "count": 4
+      "count": 3
     },
     "max-lines": {
       "count": 1

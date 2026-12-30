@@ -3,8 +3,17 @@ import { appendFile, readFile, readdir, rmdir, writeFile } from 'node:fs/promise
 import { join } from 'node:path'
 import type { QuizValues } from './praxis/quiz-values.js'
 import { examParts, paperBlocks, type Block, type Choice } from './blocks'
-import { claim, place } from './folder'
-import { checkFits, renderPapers, type PaperContent, type PaperLayout } from './pdf'
+import { claim, place, readIfThere } from './folder'
+import { isNotThere, messageOf } from './shared/errors'
+import { inTurn } from './shared/queue'
+import {
+  printedQuizPath,
+  PRINTING_FILES,
+  printingPath,
+  QUIZ_FILES,
+  quizPath,
+} from './storage/paths'
+import { checkFits, renderPapers, type Box, type PaperContent, type PaperLayout } from './pdf'
 import {
   checkTitle,
   drawValues,
@@ -51,7 +60,13 @@ const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export const PRINTING_CODE = /^[A-HJ-NP-Z2-9]{4}$/
 export const paperLabel = (code: string, number: number) =>
   `${code}-${String(number).padStart(3, '0')}`
-export const printingFolder = (data: string, code: string) => join(data, 'printings', code)
+export const paperOf = (printing: Printing, number: number): PrintingPaper | undefined =>
+  printing.papers.find(paper => paper.number === number)
+export const nameBoxOf = (paper: PrintingPaper): Box | undefined =>
+  paper.layout.boxes.find(box => box.kind === 'name')
+/** The first box of an answer. All the boxes of one answer are on one page. */
+export const answerBoxOf = (paper: PrintingPaper, key: string): Box | undefined =>
+  paper.layout.boxes.find(box => box.kind !== 'name' && box.key === key)
 
 /** One thing that happened to a printing. */
 export type HistoryEvent =
@@ -86,32 +101,21 @@ export function addHistory(
   if (!events.length) return Promise.resolve()
   // Whoever adds to one printing's history waits their turn, so each addition is written whole
   // before the next begins and no line is cut in two by another.
-  const key = `${data}\n${code}`
-  const turn = (histories.get(key) ?? Promise.resolve())
-    .catch(() => undefined)
-    .then(async () => {
-      const path = await place(data, 'printings', code, 'history.jsonl')
-      // Each line starts on a line of its own, also after one that was left unfinished.
-      const unfinished = await readFile(path, 'utf8').then(
-        text => text !== '' && !text.endsWith('\n'),
-        (error: NodeJS.ErrnoException) => {
-          if (error.code === 'ENOENT') return false
-          throw error
-        },
-      )
-      // Written through to the disk, so what the history is told has happened is not lost with the
-      // power.
-      await appendFile(
-        path,
-        (unfinished ? '\n' : '') +
-          events.map(event => JSON.stringify({ at: now.toISOString(), ...event }) + '\n').join(''),
-        { flush: true },
-      )
-    })
-  histories.set(key, turn)
-  return turn
+  return inTurn(`history ${data}\n${code}`, async () => {
+    const path = await place(data, ...printingPath(code, PRINTING_FILES.history))
+    // Each line starts on a line of its own, also after one that was left unfinished.
+    const before = (await readIfThere(path)) ?? ''
+    const unfinished = before !== '' && !before.endsWith('\n')
+    // Written through to the disk, so what the history is told has happened is not lost with the
+    // power.
+    await appendFile(
+      path,
+      (unfinished ? '\n' : '') +
+        events.map(event => JSON.stringify({ at: now.toISOString(), ...event }) + '\n').join(''),
+      { flush: true },
+    )
+  })
 }
-const histories = new Map<string, Promise<unknown>>()
 
 /** One paper as printed: its content, each question with this paper's own answer, and each prompt
  * and each choice as this paper words it. */
@@ -207,30 +211,21 @@ export function composePaper(
   }
 }
 
-async function optional(path: string): Promise<string | null> {
-  try {
-    return await readFile(path, 'utf8')
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
-    throw error
-  }
-}
-
 /** Reads `<folder>/lesson.md`, with `written-quiz-values.json` and `meta.json` beside it when
  * present, and checks it as Praxis would. Whether its papers can be printed is known when they are
  * laid out. */
 export async function loadQuiz(folder: string, slug: string): Promise<QuizSource> {
-  const lesson = await optional(join(folder, 'lesson.md'))
+  const lesson = await readIfThere(join(folder, QUIZ_FILES.lesson))
   if (lesson === null) throw new Error(`${slug}: the quiz folder has no lesson.md`)
   try {
     return parseQuiz(
       slug,
       lesson,
-      await optional(join(folder, 'written-quiz-values.json')),
-      await optional(join(folder, 'meta.json')),
+      await readIfThere(join(folder, QUIZ_FILES.values)),
+      await readIfThere(join(folder, QUIZ_FILES.meta)),
     )
   } catch (error) {
-    throw new Error(`${slug}: ${error instanceof Error ? error.message : String(error)}`, {
+    throw new Error(`${slug}: ${messageOf(error)}`, {
       cause: error,
     })
   }
@@ -245,7 +240,7 @@ export async function listQuizSlugs(data: string): Promise<string[]> {
       .map(entry => entry.name)
       .sort()
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+    if (isNotThere(error)) return []
     throw error
   }
 }
@@ -261,7 +256,7 @@ export async function existingPrintings(data: string): Promise<string[]> {
       .map(entry => entry.name)
       .sort()
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+    if (isNotThere(error)) return []
     throw error
   }
 }
@@ -278,7 +273,7 @@ export async function createPrinting(
   }
   checkParts(request.parts)
   const sources = await Promise.all(
-    request.parts.map(part => loadQuiz(join(data, 'quizzes', part.quiz), part.quiz)),
+    request.parts.map(part => loadQuiz(join(data, ...quizPath(part.quiz)), part.quiz)),
   )
   // The title heads every page as given, the spaces around it aside.
   const title = request.title.trim()
@@ -288,8 +283,7 @@ export async function createPrinting(
   let code = ''
   do {
     code = Array.from({ length: 4 }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('')
-  } while (!(await claim(data, 'printings', code)))
-  const folder = printingFolder(data, code)
+  } while (!(await claim(data, ...printingPath(code))))
   try {
     const draft = { code, title, parts: request.parts }
     const drawn = Array.from({ length: request.copies }, (_unused, index) => ({
@@ -308,22 +302,22 @@ export async function createPrinting(
       papers: drawn.map((paper, index) => ({ ...paper, layout: layouts[index]! })),
     }
     for (const source of sources) {
-      const kept = ['printings', code, 'sources', source.slug] as const
-      await writeFile(await place(data, ...kept, 'lesson.md'), source.lesson)
+      const kept = (file: string) => place(data, ...printedQuizPath(code, source.slug, file))
+      await writeFile(await kept(QUIZ_FILES.lesson), source.lesson)
       if (source.values) {
         await writeFile(
-          await place(data, ...kept, 'written-quiz-values.json'),
+          await kept(QUIZ_FILES.values),
           JSON.stringify(source.values, null, 2) + '\n',
         )
       }
       // The quiz's meta.json, which may give its title, is kept as written.
       if (source.meta !== null) {
-        await writeFile(await place(data, ...kept, 'meta.json'), source.meta)
+        await writeFile(await kept(QUIZ_FILES.meta), source.meta)
       }
     }
-    await writeFile(await place(data, 'printings', code, 'papers.pdf'), pdf)
+    await writeFile(await place(data, ...printingPath(code, PRINTING_FILES.papers)), pdf)
     await writeFile(
-      await place(data, 'printings', code, 'printing.json'),
+      await place(data, ...printingPath(code, PRINTING_FILES.record)),
       JSON.stringify(printing, null, 2) + '\n',
     )
     await addHistory(data, code, [{ event: 'printed', papers: printing.papers.length }])
@@ -331,7 +325,7 @@ export async function createPrinting(
   } catch (error) {
     // A folder that got nothing is taken away again, so no printing is listed that was never made.
     // One that holds anything stays.
-    await rmdir(folder).catch(() => undefined)
+    await rmdir(join(data, ...printingPath(code))).catch(() => undefined)
     throw error
   }
 }
@@ -348,7 +342,7 @@ async function loadGrading(
 ): Promise<Array<{ quiz: string; change: GradingChange; line: number }>> {
   const changes: Array<{ quiz: string; change: GradingChange; line: number }> = []
   for (const [index, line] of (
-    (await optional(join(printingFolder(data, code), 'history.jsonl'))) ?? ''
+    (await readIfThere(join(data, ...printingPath(code, PRINTING_FILES.history)))) ?? ''
   )
     .split('\n')
     .entries()) {
@@ -377,8 +371,9 @@ export async function loadPrinting(
   code: string,
 ): Promise<{ printing: Printing; sources: QuizSource[] }> {
   if (!PRINTING_CODE.test(code)) throw new Error(`${code} is not a printing code`)
-  const folder = printingFolder(data, code)
-  const printing = JSON.parse(await readFile(join(folder, 'printing.json'), 'utf8')) as Printing
+  const printing = JSON.parse(
+    await readFile(join(data, ...printingPath(code, PRINTING_FILES.record)), 'utf8'),
+  ) as Printing
   if (printing.format !== 'praxis-lite-printing/v1' || printing.code !== code) {
     throw new Error(`${code}: unreadable printing record`)
   }
@@ -408,7 +403,7 @@ export async function loadPrinting(
     printing.parts.map(async part =>
       changes
         .filter(entry => entry.quiz === part.quiz)
-        .reduce(fitted, await loadQuiz(join(folder, 'sources', part.quiz), part.quiz)),
+        .reduce(fitted, await loadQuiz(join(data, ...printedQuizPath(code, part.quiz)), part.quiz)),
     ),
   )
   return { printing, sources }
@@ -459,8 +454,6 @@ export function gradingOf(source: QuizSource): Grading {
   }
 }
 
-const regrades = new Map<string, Promise<unknown>>()
-
 /** What each paper of a printing shows, a question as its key, wording and choices: for telling
  * whether a change alters it. */
 const shown = (printing: Printing, sources: QuizSource[]) =>
@@ -496,108 +489,103 @@ export function regradePrinting(
   change: GradingChange,
   now = new Date(),
 ): Promise<boolean> {
-  const key = `${data}\n${code}`
-  const turn = (regrades.get(key) ?? Promise.resolve())
-    .catch(() => undefined)
-    .then(async () => {
-      const { printing, sources } = await loadPrinting(data, code)
-      const index = printing.parts.findIndex(part => part.quiz === slug)
-      if (index < 0) throw new Error(`printing ${code} is not made of the quiz ${slug}`)
-      const current = sources[index]!
-      const standing = gradingOf(current)
-      // What names no question or calculated value of the quiz, or is no rule, is refused before
-      // anything is left out.
-      regraded(current, change)
-      // Only what differs from how the printing is graded now is a change. A formula is compared as
-      // Praxis keeps it, without the spaces around it.
-      const formulas = Object.fromEntries(
-        Object.entries(change.formulas ?? {})
-          .map(([name, formula]) => [name, formula.trim()] as const)
-          .filter(
-            ([name, formula]) =>
-              standing.formulas.find(value => value.name === name)?.formula !== formula,
-          ),
-      )
-      const questions = Object.fromEntries(
-        Object.entries(change.questions ?? {}).flatMap(([id, rule]) => {
-          const so = standing.questions.find(question => question.id === id)!
-          const differing = Object.fromEntries(
-            Object.entries(rule).filter(
-              ([what, value]) =>
-                value !== undefined &&
-                so[what as 'answer' | 'from' | 'tolerance' | 'points'] !== value,
-            ),
-          )
-          return Object.keys(differing).length ? [[id, differing as QuestionRule]] : []
-        }),
-      )
-      const differing: GradingChange = {
-        ...(Object.keys(questions).length ? { questions } : {}),
-        ...(Object.keys(formulas).length ? { formulas } : {}),
-      }
-      if (!differing.questions && !differing.formulas) return false
-      try {
-        const after = sources.map((source, position) =>
-          position === index ? regraded(current, differing) : source,
-        )
-        // Tried on the quiz whole, and then on every paper with its own values.
-        gradingOf(after[index]!)
-        for (const paper of printing.papers) {
-          for (const question of composePaper(printing, after, paper).questions.values()) {
-            checkFits(question)
-          }
-        }
-        const before = shown(printing, sources)
-        const paper = shown(printing, after).findIndex((then, at) => then !== before[at])
-        if (paper >= 0) {
-          throw new Error(
-            `paper ${paperLabel(code, printing.papers[paper]!.number)} would show another number than it was printed with: a calculated value that a paper shows keeps its formula`,
-          )
-        }
-      } catch (error) {
-        throw plainly(error)
-      }
-      // What each thing the change gives was until now: an answer as it was given, itself or by a
-      // value's name.
-      const was = (id: string, rule: QuestionRule): QuestionRule => {
+  return inTurn(`regrade ${data}\n${code}`, async () => {
+    const { printing, sources } = await loadPrinting(data, code)
+    const index = printing.parts.findIndex(part => part.quiz === slug)
+    if (index < 0) throw new Error(`printing ${code} is not made of the quiz ${slug}`)
+    const current = sources[index]!
+    const standing = gradingOf(current)
+    // What names no question or calculated value of the quiz, or is no rule, is refused before
+    // anything is left out.
+    regraded(current, change)
+    // Only what differs from how the printing is graded now is a change. A formula is compared as
+    // Praxis keeps it, without the spaces around it.
+    const formulas = Object.fromEntries(
+      Object.entries(change.formulas ?? {})
+        .map(([name, formula]) => [name, formula.trim()] as const)
+        .filter(
+          ([name, formula]) =>
+            standing.formulas.find(value => value.name === name)?.formula !== formula,
+        ),
+    )
+    const questions = Object.fromEntries(
+      Object.entries(change.questions ?? {}).flatMap(([id, rule]) => {
         const so = standing.questions.find(question => question.id === id)!
-        return {
-          ...(rule.answer !== undefined || rule.from !== undefined
-            ? so.from !== null
-              ? { from: so.from }
-              : { answer: so.answer! }
-            : {}),
-          ...(rule.tolerance !== undefined ? { tolerance: so.tolerance! } : {}),
-          ...(rule.points !== undefined ? { points: so.points } : {}),
+        const differing = Object.fromEntries(
+          Object.entries(rule).filter(
+            ([what, value]) =>
+              value !== undefined &&
+              so[what as 'answer' | 'from' | 'tolerance' | 'points'] !== value,
+          ),
+        )
+        return Object.keys(differing).length ? [[id, differing as QuestionRule]] : []
+      }),
+    )
+    const differing: GradingChange = {
+      ...(Object.keys(questions).length ? { questions } : {}),
+      ...(Object.keys(formulas).length ? { formulas } : {}),
+    }
+    if (!differing.questions && !differing.formulas) return false
+    try {
+      const after = sources.map((source, position) =>
+        position === index ? regraded(current, differing) : source,
+      )
+      // Tried on the quiz whole, and then on every paper with its own values.
+      gradingOf(after[index]!)
+      for (const paper of printing.papers) {
+        for (const question of composePaper(printing, after, paper).questions.values()) {
+          checkFits(question)
         }
       }
-      const replaced: GradingChange = {
-        ...(differing.questions
-          ? {
-              questions: Object.fromEntries(
-                Object.entries(differing.questions).map(([id, rule]) => [id, was(id, rule)]),
-              ),
-            }
-          : {}),
-        ...(differing.formulas
-          ? {
-              formulas: Object.fromEntries(
-                Object.keys(differing.formulas).map(name => [
-                  name,
-                  standing.formulas.find(value => value.name === name)!.formula,
-                ]),
-              ),
-            }
-          : {}),
+      const before = shown(printing, sources)
+      const paper = shown(printing, after).findIndex((then, at) => then !== before[at])
+      if (paper >= 0) {
+        throw new Error(
+          `paper ${paperLabel(code, printing.papers[paper]!.number)} would show another number than it was printed with: a calculated value that a paper shows keeps its formula`,
+        )
       }
-      await addHistory(
-        data,
-        code,
-        [{ event: 'grading-changed', quiz: slug, change: differing, replaced }],
-        now,
-      )
-      return true
-    })
-  regrades.set(key, turn)
-  return turn
+    } catch (error) {
+      throw plainly(error)
+    }
+    // What each thing the change gives was until now: an answer as it was given, itself or by a
+    // value's name.
+    const was = (id: string, rule: QuestionRule): QuestionRule => {
+      const so = standing.questions.find(question => question.id === id)!
+      return {
+        ...(rule.answer !== undefined || rule.from !== undefined
+          ? so.from !== null
+            ? { from: so.from }
+            : { answer: so.answer! }
+          : {}),
+        ...(rule.tolerance !== undefined ? { tolerance: so.tolerance! } : {}),
+        ...(rule.points !== undefined ? { points: so.points } : {}),
+      }
+    }
+    const replaced: GradingChange = {
+      ...(differing.questions
+        ? {
+            questions: Object.fromEntries(
+              Object.entries(differing.questions).map(([id, rule]) => [id, was(id, rule)]),
+            ),
+          }
+        : {}),
+      ...(differing.formulas
+        ? {
+            formulas: Object.fromEntries(
+              Object.keys(differing.formulas).map(name => [
+                name,
+                standing.formulas.find(value => value.name === name)!.formula,
+              ]),
+            ),
+          }
+        : {}),
+    }
+    await addHistory(
+      data,
+      code,
+      [{ event: 'grading-changed', quiz: slug, change: differing, replaced }],
+      now,
+    )
+    return true
+  })
 }

@@ -6,6 +6,7 @@ import PDFDocument from 'pdfkit'
 import QRCode from 'qrcode'
 import { gradeSubmission } from './praxis/lesson.js'
 import type { Block, Inline } from './blocks'
+import { CELLS } from './quiz/notation'
 import { points, type PaperQuestion } from './quiz'
 
 /** US Letter in PDF points. Everything a scan is read by is placed from these. */
@@ -31,9 +32,6 @@ const TOP = 100
 const BODY = 10.5
 const CODE = 9
 const CODE_LINE = 11.6
-
-/** A number is written one character to a cell, in a row of this many cells whatever the answer. */
-export const CELLS = 6
 
 /** Refuses a number question when nothing Praxis grades as right can be
  * written in the cells every number gets. A cell takes a digit, a minus sign

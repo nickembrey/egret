@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { createCanvas, loadImage } from '@napi-rs/canvas'
 import PDFDocument from 'pdfkit'
-import { composePaper, createPrinting, loadPrinting, printingFolder } from '../src/printing'
+import { composePaper, createPrinting, loadPrinting } from '../src/printing'
 import {
   MATCH,
   NAME_CROP,
@@ -23,7 +23,7 @@ import {
   validCorrection,
 } from '../src/results'
 import { pngOf } from '../src/scan'
-import { pagesOf, sampleData } from './support'
+import { pagesOf, printingFolder, sampleData } from './support'
 
 // Grading is tested on Egret's own printed papers, which are unmarked, and on readings written into
 // the results by hand. No handwriting is drawn by program.

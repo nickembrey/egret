@@ -1,43 +1,18 @@
 import type { Mark, Node } from 'prosemirror-model'
-import remarkDirective from 'remark-directive'
-import remarkGfm from 'remark-gfm'
-import remarkMath from 'remark-math'
-import remarkParse from 'remark-parse'
 import remarkStringify from 'remark-stringify'
-import { unified } from 'unified'
-import { saysItsAddress } from '../../src/address'
 import type { QuizForm } from '../../src/form'
+import { markdown, saysItsAddress, type MarkdownNode as Piece } from '../../src/quiz/markdown'
+import { PLACEHOLDER } from '../../src/quiz/notation'
 import { isQuestion, QUESTIONS, schema } from './schema'
 
 export type Value = QuizForm['values'][number]
 type Question = QuizForm['questions'][number]
 type Part = Question['above'][number]
-/** A piece of Markdown, as its parser gives it. A `value` is Egret's own: the place of a value,
- * written as it is. */
-interface Piece {
-  type: string
-  value?: string
-  url?: string
-  depth?: number
-  ordered?: boolean | null
-  start?: number | null
-  spread?: boolean
-  checked?: boolean | null
-  lang?: string | null
-  meta?: string | null
-  align?: Array<string | null> | null
-  children?: Piece[]
-  position?: { start: { offset?: number }; end: { offset?: number } }
-}
-
 /** Reads and writes Markdown as src/blocks.ts reads it, so what is escaped here is just what would
- * be read otherwise there. */
-const markdown = (bullet: '-' | '*') =>
-  unified()
-    .use(remarkParse)
-    .use(remarkGfm, { tablePipeAlign: false })
-    .use(remarkDirective)
-    .use(remarkMath, { singleDollarTextMath: false })
+ * be read otherwise there. A `value` among its pieces is Egret's own: the place of a value, written
+ * as it is. */
+const writer = (bullet: '-' | '*') =>
+  markdown()
     .use(remarkStringify, {
       bullet,
       bulletOther: bullet === '-' ? '*' : '-',
@@ -55,10 +30,9 @@ const markdown = (bullet: '-' | '*') =>
       ] as never,
     })
     .freeze()
-const dashes = markdown('-')
-const stars = markdown('*')
+const dashes = writer('-')
+const stars = writer('*')
 
-const PLACE = /\[\[([A-Za-z][A-Za-z0-9_]{0,47})\]\]/g
 /** Text with a place for each value it names. A name in brackets that is no value's stays text: C++
  * writes attributes that way. */
 export function words(
@@ -71,7 +45,7 @@ export function words(
   const plain = (to: number) => {
     if (to > from) out.push(schema.text(text.slice(from, to), marks))
   }
-  for (const found of text.matchAll(PLACE)) {
+  for (const found of text.matchAll(PLACEHOLDER)) {
     if (names.has(found[1]!)) {
       plain(found.index)
       out.push(schema.node('value', { name: found[1] }, undefined, marks))

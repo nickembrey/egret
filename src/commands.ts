@@ -5,6 +5,9 @@ import { namesReport, readNames, type NameReader } from './names'
 import { gradingOf, loadPrinting, regradePrinting, type PrintingPart } from './printing'
 import { drawValues, materialize, type GradingChange, type QuizSource } from './quiz'
 import { readScan } from './results'
+import { isNotThere, messageOf } from './shared/errors'
+import { plural } from './shared/wording'
+import { PRINTING_FILES } from './storage/paths'
 import { scansIn } from './zip'
 
 /** What a command says: `out` on standard output, `problems` on standard error; any problem fails
@@ -53,13 +56,11 @@ export async function readFiles(
       const { scans, others } = scansIn(bytes)
       for (const scan of scans) await read(scan.bytes, scan.name)
       out.push(
-        `${basename(file)}: ${scans.length} scanned file${scans.length === 1 ? '' : 's'}${others ? `, and ${others} of another kind passed over` : ''}`,
+        `${basename(file)}: ${scans.length} scanned ${plural(scans.length, 'file', 'files')}${others ? `, and ${others} of another kind passed over` : ''}`,
       )
     } catch (error) {
       unread++
-      out.push(
-        `${basename(file)}: NOT READ: ${error instanceof Error ? error.message : String(error)}`,
-      )
+      out.push(`${basename(file)}: NOT READ: ${messageOf(error)}`)
     }
   }
   // The scans are recorded by now. Whatever goes wrong reading names is said beside them and fails
@@ -76,20 +77,18 @@ export async function readFiles(
         (outcome.unavailable ? outcome.waiting : 0)
       if (unread) {
         problems.push(
-          `${unread} name${unread === 1 ? ' was' : 's were'} not read; --no-names reads scans without them`,
+          `${unread} ${plural(unread, 'name was', 'names were')} not read; --no-names reads scans without them`,
         )
       }
     } catch (error) {
-      problems.push(
-        `the names were not read: ${error instanceof Error ? error.message : String(error)}`,
-      )
+      problems.push(`the names were not read: ${messageOf(error)}`)
     }
   }
   // A page passed over as blank is counted, so that it can be checked against the sheets scanned.
-  if (blank) out.push(`${blank} blank page${blank === 1 ? '' : 's'} passed over`)
+  if (blank) out.push(`${blank} blank ${plural(blank, 'page', 'pages')} passed over`)
   // A page that was not read is said on the page's line and by the command's result.
   if (unread) {
-    problems.push(`${unread} page${unread === 1 ? ' or file was' : 's or files were'} not read`)
+    problems.push(`${unread} ${plural(unread, 'page or file was', 'pages or files were')} not read`)
   }
   return { out, problems }
 }
@@ -110,14 +109,14 @@ export function headingLines(source: QuizSource): string[] {
   return [
     ...choices.map(
       (choice, index) =>
-        `${index + 1}\t${'  '.repeat(level(choice))}${choice.title.replace(/\s+/g, ' ').trim()}\t${choice.questions} ${choice.questions === 1 ? 'question' : 'questions'}`,
+        `${index + 1}\t${'  '.repeat(level(choice))}${choice.title.replace(/\s+/g, ' ').trim()}\t${choice.questions} ${plural(choice.questions, 'question', 'questions')}`,
     ),
     ...(opening.length
       ? ["An exam that takes any of these also carries the quiz's opening text."]
       : []),
     ...(loose
       ? [
-          `${loose} ${loose === 1 ? 'question stands' : 'questions stand'} before the quiz's first heading, under none: no exam takes ${loose === 1 ? 'it' : 'them'}.`,
+          `${loose} ${plural(loose, 'question stands', 'questions stand')} before the quiz's first heading, under none: no exam takes ${plural(loose, 'it', 'them')}.`,
         ]
       : []),
   ]
@@ -195,7 +194,7 @@ export async function regradeSaid(
   named: string[],
 ): Promise<string[]> {
   const missing = (error: NodeJS.ErrnoException) => {
-    throw error.code === 'ENOENT' && error.path?.endsWith('printing.json')
+    throw isNotThere(error) && error.path?.endsWith(PRINTING_FILES.record)
       ? new Error(`there is no printing ${code} in ${data}`)
       : error
   }

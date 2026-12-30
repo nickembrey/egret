@@ -1,16 +1,23 @@
-import { readFile, rename, writeFile } from 'node:fs/promises'
+import { rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { gradeSubmission } from './praxis/lesson.js'
 import { TRUE_FALSE } from './blocks'
 import { MATCH, SEEN, SURE } from './digits'
-import { place } from './folder'
+import { place, readIfThere } from './folder'
+import { isNotThere, messageOf } from './shared/errors'
+import { sumPoints } from './shared/points'
+import { inTurn } from './shared/queue'
+import { picturePath, PRINTING_FILES, printingPath, scanPath } from './storage/paths'
 import { components, cut, type Gray } from './image'
-import { BOTTOM, CELLS, LEFT, RIGHT, type Box } from './pdf'
+import { CELLS } from './quiz/notation'
+import { BOTTOM, LEFT, RIGHT, type Box } from './pdf'
 import {
   addHistory,
+  answerBoxOf,
   composePaper,
   loadPrinting,
   paperLabel,
+  paperOf,
   type ComposedPaper,
   type HistoryEvent,
   type Printing,
@@ -42,7 +49,6 @@ export interface Results {
   papers: Record<string, PaperRecord>
 }
 
-const resultsPath = (data: string, code: string) => place(data, 'printings', code, 'results.json')
 /** The file a question's picture is kept in. Each character other than a small letter, a digit, a
  * dot or a dash is written as its number between tildes, so two keys never share a file, on a disk
  * that does not tell capitals from small letters either. */
@@ -54,21 +60,14 @@ export const cropName = (key: string) =>
 export const NAME_CROP = 'name.png'
 
 export async function loadResults(data: string, code: string): Promise<Results> {
-  try {
-    // Read as it is found, through a link too; only writing looks at where a file leads (`place`).
-    const results = JSON.parse(
-      await readFile(join(data, 'printings', code, 'results.json'), 'utf8'),
-    ) as Results
-    if (results.format !== 'praxis-lite-results/v1') {
-      throw new Error(`${code}: unreadable results file`)
-    }
-    return results
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return { format: 'praxis-lite-results/v1', papers: {} }
-    }
-    throw error
+  // Read as it is found, through a link too; only writing looks at where a file leads (`place`).
+  const text = await readIfThere(join(data, ...printingPath(code, PRINTING_FILES.results)))
+  if (text === null) return { format: 'praxis-lite-results/v1', papers: {} }
+  const results = JSON.parse(text) as Results
+  if (results.format !== 'praxis-lite-results/v1') {
+    throw new Error(`${code}: unreadable results file`)
   }
+  return results
 }
 
 /** Writes the papers' present state and records what changed in the printing's history. Everything
@@ -82,14 +81,12 @@ export async function saveResults(
   results: Results,
   events: HistoryEvent[],
 ): Promise<void> {
-  const path = await resultsPath(data, code)
-  const fresh = await place(data, 'printings', code, 'results.json.new')
+  const path = await place(data, ...printingPath(code, PRINTING_FILES.results))
+  const fresh = await place(data, ...printingPath(code, `${PRINTING_FILES.results}.new`))
   await writeFile(fresh, JSON.stringify(results, null, 2) + '\n')
   await addHistory(data, code, events)
   await rename(fresh, path)
 }
-
-const turns = new Map<string, Promise<unknown>>()
 
 /** Changes a printing's results in one step: reads them, applies the change
  * and saves, with its history. Changes to one printing run one after
@@ -99,17 +96,12 @@ export function changeResults<T>(
   code: string,
   change: (results: Results) => { events: HistoryEvent[]; value: T },
 ): Promise<T> {
-  const path = `${data}\n${code}`
-  const turn = (turns.get(path) ?? Promise.resolve())
-    .catch(() => undefined)
-    .then(async () => {
-      const results = await loadResults(data, code)
-      const { events, value } = change(results)
-      await saveResults(data, code, results, events)
-      return value
-    })
-  turns.set(path, turn)
-  return turn
+  return inTurn(`results ${data}\n${code}`, async () => {
+    const results = await loadResults(data, code)
+    const { events, value } = change(results)
+    await saveResults(data, code, results, events)
+    return value
+  })
 }
 
 export const paperRecord = (results: Results, number: number): PaperRecord =>
@@ -149,13 +141,8 @@ export function readScan(
 ): Promise<PageReport[]> {
   // Scans given to one data folder are read one after another, so two of the same page never mix
   // one's pictures with the other's readings.
-  const turn = (scanTurns.get(data) ?? Promise.resolve())
-    .catch(() => undefined)
-    .then(() => readOneScan(data, file, name, now))
-  scanTurns.set(data, turn)
-  return turn
+  return inTurn(`scans ${data}`, () => readOneScan(data, file, name, now))
 }
-const scanTurns = new Map<string, Promise<unknown>>()
 
 /** Keeps a file in the folder's `scans` under a name nothing there has yet, never writing over what
  * is kept, and returns the name. */
@@ -163,7 +150,7 @@ async function keep(data: string, stamp: string, name: string, bytes: Uint8Array
   for (let again = 1; ; again++) {
     const kept = again === 1 ? `${stamp}-${name}` : `${stamp}-${again}-${name}`
     try {
-      await writeFile(await place(data, 'scans', kept), bytes, { flag: 'wx' })
+      await writeFile(await place(data, ...scanPath(kept)), bytes, { flag: 'wx' })
       return kept
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
@@ -195,7 +182,7 @@ async function readOneScan(
     const next = await pages.next().catch((error: unknown) => {
       report.push({
         page: number + 1,
-        error: `${name} is not a PDF, PNG or JPEG that can be opened here: ${error instanceof Error ? error.message : String(error)}`,
+        error: `${name} is not a PDF, PNG or JPEG that can be opened here: ${messageOf(error)}`,
       })
       return null
     })
@@ -216,20 +203,18 @@ async function readOneScan(
     try {
       const located = locatePage(scan)
       if (!printings.has(located.printing)) {
-        const { printing } = await loadPrinting(data, located.printing).catch(
-          (error: NodeJS.ErrnoException) => {
-            if (error.code === 'ENOENT') {
-              throw new Error(
-                `the page belongs to printing ${located.printing}, which is not in this data folder`,
-              )
-            }
-            throw error
-          },
-        )
+        const { printing } = await loadPrinting(data, located.printing).catch((error: unknown) => {
+          if (isNotThere(error)) {
+            throw new Error(
+              `the page belongs to printing ${located.printing}, which is not in this data folder`,
+            )
+          }
+          throw error
+        })
         printings.set(located.printing, { printing, changes: [] })
       }
       const { printing, changes } = printings.get(located.printing)!
-      const paper = printing.papers.find(candidate => candidate.number === located.paper)
+      const paper = paperOf(printing, located.paper)
       if (!paper || located.page > paper.layout.pages) {
         throw new Error(
           `printing ${located.printing} has no paper ${located.paper} page ${located.page}`,
@@ -248,7 +233,7 @@ async function readOneScan(
       )
       if (nameBox) {
         await writeFile(
-          await place(data, 'printings', printing.code, 'crops', String(paper.number), NAME_CROP),
+          await place(data, ...picturePath(printing.code, paper.number, NAME_CROP)),
           pngOf(cut(scan.gray, located.project, nameBox.rect, NAME_SCALE)),
         )
       }
@@ -301,14 +286,7 @@ async function readOneScan(
           )
         }
         await writeFile(
-          await place(
-            data,
-            'printings',
-            printing.code,
-            'crops',
-            String(paper.number),
-            cropName(key),
-          ),
+          await place(data, ...picturePath(printing.code, paper.number, cropName(key))),
           pngOf(picture),
         )
         readings[key] = reading
@@ -358,7 +336,7 @@ async function readOneScan(
         continue
       }
       await keep(data, stamp, `${safe}.unread-${number}.png`, pngOf(scan.gray))
-      report.push({ page: number, error: error instanceof Error ? error.message : String(error) })
+      report.push({ page: number, error: messageOf(error) })
     }
   }
   for (const [code, { changes }] of printings) {
@@ -459,10 +437,6 @@ export function validCorrection(question: PaperQuestion, text: string): boolean 
   )
 }
 
-/** A sum of points, which may be tenths, without the stray digits adding fractions leaves. */
-const total = (points: number[]) =>
-  Math.round(points.reduce((sum, point) => sum + point, 0) * 1e6) / 1e6
-
 export function gradePaper(
   printing: Printing,
   composed: ComposedPaper,
@@ -516,9 +490,7 @@ export function gradePaper(
               ? 'True'
               : 'False',
     }
-    const page = printing.papers
-      .find(paper => paper.number === number)!
-      .layout.boxes.find(box => box.key === key && box.kind !== 'name')!.page
+    const { page } = answerBoxOf(paperOf(printing, number)!, key)!
     if (!record?.pages[String(page)]) return { ...base, status: 'missing', earned: null }
     const read = reading && reading.state !== 'unclear' ? reading : null
     // A number read as the right answer needs less confidence than any other reading (MATCH in
@@ -548,7 +520,7 @@ export function gradePaper(
     }
     return { ...base, status: right ? 'correct' : 'wrong', earned: right ? worth : 0 }
   })
-  const pages = printing.papers.find(paper => paper.number === number)!.layout.pages
+  const pages = paperOf(printing, number)!.layout.pages
   return {
     number,
     label: paperLabel(printing.code, number),
@@ -558,8 +530,8 @@ export function gradePaper(
     unscanned: Array.from({ length: pages }, (_unused, index) => index + 1).filter(
       page => !record?.pages[String(page)],
     ),
-    earned: total(answers.map(answer => answer.earned ?? 0)),
-    possible: total(answers.map(answer => answer.points)),
+    earned: sumPoints(answers.map(answer => answer.earned ?? 0)),
+    possible: sumPoints(answers.map(answer => answer.points)),
     open: answers.filter(answer => answer.earned === null).length,
   }
 }
@@ -573,7 +545,7 @@ export async function updatePaper(
   change: { name?: string; corrections?: Record<string, string | null> },
 ): Promise<void> {
   const { printing, sources } = await loadPrinting(data, code)
-  const paper = printing.papers.find(candidate => candidate.number === number)
+  const paper = paperOf(printing, number)
   if (!paper) throw new Error(`printing ${code} has no paper ${number}`)
   const questions = composePaper(printing, sources, paper).questions
   const name = change.name?.trim()
@@ -597,7 +569,7 @@ export async function updatePaper(
     }
     for (const [key, value] of Object.entries(change.corrections ?? {})) {
       const text = value?.trim() ?? null
-      const page = paper.layout.boxes.find(box => box.key === key && box.kind !== 'name')!.page
+      const { page } = answerBoxOf(paper, key)!
       // Only a scanned answer can be said to hold something.
       if (!record.pages[String(page)]) {
         throw new Error(

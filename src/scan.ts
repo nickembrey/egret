@@ -14,6 +14,7 @@ import {
   type Projection,
 } from './image'
 import { MARKS, MARK_SIZE, QR } from './pdf'
+import { messageOf } from './shared/errors'
 
 /** Scans are read at about 200 dots per inch of a Letter page; more adds time, not accuracy. */
 const SCAN_WIDTH = 1700
@@ -40,6 +41,21 @@ function grayOf(rgba: Uint8ClampedArray, width: number, height: number): Gray {
   return { width, height, data }
 }
 
+const openPdf = (file: Uint8Array) =>
+  getDocument({ data: new Uint8Array(file), verbosity: 0, wasmUrl: PDF_DECODERS }).promise
+
+/** How many pages a PDF has, when it can be opened. */
+export async function pagesIn(file: Uint8Array): Promise<number | undefined> {
+  try {
+    const pdf = await openPdf(file)
+    const pages = pdf.numPages
+    await pdf.loadingTask.destroy()
+    return pages
+  } catch {
+    return undefined
+  }
+}
+
 /** One page of a scanned file, or why that page could not be opened. */
 export type ScannedPage = { page: ScanPage } | { unopened: string }
 
@@ -48,11 +64,7 @@ export type ScannedPage = { page: ScanPage } | { unopened: string }
  * damaged there can show fewer pages than it has. A file that cannot be opened at all throws. */
 export async function* scannedPages(file: Uint8Array): AsyncGenerator<ScannedPage> {
   if (Buffer.from(file.subarray(0, 5)).toString('latin1') === '%PDF-') {
-    const pdf = await getDocument({
-      data: new Uint8Array(file),
-      verbosity: 0,
-      wasmUrl: PDF_DECODERS,
-    }).promise
+    const pdf = await openPdf(file)
     try {
       for (let number = 1; number <= pdf.numPages; number++) {
         let scanned: ScannedPage
@@ -72,7 +84,7 @@ export async function* scannedPages(file: Uint8Array): AsyncGenerator<ScannedPag
           scanned = { page: { rgba, gray: grayOf(rgba, canvas.width, canvas.height) } }
           page.cleanup()
         } catch (error) {
-          scanned = { unopened: error instanceof Error ? error.message : String(error) }
+          scanned = { unopened: messageOf(error) }
         }
         yield scanned
       }

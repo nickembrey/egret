@@ -10,11 +10,10 @@ import {
   createPrinting,
   gradingOf,
   loadPrinting,
-  printingFolder,
   regradePrinting,
 } from '../src/printing'
 import { changeResults, gradePrinting, paperRecord, readScan } from '../src/results'
-import { sampleData } from './support'
+import { printingFolder, sampleData } from './support'
 
 // As in the grading tests, papers are Egret's own unmarked prints, and a reading is written into
 // the results by hand.

@@ -3,10 +3,10 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
 import { createCanvas } from '@napi-rs/canvas'
-import { createPrinting, printingFolder } from '../src/printing'
+import { createPrinting } from '../src/printing'
 import { inkLevel, readRow, readTickBoxes } from '../src/read'
 import { locatePage } from '../src/scan'
-import { pagesOf, sampleData } from './support'
+import { pagesOf, printingFolder, sampleData } from './support'
 
 // These tests read Egret's own printed papers. How well handwriting is read was checked by hand and
 // measured on public handwriting collections (src/digits.ts), not with a simulated pen here.

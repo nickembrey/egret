@@ -2,34 +2,27 @@ import { createHash } from 'node:crypto'
 import { readFile, unlink } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { unzipSync } from 'fflate'
-import { refuse } from './asked'
+import { messageOf, refuse } from './shared/errors'
+import { sumPoints } from './shared/points'
+import { PRINTING_FILES, printingPath, QUIZ_FILES, quizPath } from './storage/paths'
 import { forgetQuiz } from './course'
-import { claim, place, put, setAside, there } from './folder'
+import { claim, place, put, readIfThere, setAside, there } from './folder'
 import { formOf, type QuizFiles } from './form'
-import { drawValues, materialize, points } from './quiz'
+import { drawValues, materialize, points, titleIn } from './quiz'
+import { isNoFile } from './zip'
 import { existingPrintings, listQuizSlugs, loadQuiz, type Printing } from './printing'
 
 /** The quizzes of a folder, each in `quizzes/` by itself: listing them, writing them and taking
  * them away. What is done to a quiz here changes no papers made of it, which are graded by the copy
  * kept with them. */
-const FILES = {
-  lesson: 'lesson.md',
-  values: 'written-quiz-values.json',
-  meta: 'meta.json',
-} as const
-
 export async function quizFiles(data: string, slug: string): Promise<QuizFiles> {
-  const read = (file: string) =>
-    readFile(join(data, 'quizzes', slug, file), 'utf8').catch((error: NodeJS.ErrnoException) => {
-      if (error.code === 'ENOENT') return null
-      throw error
-    })
+  const read = (file: string) => readIfThere(join(data, ...quizPath(slug, file)))
   const [lesson, values, meta] = await Promise.all([
-    read(FILES.lesson),
-    read(FILES.values),
-    read(FILES.meta),
+    read(QUIZ_FILES.lesson),
+    read(QUIZ_FILES.values),
+    read(QUIZ_FILES.meta),
   ])
-  if (lesson === null && !(await there(data, 'quizzes', slug))) {
+  if (lesson === null && !(await there(data, ...quizPath(slug)))) {
     return refuse(`there is no quiz ${slug} in the data folder`, 404)
   }
   return { lesson: lesson ?? '', values, meta }
@@ -48,8 +41,8 @@ async function writeQuiz(
   for (const key of ['lesson', 'values', 'meta'] as const) {
     const content = files[key]
     if (content === before?.[key]) continue
-    if (content !== null) await put(data, content, 'quizzes', slug, FILES[key])
-    else if (before) await unlink(await place(data, 'quizzes', slug, FILES[key]))
+    if (content !== null) await put(data, content, ...quizPath(slug, QUIZ_FILES[key]))
+    else if (before) await unlink(await place(data, ...quizPath(slug, QUIZ_FILES[key])))
   }
 }
 
@@ -85,7 +78,7 @@ export async function addQuizFiles(
 ): Promise<string> {
   const stem = slugFor(wanted)
   let slug = stem
-  for (let count = 2; !(await claim(data, 'quizzes', slug)); count++) slug = `${stem}-${count}`
+  for (let count = 2; !(await claim(data, ...quizPath(slug))); count++) slug = `${stem}-${count}`
   await writeQuiz(data, slug, files)
   return slug
 }
@@ -108,7 +101,7 @@ export async function copyQuiz(data: string, slug: string): Promise<string> {
 }
 export async function removeQuiz(data: string, slug: string): Promise<void> {
   await quizFiles(data, slug)
-  await setAside(data, slug, [['quizzes', slug]], () => forgetQuiz(data, slug))
+  await setAside(data, slug, [quizPath(slug)], () => forgetQuiz(data, slug))
 }
 
 /** The most that the quizzes of one zip file may take unpacked. */
@@ -120,20 +113,14 @@ export function quizzesIn(
   zip: Uint8Array,
   name: string,
 ): { quizzes: { name: string; files: QuizFiles }[]; others: number; wrong?: string } {
-  const known = new Set<string>(Object.values(FILES))
+  const known = new Set<string>(Object.values(QUIZ_FILES))
   const all: string[] = []
   let size = 0
   let found: Record<string, Uint8Array>
   try {
     found = unzipSync(zip, {
       filter: file => {
-        if (
-          file.name.endsWith('/') ||
-          file.name.startsWith('__MACOSX/') ||
-          basename(file.name).startsWith('.')
-        ) {
-          return false
-        }
+        if (isNoFile(file.name)) return false
         all.push(file.name)
         if (!known.has(basename(file.name))) return false
         size += file.originalSize
@@ -157,7 +144,7 @@ export function quizzesIn(
   const text = (path: string) =>
     Object.hasOwn(found, path) ? new TextDecoder().decode(found[path]) : null
   const lessons = Object.keys(found)
-    .filter(path => basename(path) === FILES.lesson)
+    .filter(path => basename(path) === QUIZ_FILES.lesson)
     .sort()
   const folders = new Set(lessons.map(path => dirname(path)))
   return {
@@ -167,7 +154,11 @@ export function quizzesIn(
       const at = (file: string) => (folder === '.' ? file : `${folder}/${file}`)
       return {
         name: folder === '.' ? name.replace(/\.zip$/i, '') : basename(folder),
-        files: { lesson: text(path)!, values: text(at(FILES.values)), meta: text(at(FILES.meta)) },
+        files: {
+          lesson: text(path)!,
+          values: text(at(QUIZ_FILES.values)),
+          meta: text(at(QUIZ_FILES.meta)),
+        },
       }
     }),
   }
@@ -183,7 +174,10 @@ async function madeOf(data: string): Promise<Map<string, { papers: number; at: s
     let record = records.get(key)
     if (!record) {
       // One that cannot be read is said among the papers, not here.
-      const printing = await readFile(join(data, 'printings', code, 'printing.json'), 'utf8')
+      const printing = await readFile(
+        join(data, ...printingPath(code, PRINTING_FILES.record)),
+        'utf8',
+      )
         .then(
           text => JSON.parse(text) as Printing,
           () => null,
@@ -240,7 +234,7 @@ export async function quizList(data: string): Promise<Listed[]> {
 }
 async function listing(data: string, slug: string): Promise<Omit<Listed, 'made'>> {
   try {
-    const quiz = await loadQuiz(join(data, 'quizzes', slug), slug)
+    const quiz = await loadQuiz(join(data, ...quizPath(slug)), slug)
     const { questions, body } = materialize(
       quiz,
       drawValues(quiz, () => 0),
@@ -250,27 +244,19 @@ async function listing(data: string, slug: string): Promise<Omit<Listed, 'made'>
       title: quiz.title,
       randomized: quiz.values !== null,
       questions: questions.length,
-      points: Math.round(questions.reduce((sum, one) => sum + points(one), 0) * 1e6) / 1e6,
+      points: sumPoints(questions.map(points)),
       words: body,
     }
   } catch (error) {
     const files = await quizFiles(data, slug).catch(() => null)
-    let title: unknown
-    try {
-      title = (JSON.parse(files?.meta ?? '{}') as { title?: unknown }).title
-    } catch {
-      /* Its folder's name stands for it. */
-    }
     const empty =
-      files !== null && (await there(data, 'quizzes', slug, FILES.lesson)) && !files.lesson.trim()
+      files !== null &&
+      (await there(data, ...quizPath(slug, QUIZ_FILES.lesson))) &&
+      !files.lesson.trim()
     return {
       slug,
-      title: typeof title === 'string' && title.trim() ? title.trim() : slug,
-      error: empty
-        ? 'It has no questions yet.'
-        : error instanceof Error
-          ? error.message
-          : String(error),
+      title: titleIn(files?.meta ?? null) ?? slug,
+      error: empty ? 'It has no questions yet.' : messageOf(error),
     }
   }
 }
@@ -280,12 +266,6 @@ async function listing(data: string, slug: string): Promise<Omit<Listed, 'made'>
 export async function quizView(data: string, slug: string) {
   const files = await quizFiles(data, slug)
   const made = formOf(slug, files)
-  let title = slug
-  try {
-    const said = (JSON.parse(files.meta ?? '{}') as { title?: unknown }).title
-    if (typeof said === 'string' && said.trim()) title = said.trim()
-  } catch {
-    /* Its folder's name stands for it. */
-  }
+  const title = titleIn(files.meta) ?? slug
   return { slug, title, ...files, state: stateOf(files), ...made }
 }

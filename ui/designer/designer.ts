@@ -25,6 +25,7 @@ import {
 } from 'prosemirror-view'
 import type { QuizForm } from '../../src/form'
 import type { Preview } from '../../src/preview'
+import { CELLS, PLAIN_NUMBER, VALUE_NAME } from '../../src/quiz/notation'
 import {
   addQuestion,
   addTable,
@@ -62,9 +63,6 @@ export interface Designer {
 }
 
 const { nodes, marks } = schema
-const CELLS = 6
-const PLAIN = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/
-const NAME = /^[A-Za-z][A-Za-z0-9_]{0,47}$/
 const FUNCTIONS = new Set(['floor', 'ceil', 'round', 'abs', 'min', 'max'])
 const KINDS = { numeric: 'a number', choices: 'choices', true_false: 'true or false' }
 /** A formula with a value's name put for another. What stands in quotation marks is words, not
@@ -170,7 +168,7 @@ export function designer(h: Make, form: QuizForm, changed: (form: QuizForm) => v
         JSON.stringify(`  (${worth} ${worth === 1 ? 'point' : 'points'})`),
       )
       const said = answer.trim()
-      const right = PLAIN.test(said) ? said : (sample.right[id!] ?? '')
+      const right = PLAIN_NUMBER.test(said) ? said : (sample.right[id!] ?? '')
       const now = JSON.stringify([kind, id, said, right])
       if (now === this.shown) return
       this.shown = now
@@ -482,14 +480,14 @@ export function designer(h: Make, form: QuizForm, changed: (form: QuizForm) => v
     if (!dispatch || !on) return true
     const name = nameless()
     const number = Number(picked)
-    const step = PLAIN.test(picked) ? 10 ** -(picked.split('.')[1]?.length ?? 0) : 1
+    const step = PLAIN_NUMBER.test(picked) ? 10 ** -(picked.split('.')[1]?.length ?? 0) : 1
     const places = picked.split('.')[1]?.length ?? 0
     const near = (by: number) => (number + by * step).toFixed(places)
     const low = number - 3 * step > 0 || number <= 0 ? -3 : 0
     const value: Value =
       empty || !picked
         ? { kind: 'number', name, label: name, min: '2', max: '9', step: '1' }
-        : PLAIN.test(picked)
+        : PLAIN_NUMBER.test(picked)
           ? {
               kind: 'number',
               name,
@@ -771,7 +769,9 @@ export function designer(h: Make, form: QuizForm, changed: (form: QuizForm) => v
             told(() => {
               const said = (now('answer')() ?? '').trim()
               const right = sample.right[id]
-              return !PLAIN.test(said) && right !== undefined ? `${right} on this paper.` : ''
+              return !PLAIN_NUMBER.test(said) && right !== undefined
+                ? `${right} on this paper.`
+                : ''
             }),
             h(
               'label',
@@ -831,7 +831,7 @@ export function designer(h: Make, form: QuizForm, changed: (form: QuizForm) => v
         said.textContent =
           typed === name
             ? ''
-            : !NAME.test(typed)
+            : !VALUE_NAME.test(typed)
               ? 'A name is letters, digits and _, and starts with a letter.'
               : FUNCTIONS.has(typed)
                 ? `${typed} has a meaning of its own in a formula.`

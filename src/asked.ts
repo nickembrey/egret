@@ -1,15 +1,5 @@
-/** A request the page's server will not do, with the HTTP status it answers. */
-export class Refusal extends Error {
-  constructor(
-    message: string,
-    readonly status = 400,
-  ) {
-    super(message)
-  }
-}
-export const refuse = (message: string, status = 400): never => {
-  throw new Refusal(message, status)
-}
+import { refuse } from './shared/errors'
+import { inTurn } from './shared/queue'
 
 export interface Answer {
   status?: number
@@ -20,6 +10,9 @@ export const json = (value: unknown): Answer => ({
   type: 'application/json',
   body: JSON.stringify(value),
 })
+
+/** The most bytes that an uploaded file may have. */
+export const LARGEST_UPLOAD = 400_000_000
 
 /** What is asked of the page's server: by what method, and what is sent with it, up to a number of
  * bytes. */
@@ -41,9 +34,5 @@ export async function input(request: Asked): Promise<Record<string, unknown>> {
 /** One thing is changed at a time: a request that changes anything waits for the one before it. So
  * a change that is made only if a thing is still in the state its screen read is checked and made
  * with nothing coming between. */
-let turns: Promise<unknown> = Promise.resolve()
-export function inTurn<T>(work: () => Promise<T>): Promise<T> {
-  const turn = turns.catch(() => undefined).then(work)
-  turns = turn
-  return turn
-}
+export const oneChangeAtATime = <T>(change: () => Promise<T>): Promise<T> =>
+  inTurn('change', change)

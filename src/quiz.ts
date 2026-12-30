@@ -1,5 +1,7 @@
 import { compileLesson, type LessonQuestion } from './praxis/lesson.js'
 import { generateQuizValues, type QuizValues } from './praxis/quiz-values.js'
+import { PLACEHOLDER } from './quiz/notation'
+import { sumPoints } from './shared/points'
 import {
   materializeWrittenQuiz,
   writtenQuizValuesSchema,
@@ -43,7 +45,7 @@ export interface GradingChange {
  * paper's points add up exactly, and its total in the grades file is the sum of its answers' points
  * as the file shows them. */
 const MOST_POINTS = 1_000_000
-const sixPlaces = (value: number) => Math.round(value * 1e6) / 1e6 === value
+const sixPlaces = (value: number) => sumPoints([value]) === value
 
 /** What Praxis's own checks say is wrong with a quiz's values, a line each, in place of the list
  * they throw. */
@@ -212,7 +214,16 @@ export function regraded(source: QuizSource, change: GradingChange): QuizSource 
 export const PAPER_KINDS = ['numeric', 'multiple-choice', 'true-false'] as const
 export type PaperQuestion = Extract<LessonQuestion, { kind: (typeof PAPER_KINDS)[number] }>
 
-const PLACEHOLDER = /\[\[([A-Za-z][A-Za-z0-9_]{0,47})\]\]/g
+/** The title that a quiz's meta.json gives, or null when it gives none that can be read. The name
+ * of the quiz's folder stands in its place. */
+export function titleIn(meta: string | null): string | null {
+  try {
+    const { title } = JSON.parse(meta ?? '{}') as { title?: unknown }
+    return typeof title === 'string' && title.trim() ? title.trim() : null
+  } catch {
+    return null
+  }
+}
 
 export const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 

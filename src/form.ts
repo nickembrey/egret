@@ -1,12 +1,10 @@
-import remarkDirective from 'remark-directive'
-import remarkGfm from 'remark-gfm'
-import remarkParse from 'remark-parse'
-import { unified } from 'unified'
 import { z } from 'zod'
 import { compileLesson } from './praxis/lesson.js'
 import type { WrittenQuizValues } from './praxis/written-quiz-values.js'
 import { paperBlocks } from './blocks'
 import { drawValues, materialize, parseQuiz, PAPER_KINDS, plainly, type QuizSource } from './quiz'
+import { readMarkdownLeavingFormulas } from './quiz/markdown'
+import { PLAIN_NUMBER, VALUE_NAME } from './quiz/notation'
 
 /** A quiz's own files, as they are in its folder. */
 export interface QuizFiles {
@@ -88,18 +86,6 @@ export type QuizForm = z.infer<typeof quizForm>
 type Question = QuizForm['questions'][number]
 type Part = z.infer<typeof part>
 
-interface Node {
-  type: string
-  name?: string
-  lang?: string | null
-  meta?: string | null
-  value?: string
-  attributes?: Record<string, string | null | undefined> | null
-  children?: Node[]
-  position?: { start: { line: number }; end: { line: number } }
-}
-const PLAIN = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/
-const NAME = /^[A-Za-z][A-Za-z0-9_]{0,47}$/
 const namesIn = (formula: string): string[] =>
   formula.replace(/"(?:[^"\\]|\\.)*"/g, ' ').match(/[A-Za-z][A-Za-z0-9_]*/g) ?? []
 
@@ -112,9 +98,7 @@ function read(slug: string, files: QuizFiles): QuizForm {
   const meta = files.meta === null ? {} : (JSON.parse(files.meta) as { title?: unknown })
   const variables = values?.variables ?? []
   const bound = values?.questions ?? {}
-  const nodes =
-    (unified().use(remarkParse).use(remarkGfm).use(remarkDirective).parse(lesson) as Node)
-      .children ?? []
+  const nodes = readMarkdownLeavingFormulas(lesson)
   const questions: Question[] = []
   let above: Part[] = []
   let started: number | null = null
@@ -258,7 +242,8 @@ export function write(slug: string, form: QuizForm, before: QuizFiles | null): Q
   const drawn =
     form.values.length > 0 ||
     form.questions.some(
-      one => one.kind === 'numeric' && !PLAIN.test(one.answer.trim()) && one.answer.trim() !== '',
+      one =>
+        one.kind === 'numeric' && !PLAIN_NUMBER.test(one.answer.trim()) && one.answer.trim() !== '',
     )
   const variables: WrittenQuizValues['variables'] = form.values.map(one => {
     const label = one.label.trim() || one.name || 'Value'
@@ -319,13 +304,13 @@ export function write(slug: string, form: QuizForm, before: QuizFiles | null): Q
       }
     }
     let answer = one.answer.trim()
-    if (one.kind === 'numeric' && answer !== '' && !PLAIN.test(answer)) {
+    if (one.kind === 'numeric' && answer !== '' && !PLAIN_NUMBER.test(answer)) {
       const formula = unbraced(answer)
       if (!taken.has(formula)) {
         // A formula of this question alone is a value of the quiz that no other place names.
         let name = was?.value ?? ''
         const stem = (
-          NAME.test(one.id.replace(/[^A-Za-z0-9]+/g, ''))
+          VALUE_NAME.test(one.id.replace(/[^A-Za-z0-9]+/g, ''))
             ? one.id.replace(/[^A-Za-z0-9]+/g, '')
             : 'question'
         ).slice(0, 36)
@@ -338,7 +323,7 @@ export function write(slug: string, form: QuizForm, before: QuizFiles | null): Q
       } else {
         edit.answerVariable = formula
       }
-      answer = was?.answer && PLAIN.test(was.answer) ? was.answer : '0'
+      answer = was?.answer && PLAIN_NUMBER.test(was.answer) ? was.answer : '0'
     }
     if (Object.keys(edit).length) questions[one.id] = edit
     const tolerance = one.tolerance?.trim()
