@@ -1,3 +1,4 @@
+/** The form a quiz is edited as. */
 import { z } from 'zod'
 import { PAPER_KINDS } from '../quiz'
 

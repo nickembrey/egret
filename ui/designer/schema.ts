@@ -1,3 +1,4 @@
+/** The parts a paper is made of while it is edited. */
 import { Schema, type NodeSpec } from 'prosemirror-model'
 import { tableNodes } from 'prosemirror-tables'
 

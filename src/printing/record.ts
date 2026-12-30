@@ -8,7 +8,7 @@ import { loadQuiz } from '../quiz/files'
 import { applyGradingChange } from '../quiz/grading-change'
 import type { QuizSource } from '../quiz/quiz'
 import { isNotThere, readableError } from '../shared/errors'
-import { printedQuizPath, PRINTING_FILES, printingPath } from '../storage/paths'
+import { printedQuizPath, PRINTING_FILES, printingPath, PRINTINGS } from '../storage/paths'
 import { loadGradingChanges, type RecordedChange } from './history'
 
 /** One quiz's share of a printing. Without `chosen` it is the whole quiz, and the printing has no
@@ -60,7 +60,7 @@ export const answerBoxOf = (paper: PrintingPaper, key: string): Box | undefined 
  * folder is read as it is found. */
 export async function existingPrintings(data: string): Promise<string[]> {
   try {
-    return (await readdir(join(data, 'printings'), { withFileTypes: true }))
+    return (await readdir(join(data, PRINTINGS), { withFileTypes: true }))
       .filter(
         entry => (entry.isDirectory() || entry.isSymbolicLink()) && PRINTING_CODE.test(entry.name),
       )

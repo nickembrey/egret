@@ -1,3 +1,4 @@
+/** What is told of a version: its branch, its commit and when that was made. */
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { COMMIT, FIRST, ORIGIN, type Origin, readJson, versionFolder } from './versions'

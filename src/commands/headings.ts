@@ -1,3 +1,4 @@
+/** The `headings` command: lists what an exam can take from a quiz. */
 import { resolve } from 'node:path'
 import { type Choice, examParts } from '../quiz/exam-choices'
 import { loadQuiz } from '../quiz/files'

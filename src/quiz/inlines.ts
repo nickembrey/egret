@@ -1,3 +1,4 @@
+/** The words inside a line of a quiz, with their styles. */
 import { type MarkdownNode, saysItsAddress } from './markdown'
 
 /** A run of words, as a paper prints it. */

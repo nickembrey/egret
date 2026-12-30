@@ -1,3 +1,4 @@
+/** The `check` command: whether this version of Egret can take the place of the one in use. */
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

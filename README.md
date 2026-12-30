@@ -23,12 +23,14 @@ have, and changes to it. `node dist/egret.mjs back` returns to the version befor
 Egret asks GitHub for something only when you ask it to, and an update leaves your
 quizzes, papers and scans as they are.
 
+## The code
+
+[ARCHITECTURE.md](ARCHITECTURE.md) follows a quiz through Egret and says where
+each part of that is, what the words mean, and what has to stay as it is. Read it
+before changing anything.
+
 The quizzes and classes in `tests` and `example` are made up. Please put nothing
 about a real course or student in this repository or its issues.
-
-The files in `src/praxis` say what a quiz means and how it is graded. They are
-copies of files in Praxis, another program of the author's, and have to stay the
-same as those.
 
 ## Licence
 

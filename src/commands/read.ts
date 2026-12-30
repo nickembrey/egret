@@ -1,3 +1,4 @@
+/** The `read` command: reads scanned files, and the names on their papers. */
 import { readFile } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'
 import { namesReport, readNames } from '../names/read-names'

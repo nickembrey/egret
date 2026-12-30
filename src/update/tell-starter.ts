@@ -1,3 +1,4 @@
+/** How a running version speaks to the starter. */
 import type { ToStarter } from './starter'
 
 /** Tells the starter something, when this program runs under it. */

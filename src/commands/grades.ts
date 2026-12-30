@@ -1,3 +1,4 @@
+/** The `grades` command: prints the grades of a printing. */
 import { gradePrinting } from '../grades/grade-paper'
 import { gradesFile } from '../grades/grades-file'
 import { isNotThere } from '../shared/errors'

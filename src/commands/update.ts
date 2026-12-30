@@ -1,3 +1,4 @@
+/** The `update` command: lists the branches Egret can be updated from, and changes to one. */
 import { type Updater, updaterUnderStarter } from '../update/updater'
 import { describeVersion } from '../update/version-info'
 import type { Command } from './command'

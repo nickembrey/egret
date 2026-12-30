@@ -1,3 +1,4 @@
+/** Finds the scanned files in a zip file. */
 import { unzipSync } from 'fflate'
 import { messageOf } from '../shared/errors'
 import { isNotAFile } from '../shared/zip'

@@ -4,19 +4,9 @@ import { createCanvas } from '@napi-rs/canvas'
 import type { Gray } from '../scan/pixels'
 import { cropToWriting } from './writing'
 
-// The name reader is PaddleOCR's PP-OCRv6 medium text-line recognizer, as
-// PaddlePaddle publishes it for ONNX, unchanged (Apache-2.0):
-// https://huggingface.co/PaddlePaddle/PP-OCRv6_medium_rec_onnx at revision
-// 50c7eacafc52fa7bcf4194e8cd08e46f8558504b. models/name-reader holds its two
-// files:
-// - inference.onnx, the model (76,554,979 bytes, SHA-256
-//   9c09abf0957f7968c7586464b7397b84ad2387a0497a351af40e9acc71b673ba);
-// - inference.yml, its own description (150,580 bytes, SHA-256
-//   991b700facf5b50a7de193468207d5f4255b538dde0d312ae3b7c7a9b6873129): how a
-//   picture is prepared and which character each output stands for.
-// It reads one line of print or handwriting in one pass, and runs on
-// onnxruntime-web (MIT), ONNX Runtime compiled to WebAssembly. It uses no
-// network, and no picture leaves this computer.
+/** The model reads one line of print or handwriting in one pass. It runs here, on onnxruntime-web,
+ * and uses no network, so no picture leaves this computer. models/README.md says where it is from.
+ */
 const MODEL = new URL('../models/name-reader/', import.meta.url)
 
 /** The characters the model can write, in its own order, from the list in its

@@ -1,3 +1,4 @@
+/** Finds, fetches and changes versions of Egret. */
 import { mkdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { type Commit, fetchBranches, fetchNewestCommit, parseCopyName } from './github'

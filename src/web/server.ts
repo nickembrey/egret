@@ -1,3 +1,4 @@
+/** The server of Egret's page, which answers this computer only. */
 import { randomBytes } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type Server } from 'node:http'

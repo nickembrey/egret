@@ -1,3 +1,4 @@
+/** The `regrade` command: says how a printed quiz is graded, and changes it. */
 import { changeGrading } from '../printing/change-grading'
 import { loadPrinting } from '../printing/record'
 import { currentGrading, type GradedQuestion } from '../quiz/current-grading'

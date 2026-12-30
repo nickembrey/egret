@@ -1,3 +1,4 @@
+/** Runs npm and Node for an update. */
 import { spawn } from 'node:child_process'
 import { delimiter, dirname } from 'node:path'
 

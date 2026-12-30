@@ -1,3 +1,6 @@
+/** The starter: runs the version of Egret in use, and puts another in its place when asked. The one
+ * first installed is never replaced, so all it needs is in this file and `versions.ts`, and what it
+ * asks of a version can never change. */
 import { type ChildProcess, spawn } from 'node:child_process'
 import { access } from 'node:fs/promises'
 import { join } from 'node:path'

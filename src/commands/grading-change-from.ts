@@ -1,3 +1,4 @@
+/** Reads a change of grading as it is typed after `regrade`. */
 import type { GradingChange, QuestionRule } from '../quiz/quiz'
 
 type Kind = keyof QuestionRule | 'formula'

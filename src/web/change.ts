@@ -1,3 +1,4 @@
+/** Makes the changes that the page asks for, one at a time. */
 import { inTurn } from '../shared/queue'
 import { answerJson, type PageAnswer } from './http'
 

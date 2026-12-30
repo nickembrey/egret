@@ -1,3 +1,4 @@
+/** The `serve` command: opens Egret's page. */
 import { tellStarter } from '../update/tell-starter'
 import { updaterUnderStarter } from '../update/updater'
 import { serve } from '../web/server'

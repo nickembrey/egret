@@ -1,3 +1,4 @@
+/** The `exam` command: prints an exam made of parts of several quizzes. */
 import { createPrinting } from '../printing/create'
 import type { PrintingPart } from '../printing/record'
 import type { Command } from './command'

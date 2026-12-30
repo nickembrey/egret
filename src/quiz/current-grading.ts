@@ -1,3 +1,4 @@
+/** How a printed quiz is graded now, with every change made to its grading since. */
 import { type PaperQuestion, pointsOf, type QuizSource } from './quiz'
 import { materializeSmallest } from './values'
 

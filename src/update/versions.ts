@@ -1,3 +1,4 @@
+/** The versions of Egret on this computer, and which of them is in use. */
 import { readdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 

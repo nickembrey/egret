@@ -4,7 +4,7 @@ import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isNotThere, messageOf, refuse } from '../shared/errors'
 import { readIfThere, exists } from '../storage/data-folder'
-import { QUIZ_FILES, quizPath } from '../storage/paths'
+import { QUIZ_FILES, quizPath, QUIZZES } from '../storage/paths'
 import { parseQuiz } from './parse'
 import type { QuizSource } from './quiz'
 
@@ -37,7 +37,7 @@ export async function loadQuiz(folder: string, slug: string): Promise<QuizSource
  * quiz says why when it is loaded. */
 export async function listQuizSlugs(data: string): Promise<string[]> {
   try {
-    return (await readdir(join(data, 'quizzes'), { withFileTypes: true }))
+    return (await readdir(join(data, QUIZZES), { withFileTypes: true }))
       .filter(entry => entry.isDirectory() || entry.isSymbolicLink())
       .map(entry => entry.name)
       .sort()

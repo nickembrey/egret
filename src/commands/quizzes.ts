@@ -1,3 +1,4 @@
+/** The `quizzes` command: lists the quizzes and the printings of the folder. */
 import { resolve } from 'node:path'
 import { existingPrintings } from '../printing/record'
 import { listQuizSlugs, loadQuiz } from '../quiz/files'

@@ -2,37 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { IMAGE_SIDE } from './digit-image'
 
-// The digit reader's weights, models/digit-reader.bin (5,392,584 bytes,
-// SHA-256 e0254c86661a316197c8f420c9a496a4151caae79005ebd7e39643576e8b1434),
-// are fixed data: nothing in this repository builds or refreshes them. They
-// are six convolutional networks of 449,371 numbers each, trained for
-// Egret in November 2026 on:
-// - handwritten digits of the NIST Special Database 19 as QMNIST prepares
-//   them (https://github.com/facebookresearch/qmnist, BSD-style licence,
-//   copyright Facebook, Inc. and its affiliates): QMNIST's reconstruction of
-//   the 60,000 MNIST training digits, and the digits of 1,231 further NIST
-//   writers;
-// - the scanned digits of ten writers of kensanata/numbers, set 1
-//   (https://github.com/kensanata/numbers, CC0 1.0);
-// - the pen traces of 27 writers of the UCI "Pen-Based Recognition of
-//   Handwritten Digits" set (E. Alpaydin and F. Alimoglu,
-//   https://doi.org/10.24432/C5MG6K, CC BY 4.0);
-// - the pen traces of the 40 training writers of "UJI Pen Characters
-//   (Version 2)" (D. Llorens, F. Prat, A. Marzal, J. M. Vilar and others,
-//   UCI Machine Learning Repository, dataset 177, CC BY 4.0);
-// - the 32x32 bitmaps of the 30 training writers of the UCI "Optical
-//   Recognition of Handwritten Digits" set (E. Alpaydin and C. Kaynak,
-//   dataset 80, CC BY 4.0);
-// - the "Semeion Handwritten Digit" set (Semeion Research Center of Sciences
-//   of Communication, Rome, and Tattile, Mairano; UCI dataset 178, CC BY 4.0);
-// - digits drawn by program in forms the first set misread: ones with a
-//   flag, sevens with a bar, fours open, closed and in two strokes.
-// No writer of a training digit wrote any digit the reader was calibrated or
-// tested on, where the set names its writers. No digit of a set whose licence
-// forbids commercial use trained these weights. The weights themselves are
-// Egret's own work, under Egret's licence; the licences above are those of
-// the data they learned from. The author keeps a record of how they were made
-// and measured.
+/** Six networks of 449,371 numbers each. models/README.md says what they learned from. */
 const MODEL = new URL('../models/digit-reader.bin', import.meta.url)
 
 /** The ten digits and one more class: something that is not one digit, such as two digits written

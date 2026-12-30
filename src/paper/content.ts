@@ -1,3 +1,4 @@
+/** What one paper says, before it is laid out on pages. */
 import type { Block } from '../quiz/blocks'
 
 /** A question on a paper has a key that no other question of the paper has. */

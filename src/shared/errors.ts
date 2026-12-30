@@ -1,3 +1,5 @@
+/** What Egret refuses, and what is said of an error. */
+
 /** A request that Egret refuses, with the HTTP status its page is answered with. */
 export class Refusal extends Error {
   constructor(

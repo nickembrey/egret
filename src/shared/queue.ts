@@ -1,3 +1,5 @@
+/** Work that has to be done one piece after another. */
+
 /** The last piece of work begun under each key. */
 const lastTurns = new Map<string, Promise<unknown>>()
 

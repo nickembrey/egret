@@ -1,3 +1,4 @@
+/** The `print` command: makes papers of a quiz. */
 import { resolve } from 'node:path'
 import { countPdfPages } from '../paper/page-breaks'
 import { createPrinting } from '../printing/create'

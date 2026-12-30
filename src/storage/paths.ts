@@ -18,7 +18,11 @@ export const QUIZ_FILES = {
   meta: 'meta.json',
 } as const
 
-export const quizPath = (slug: string, ...inside: string[]) => ['quizzes', slug, ...inside]
+/** The quizzes, and the printings, each in a folder of its own. */
+export const QUIZZES = 'quizzes'
+export const PRINTINGS = 'printings'
+
+export const quizPath = (slug: string, ...inside: string[]) => [QUIZZES, slug, ...inside]
 /** The files of the course's classes. */
 export const coursePath = (...inside: string[]) => ['course', ...inside]
 /** A scanned file as it was sent. */
@@ -33,7 +37,7 @@ export const PRINTING_FILES = {
   history: 'history.jsonl',
 } as const
 
-export const printingPath = (code: string, ...inside: string[]) => ['printings', code, ...inside]
+export const printingPath = (code: string, ...inside: string[]) => [PRINTINGS, code, ...inside]
 /** A quiz as it was when the printing was made. */
 export const printedQuizPath = (code: string, slug: string, ...inside: string[]) =>
   printingPath(code, 'sources', slug, ...inside)

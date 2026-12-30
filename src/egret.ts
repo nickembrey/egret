@@ -1,3 +1,5 @@
+/** What `npm start` and the command line run: the starter, which starts the version of Egret in
+ * use. */
 import { fileURLToPath } from 'node:url'
 import { start } from './update/starter'
 
