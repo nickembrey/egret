@@ -66,11 +66,11 @@ export class CourseScreen {
 
   /** Changes the outline, saves it and draws it as it then is. */
   async change(alter: (course: Course) => unknown): Promise<void> {
-    const { state } = courseNow()
+    const { fingerprint } = courseNow()
     const course = structuredClone(courseNow().course)
     alter(course)
     try {
-      memory.course = await send<CourseForScreen>('/api/course', { state, course })
+      memory.course = await send<CourseForScreen>('/api/course', { fingerprint, course })
     } catch (error) {
       if (!isOutdated(error)) throw error
       await readCourse()

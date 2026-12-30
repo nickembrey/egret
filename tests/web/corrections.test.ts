@@ -13,7 +13,7 @@ test('the instructor says what a box holds, and takes it back', async t => {
   const before = await shown()
   await say(1, { corrections: { division: '4', keyword: '0,1' } })
   const corrected = await shown()
-  assert.notEqual(corrected.state, before.state)
+  assert.notEqual(corrected.fingerprint, before.fingerprint)
   assert.deepEqual(
     corrected.papers[0]!.answers.filter(answer => answer.corrected).map(answer => [
       answer.key,
@@ -53,18 +53,18 @@ test('what is neither a name nor what a box can hold is refused', async t => {
     assert.equal((await sayInVain(1, wrong)).status, 400, JSON.stringify(wrong))
   }
   assert.equal((await sayInVain(9, { name: 'Nobody' })).status, 400)
-  // The state that the screen read must be sent with it.
+  // The fingerprint of what the screen read must be sent with it.
   const withoutState = { corrections: { keyword: null } }
   const { status } = await egret.refusal(`api/printings/${code}/papers/1`, withoutState)
   assert.equal(status, 400)
 })
 
-test('of two screens that read the same state, the first to speak is taken', async t => {
-  // The state is checked and the change made in one step, with nothing coming between.
+test('of two screens that read the printing alike, the first to speak is taken', async t => {
+  // The fingerprint is checked and the change made in one step, with nothing coming between.
   const { egret, code, shown } = await openScannedPapers(t)
-  const { state } = await shown()
+  const { fingerprint } = await shown()
   const speak = async (keyword: string) => {
-    const change = { corrections: { keyword }, state }
+    const change = { corrections: { keyword }, fingerprint }
     const answer = await egret.ask(`api/printings/${code}/papers/1`, change)
     return { keyword, status: answer.status, answered: await answer.json() }
   }
@@ -117,6 +117,6 @@ test('a printing that is not there is said to be that, whatever is asked of it',
   const notThere = { status: 404, error: 'there is no printing ZZZZ in the data folder' }
   assert.deepEqual(await refusal('api/printings/ZZZZ'), notThere)
   assert.deepEqual(await refusal('files/printings/ZZZZ/crops/1/name.png'), notThere)
-  const named = { name: 'A', state: 'x' }
+  const named = { name: 'A', fingerprint: 'x' }
   assert.deepEqual(await refusal('api/printings/ZZZZ/papers/1', named), notThere)
 })

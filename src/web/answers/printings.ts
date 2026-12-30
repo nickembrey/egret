@@ -19,7 +19,7 @@ import {
   listPrintings,
   printingForScreen,
   requirePrinting,
-  requireSameState,
+  requireUnchanged,
 } from '../printing-for-screen'
 
 export const list = async ({ data }: Asked) => answerJson(await listPrintings(data))
@@ -60,7 +60,7 @@ export async function correctPaper(asked: Asked) {
   const { data, parts } = asked
   const code = parts.code!
   await requirePrinting(data, code)
-  const { name, corrections, state, ...more } = await sentObject(asked)
+  const { name, corrections, fingerprint, ...more } = await sentObject(asked)
   if (Object.keys(more).length || (name === undefined && corrections === undefined)) {
     refuse("say a paper's name, or what its boxes hold")
   }
@@ -69,7 +69,7 @@ export async function correctPaper(asked: Asked) {
     corrections: correctionsSent(corrections),
   }
   return answerChange(async () => {
-    await requireSameState(data, code, state)
+    await requireUnchanged(data, code, fingerprint)
     await saveCorrections(data, code, Number(parts.number), said)
     return printingForScreen(data, code)
   })

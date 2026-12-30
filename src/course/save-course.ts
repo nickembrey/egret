@@ -9,11 +9,12 @@ import { checkedCourse, courseAsText, loadCourse, writeCourse } from './outline'
 import { classesOf, itemsOf } from './parts'
 import type { Course, CourseClass, Item } from './schema'
 
-/** Saves the outline whole, as a screen that read it in `state` changed it. What is no longer in
+/** Saves the outline whole, as a screen changed it. `fingerprint` is of the outline that screen
+ * read. What is no longer in
  * the outline is moved to "Removed", with the outline as it was. */
-export async function saveCourse(data: string, state: unknown, sent: unknown): Promise<void> {
-  const { course: before, state: now } = await loadCourse(data)
-  if (state !== now) {
+export async function saveCourse(data: string, fingerprint: unknown, sent: unknown): Promise<void> {
+  const { course: before, fingerprint: now } = await loadCourse(data)
+  if (fingerprint !== now) {
     refuse('the course has changed since this screen was read; nothing was saved', 409)
   }
   const next = keepOwnPlaces(checkedCourse(sent), before, await knownQuizzes(data, before))

@@ -71,15 +71,15 @@ const REFUSED_OUTLINES = [
 
 async function outline(page) {
   await page.get('/api/course')
-  const save = async (change, state) => {
+  const save = async (change, fingerprint) => {
     const { value } = await page.get('/api/course')
     const course = { ...value.course, ...change }
-    return page.post('/api/course', { state: state ?? value.state, course })
+    return page.post('/api/course', { fingerprint: fingerprint ?? value.fingerprint, course })
   }
   await save({ title: 'Programming', units: UNITS })
   await save({ units: UNITS }, 'stale')
   for (const refused of REFUSED_OUTLINES) await save(refused)
-  await page.post('/api/course', { state: '', course: null })
+  await page.post('/api/course', { fingerprint: '', course: null })
   await page.post('/api/course', { more: 1 })
   await page.ask('POST', '/api/course', Buffer.from('not json'))
 }
@@ -147,14 +147,17 @@ async function changes(page) {
   for (const change of CHANGES) {
     const { value } = await page.get('/api/course')
     change(value.course)
-    await page.post('/api/course', { state: value.state, course: value.course })
+    await page.post('/api/course', { fingerprint: value.fingerprint, course: value.course })
   }
 }
 
 async function students(page) {
-  const save = async (list, state) => {
+  const save = async (list, fingerprint) => {
     const { value } = await page.get('/api/students')
-    return page.post('/api/students', { state: state ?? value.state, students: list })
+    return page.post('/api/students', {
+      fingerprint: fingerprint ?? value.fingerprint,
+      students: list,
+    })
   }
   await save(['Wren Abbott', ' Okafor,\tMina ', '', 'Wren Abbott'])
   await save(['Dev Marlowe'], 'stale')

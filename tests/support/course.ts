@@ -20,9 +20,9 @@ export async function openCourse(t: TestContext, ...titles: string[]) {
   const shown = () => egret.get<CourseForScreen>('api/course')
   /** The outline as it is now with a change made to it, as a screen sends it. */
   const changed = async (change: (course: Course) => void) => {
-    const { course, state } = await shown()
+    const { course, fingerprint } = await shown()
     change(course)
-    return { course, state }
+    return { course, fingerprint }
   }
   const save = async (change: (course: Course) => void) =>
     egret.post<CourseForScreen>('api/course', await changed(change))

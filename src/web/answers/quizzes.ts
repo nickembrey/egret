@@ -71,9 +71,9 @@ export const show = async ({ data, parts }: Asked) =>
 export async function save(asked: Asked) {
   const { data, parts } = asked
   const quiz = parts.quiz!
-  const sent = await sentOnly(asked, 'state', 'form', 'lesson', 'values', 'meta')
+  const sent = await sentOnly(asked, 'fingerprint', 'form', 'lesson', 'values', 'meta')
   return answerChange(async () => {
-    await saveQuiz(data, quiz, sent.state, (await sentFiles(data, quiz, sent)).files)
+    await saveQuiz(data, quiz, sent.fingerprint, (await sentFiles(data, quiz, sent)).files)
     return quizForEditor(data, quiz)
   })
 }

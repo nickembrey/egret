@@ -3,7 +3,7 @@ import { inTurn } from '../shared/queue'
 import { answerJson, type PageAnswer } from './http'
 
 /** One thing is changed at a time: a request that changes anything waits for the one before it. So
- * a change that is made only if a thing is still in the state its screen read is checked and made
+ * a change that is made only if a thing is still as its screen read it is checked and made
  * with nothing coming between. */
 const oneChangeAtATime = <T>(change: () => Promise<T>): Promise<T> => inTurn('change', change)
 

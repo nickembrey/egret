@@ -1,8 +1,8 @@
 /** The files of a quiz in the data folder. */
-import { createHash } from 'node:crypto'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isNotThere, messageOf, refuse } from '../shared/errors'
+import { fingerprintOf } from '../shared/fingerprint'
 import { readIfThere, exists } from '../storage/data-folder'
 import { QUIZ_FILES, quizPath, QUIZZES } from '../storage/paths'
 import { parseQuiz } from './parse'
@@ -60,7 +60,5 @@ export async function readQuizFiles(data: string, slug: string): Promise<QuizFil
   return { lesson: lesson ?? '', values, meta }
 }
 
-export const fingerprintOf = (files: QuizFiles) =>
-  createHash('sha256')
-    .update(JSON.stringify([files.lesson, files.values, files.meta]))
-    .digest('hex')
+export const quizFingerprint = ({ lesson, values, meta }: QuizFiles): string =>
+  fingerprintOf(JSON.stringify([lesson, values, meta]))

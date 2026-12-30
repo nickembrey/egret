@@ -1,8 +1,9 @@
 /** The course an Egret folder holds: its outline, in `course.json`. The outline names what a class
  * has; the things themselves are ordinary files in `course/`, and quizzes stay in `quizzes/`. */
-import { createHash, randomBytes } from 'node:crypto'
+import { randomBytes } from 'node:crypto'
 import { join } from 'node:path'
 import { readableError } from '../shared/errors'
+import { fingerprintOf } from '../shared/fingerprint'
 import { exists, readIfThere, writeWhole } from '../storage/data-folder'
 import { COURSE } from '../storage/paths'
 import { classesOf } from './parts'
@@ -21,14 +22,14 @@ const EMPTY_COURSE: Course = {
   })),
 }
 
-/** The outline as it is in the folder, and the `state` that stands for it. A folder with none yet
+/** The outline as it is in the folder, and its fingerprint. A folder with none yet
  * has an empty one. */
-export async function loadCourse(data: string): Promise<{ course: Course; state: string }> {
+export async function loadCourse(data: string): Promise<{ course: Course; fingerprint: string }> {
   const text = (await readIfThere(join(data, COURSE))) ?? ''
-  const state = createHash('sha256').update(text).digest('hex')
-  if (text === '') return { course: structuredClone(EMPTY_COURSE), state }
+  const fingerprint = fingerprintOf(text)
+  if (text === '') return { course: structuredClone(EMPTY_COURSE), fingerprint }
   try {
-    return { course: courseSchema.parse(JSON.parse(text)), state }
+    return { course: courseSchema.parse(JSON.parse(text)), fingerprint }
   } catch (error) {
     throw new Error(
       `the course's outline, course.json, cannot be read: ${readableError(error).message}`,

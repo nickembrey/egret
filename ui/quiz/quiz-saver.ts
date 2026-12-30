@@ -7,9 +7,9 @@ import { type Draft, draftToSend } from './draft'
 
 const SOON = 600
 
-/** Changes are saved one after another, each with the state the one before it left; what is typed
- * while one is being saved is saved next. After a quiz was changed elsewhere nothing more is saved
- * from here. */
+/** Changes are saved one after another, each with the fingerprint that the one before it left; what
+ * is typed while one is being saved is saved next. After a quiz was changed elsewhere nothing more
+ * is saved from here. */
 export class QuizSaver {
   /** Says how far the saving is. */
   readonly status = h('span', { class: 'quiet', role: 'status' })
@@ -65,7 +65,7 @@ export class QuizSaver {
 
   /** Puts other files in the place of the quiz's own. */
   async replaceWith({ lesson, values, meta }: QuizForEditor): Promise<void> {
-    await send(this.#address, { state: this.quiz.state, lesson, values, meta })
+    await send(this.#address, { fingerprint: this.quiz.fingerprint, lesson, values, meta })
   }
 
   async #saveAll(): Promise<void> {
@@ -86,7 +86,7 @@ export class QuizSaver {
   }
 
   async #saveOnce(): Promise<void> {
-    const change = { state: this.quiz.state, ...draftToSend(this.#draft) }
+    const change = { fingerprint: this.quiz.fingerprint, ...draftToSend(this.#draft) }
     try {
       this.quiz = await send<QuizForEditor>(this.#address, change)
     } catch (error) {

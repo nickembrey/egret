@@ -9,11 +9,11 @@ import { openEgret, type OpenEgret } from './server'
 export const showPrinting = ({ get }: OpenEgret, code: string): Promise<PrintingForScreen> =>
   get(`api/printings/${code}`)
 
-/** What the instructor says of a paper, as a screen sends it: with the state of the printing as the
- * screen last read it. */
+/** What the instructor says of a paper, as a screen sends it: with the fingerprint of the printing
+ * as the screen last read it. */
 export const said = async (egret: OpenEgret, code: string, change: object): Promise<object> => ({
   ...change,
-  state: (await showPrinting(egret, code)).state,
+  fingerprint: (await showPrinting(egret, code)).fingerprint,
 })
 
 /** Egret with two papers of the sample quiz scanned, nothing written on them. The right answers of

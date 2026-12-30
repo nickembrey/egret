@@ -16,7 +16,7 @@ const LAB =
   '#include <iostream>\n\nint main() {\n    // Print the even numbers from 2 to 20, one on each line.\n}\n'
 
 export async function makeCourse(data: string): Promise<void> {
-  const { course, state } = await loadCourse(data)
+  const { course, fingerprint } = await loadCourse(data)
   const loops = meeting('For loops', 'Counting with a loop, and how often its body runs.')
   loops.items.push({
     id: newId(),
@@ -32,7 +32,7 @@ export async function makeCourse(data: string): Promise<void> {
     ]),
     unit('Loops', [meeting('While loops'), loops, meeting('Loops in loops')]),
   ]
-  await saveCourse(data, state, { ...course, title: 'Programming in C++', units })
+  await saveCourse(data, fingerprint, { ...course, title: 'Programming in C++', units })
   await addFile(data, loops.id, 'slides', 'For loops.pdf', await slides())
   await addFile(data, loops.id, 'handouts', 'Counting by hand.txt', Buffer.from(HANDOUT))
   await addFile(data, loops.id, 'labs', 'even-numbers.cpp', Buffer.from(LAB))

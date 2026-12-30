@@ -24,17 +24,17 @@ test('names are read when asked, and only on the papers of the printing named', 
   const { egret, data, code, shown } = await openPapersToName(t)
   const other = await print(data)
   await readPrinted(data, other.code)
-  const { state } = await shown()
+  const { fingerprint } = await shown()
   const report = await egret.post<NamesReport & { read: number }>('api/names', {
     printings: [code],
-    state,
+    fingerprint,
   })
   assert.equal(report.read, 2)
   assert.deepEqual(report.lines, [
     'names: 2 read, as suggestions; a paper has a name once you set it',
   ])
   // The screen that asked is given its printing as it now is.
-  assert.equal(report.view.state, (await shown()).state)
+  assert.equal(report.view.fingerprint, (await shown()).fingerprint)
   assert.equal(report.view.papers[0]!.nameRead, 'Ada  Lovelace')
   assert.equal((await showPrinting(egret, other.code)).names.waiting, 1)
 })
@@ -57,7 +57,7 @@ test('a name read is a suggestion, and the paper has none until one is set', asy
   assert.deepEqual(Object.keys(named.names.names), ['2'])
 })
 
-test('a request to read names is refused when it names no printing, or an older state of one', async t => {
+test('a request to read names is refused when it names no printing, or an older fingerprint of one', async t => {
   const { egret, code } = await openPapersToName(t)
   for (const wrong of [
     { printings: ['ZZZZ'] },
@@ -68,7 +68,7 @@ test('a request to read names is refused when it names no printing, or an older 
   ]) {
     assert.equal((await egret.refusal('api/names', wrong)).status, 400, JSON.stringify(wrong))
   }
-  const older = { printings: [code], state: 'another' }
+  const older = { printings: [code], fingerprint: 'another' }
   assert.equal((await egret.refusal('api/names', older)).status, 409)
 })
 
@@ -85,8 +85,14 @@ test('a screen that read the list of students before it changed cannot save it',
   await writeFile(join(data, 'roster.txt'), STUDENTS)
   const older = await get<RosterForScreen>('api/students')
   const students = [...older.students, 'Alan Turing']
-  const newer = await post<RosterForScreen>('api/students', { state: older.state, students })
-  assert.equal((await refusal('api/students', { state: older.state, students: [] })).status, 409)
-  assert.equal((await refusal('api/students', { state: newer.state })).status, 400)
+  const newer = await post<RosterForScreen>('api/students', {
+    fingerprint: older.fingerprint,
+    students,
+  })
+  assert.equal(
+    (await refusal('api/students', { fingerprint: older.fingerprint, students: [] })).status,
+    409,
+  )
+  assert.equal((await refusal('api/students', { fingerprint: newer.fingerprint })).status, 400)
   assert.deepEqual((await get<RosterForScreen>('api/students')).students, students)
 })

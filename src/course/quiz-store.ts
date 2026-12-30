@@ -1,7 +1,7 @@
 /** The course's quizzes: writing them, copying them and taking them away. What is done to a quiz
  * here changes no papers made of it, which are graded by the copy kept with them. */
 import { unlink } from 'node:fs/promises'
-import { type QuizFiles, readQuizFiles, fingerprintOf } from '../quiz/files'
+import { type QuizFiles, readQuizFiles, quizFingerprint } from '../quiz/files'
 import { refuse } from '../shared/errors'
 import { makeNewFolder, safePath, writeWhole } from '../storage/data-folder'
 import { QUIZ_FILES, quizPath } from '../storage/paths'
@@ -23,16 +23,16 @@ async function writeQuiz(
   }
 }
 
-/** Saves a quiz as edited, if it is still in the state the editor read. It need not be finished:
+/** Saves a quiz as edited, if its files are still as the editor read them. It need not be finished:
  * whether papers can be made of it is said when it is listed, shown or printed. */
 export async function saveQuiz(
   data: string,
   slug: string,
-  state: unknown,
+  fingerprint: unknown,
   files: QuizFiles,
 ): Promise<void> {
   const before = await readQuizFiles(data, slug)
-  if (state !== fingerprintOf(before)) {
+  if (fingerprint !== quizFingerprint(before)) {
     refuse('this quiz has changed since the editor was opened; nothing was saved', 409)
   }
   await writeQuiz(data, slug, files, before)

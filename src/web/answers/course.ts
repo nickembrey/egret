@@ -17,13 +17,13 @@ import { type Asked, inQuery, sentOnly, textOfAtMost } from '../asked'
 import { answerChange } from '../change'
 import { answerJson, LARGEST_UPLOAD } from '../http'
 
-/** The whole course as its screens show it, with the state that stands for its outline. */
+/** The whole course as its screens show it, with the fingerprint of its outline. */
 async function courseForScreen(data: string) {
-  const { course, state } = await loadCourse(data)
+  const { course, fingerprint } = await loadCourse(data)
   return {
     data,
     course,
-    state,
+    fingerprint,
     contents: await describeFiles(data, course),
     quizzes: await listQuizzes(data),
     students: (await loadRoster(data)).length,
@@ -36,9 +36,9 @@ export const showCourse = async ({ data }: Asked) => answerJson(await courseForS
 
 export async function saveOutline(asked: Asked) {
   const { data } = asked
-  const { state, course } = await sentOnly(asked, 'state', 'course')
+  const { fingerprint, course } = await sentOnly(asked, 'fingerprint', 'course')
   return answerChange(async () => {
-    await saveCourse(data, state, course)
+    await saveCourse(data, fingerprint, course)
     return courseForScreen(data)
   })
 }
@@ -93,9 +93,9 @@ export const showStudents = async ({ data }: Asked) => answerJson(await rosterFo
 
 export async function saveStudents(asked: Asked) {
   const { data } = asked
-  const { state, students } = await sentOnly(asked, 'state', 'students')
+  const { fingerprint, students } = await sentOnly(asked, 'fingerprint', 'students')
   return answerChange(async () => {
-    await saveRoster(data, state, students)
+    await saveRoster(data, fingerprint, students)
     return rosterForScreen(data)
   })
 }

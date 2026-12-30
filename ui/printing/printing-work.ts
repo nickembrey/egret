@@ -37,36 +37,36 @@ export class PrintingWork {
    * of what their button will say, and nothing of that is saved. */
   readonly #setAside = new Set<string>()
   readonly #watchers: ((view: PrintingShown) => void)[] = []
-  /** The state of the printing as this screen shows it. Everything saved from the screen is sent
-   * with it, and Egret makes the change only if the printing is still in that state, checking and
+  /** The fingerprint of the printing as this screen shows it. Everything saved from the screen is
+   * sent with it, and Egret makes the change only if the printing still has it, checking and
    * changing in one step. */
-  #state: string
+  #fingerprint: string
 
   /** `opened` is the printing as the screen read it when it was opened. */
   constructor(
     readonly code: string,
     readonly opened: PrintingShown,
   ) {
-    this.#state = opened.state
+    this.#fingerprint = opened.fingerprint
   }
 
-  async #sendInState<Answer>(address: string, change: object): Promise<Answer> {
-    return send<Answer>(address, { ...change, state: this.#state })
+  async #sendWithFingerprint<Answer>(address: string, change: object): Promise<Answer> {
+    return send<Answer>(address, { ...change, fingerprint: this.#fingerprint })
   }
 
   /** Saves what was said of a paper, and gives the printing as it then is. */
   async save({ number }: PaperShown, change: Change): Promise<PrintingShown> {
     const address = `/api/printings/${this.code}/papers/${number}`
-    const view = await this.#sendInState<PrintingShown>(address, change)
-    this.#state = view.state
+    const view = await this.#sendWithFingerprint<PrintingShown>(address, change)
+    this.#fingerprint = view.fingerprint
     return view
   }
 
   /** Reads the names of the papers that have none, and gives what is to be said of it. */
   async readNames(): Promise<NamesReport> {
     const printings = [this.code]
-    const read = await this.#sendInState<NamesReport>('/api/names', { printings })
-    this.#state = read.view.state
+    const read = await this.#sendWithFingerprint<NamesReport>('/api/names', { printings })
+    this.#fingerprint = read.view.fingerprint
     return read
   }
 

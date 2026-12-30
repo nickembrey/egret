@@ -15,12 +15,12 @@ export async function quizzes(page) {
   // A quiz that has a form is sent back as it was read, which must change none of its files.
   for (const quiz of ['sample-quiz', 'everything', 'arrays', 'plain', 'fenced', 'symbols']) {
     const {
-      value: { form, state, lesson, values, meta },
+      value: { form, fingerprint, lesson, values, meta },
     } = await page.get(`/api/quizzes/${quiz}`)
     for (const seed of [1, 2]) {
       await page.post(`/api/quizzes/${quiz}/preview`, { lesson, values, meta, seed })
     }
-    if (form) await page.post(`/api/quizzes/${quiz}`, { state, form })
+    if (form) await page.post(`/api/quizzes/${quiz}`, { fingerprint, form })
   }
   for (const quiz of ['link', 'uneven', 'circular', 'not-json', 'foreign', 'huge', 'empty']) {
     const { lesson, 'written-quiz-values.json': values = null } = {
@@ -38,12 +38,12 @@ export async function quizFiles(page) {
   for (const form of Object.values(FORMS)) {
     await page.post(`/api/quizzes/${slug}/preview`, { form, seed: 3 })
     const {
-      value: { state },
+      value: { fingerprint },
     } = await page.get(`/api/quizzes/${slug}`)
-    await page.post(`/api/quizzes/${slug}`, { state, form })
+    await page.post(`/api/quizzes/${slug}`, { fingerprint, form })
   }
-  await page.post(`/api/quizzes/${slug}`, { state: 'stale', form: FORMS.plain })
-  await page.post(`/api/quizzes/${slug}`, { state: '', form: { title: 'x' } })
+  await page.post(`/api/quizzes/${slug}`, { fingerprint: 'stale', form: FORMS.plain })
+  await page.post(`/api/quizzes/${slug}`, { fingerprint: '', form: { title: 'x' } })
   await page.post(`/api/quizzes/${slug}/preview`, { form: FORMS.plain, more: 1 })
   await page.post('/api/quizzes', { copy: 'arrays' })
   await page.post('/api/quizzes', { copy: 'arrays' })

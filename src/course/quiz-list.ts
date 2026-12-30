@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { existingPrintings, type Printing } from '../printing/record'
 import { openAsForm } from '../quiz/editor/same-quiz'
-import { listQuizSlugs, loadQuiz, readQuizFiles, fingerprintOf } from '../quiz/files'
+import { listQuizSlugs, loadQuiz, quizFingerprint, readQuizFiles } from '../quiz/files'
 import { titleIn } from '../quiz/parse'
 import { pointsOf } from '../quiz/quiz'
 import { materializeSmallest } from '../quiz/values'
@@ -70,7 +70,7 @@ export interface ListedQuiz {
 
 /** What was made out of each quiz's files, kept until they change: a list of many quizzes is asked
  * for often. */
-const quizzesRead = new Map<string, { state: string; listed: Omit<ListedQuiz, 'made'> }>()
+const quizzesRead = new Map<string, { fingerprint: string; listed: Omit<ListedQuiz, 'made'> }>()
 
 /** Every quiz in the folder. One that cannot be read is listed with the reason; the others still
  * show. */
@@ -80,11 +80,11 @@ export async function listQuizzes(data: string): Promise<ListedQuiz[]> {
     (await listQuizSlugs(data)).map(async slug => {
       const was = { made: made.get(slug) ?? null }
       const key = `${data}\n${slug}`
-      const state = await readQuizFiles(data, slug).then(fingerprintOf, () => '')
+      const fingerprint = await readQuizFiles(data, slug).then(quizFingerprint, () => '')
       const before = quizzesRead.get(key)
-      if (state && before?.state === state) return { ...before.listed, ...was }
+      if (fingerprint && before?.fingerprint === fingerprint) return { ...before.listed, ...was }
       const listed = await describeQuiz(data, slug)
-      if (state) quizzesRead.set(key, { state, listed })
+      if (fingerprint) quizzesRead.set(key, { fingerprint, listed })
       return { ...listed, ...was }
     }),
   )
@@ -122,7 +122,7 @@ export async function quizForEditor(data: string, slug: string) {
   const files = await readQuizFiles(data, slug)
   const made = openAsForm(slug, files)
   const title = titleIn(files.meta) ?? slug
-  return { slug, title, ...files, state: fingerprintOf(files), ...made }
+  return { slug, title, ...files, fingerprint: quizFingerprint(files), ...made }
 }
 
 export type QuizForEditor = Awaited<ReturnType<typeof quizForEditor>>

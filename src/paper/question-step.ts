@@ -1,6 +1,7 @@
 /** Draws a question, with the boxes its answer is written in. */
 import { CELLS } from '../quiz/notation'
 import { pointsOf } from '../quiz/quiz'
+import { worthInWords } from '../shared/wording'
 import { requireAnswerFits } from './answer-fits'
 import type { PaperBlock } from './content'
 import { type Doc, drawBox, drawText } from './drawing'
@@ -14,8 +15,7 @@ export function questionStep(block: QuestionBlock): Step {
   if (block.formula) {
     throw new Error(`question ${question.id} has a formula, which Egret cannot print`)
   }
-  const points = pointsOf(question)
-  const worth = `  (${points} ${points === 1 ? 'point' : 'points'})`
+  const worth = worthInWords(pointsOf(question))
   const prompt = [...block.prompt, { text: worth, italic: true }]
   const drawAnswer = question.kind === 'numeric' ? drawCells : drawChoices
   return {

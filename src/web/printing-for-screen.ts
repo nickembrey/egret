@@ -1,5 +1,4 @@
 /** A printing as its screens show it. */
-import { createHash } from 'node:crypto'
 import { gradePrinting, type PaperGrade } from '../grades/grade-paper'
 import { cropName, loadResults, NAME_CROP, type PaperRecord } from '../grades/results'
 import { loadRoster } from '../names/roster'
@@ -13,6 +12,7 @@ import {
   type PrintingPaper,
 } from '../printing/record'
 import { messageOf, refuse } from '../shared/errors'
+import { fingerprintOf } from '../shared/fingerprint'
 import { exists } from '../storage/data-folder'
 import { PRINTING_FILES, printingPath } from '../storage/paths'
 
@@ -68,7 +68,7 @@ async function progressOf(data: string, code: string): Promise<PrintingProgress[
 
 /** A printing as its own screen shows it: its papers with their answers, the names of their
  * pictures and the scans those are of, the roster, and what was read of the names. The page keeps
- * the `state` to tell whether a screen it read earlier still shows the printing as it is. */
+ * the fingerprint to tell whether a screen it read earlier still shows the printing as it is. */
 export async function printingForScreen(data: string, code: string) {
   const { printing, papers } = await gradePrinting(data, code)
   const results = await loadResults(data, code)
@@ -84,9 +84,7 @@ export async function printingForScreen(data: string, code: string) {
     // It stands for the papers as shown and the results whole, which name the scan each page was
     // last read from: a page scanned again with the same readings is a change. The list of names is
     // no part of it, so a name added to the list is no change to the printing.
-    state: createHash('sha256')
-      .update(JSON.stringify([shown, results]))
-      .digest('hex'),
+    fingerprint: fingerprintOf(JSON.stringify([shown, results])),
   }
 }
 
@@ -112,9 +110,13 @@ function paperForScreen(grade: PaperGrade, paper: PrintingPaper, record?: PaperR
 }
 
 /** Refuses a change sent from a screen that no longer shows its printing as it is. */
-export async function requireSameState(data: string, code: string, state: unknown): Promise<void> {
-  if (typeof state !== 'string') refuse('say the state of the printing the screen read')
-  if ((await printingForScreen(data, code)).state !== state) {
+export async function requireUnchanged(
+  data: string,
+  code: string,
+  fingerprint: unknown,
+): Promise<void> {
+  if (typeof fingerprint !== 'string') refuse('say the fingerprint of the printing the screen read')
+  if ((await printingForScreen(data, code)).fingerprint !== fingerprint) {
     refuse(
       'this printing has changed since this screen was read: a paper of it was scanned, or something was said of one elsewhere',
       409,

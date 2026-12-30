@@ -82,42 +82,42 @@ test('whether a reading is right is said of what was read, whatever the instruct
   )
 })
 
-// A screen tells by the `state` whether the printing is still as it last read it.
+// A screen tells by the fingerprint whether the printing is still as it last read it.
 
-test('the state of a printing stays the same while nothing of it changes', async t => {
+test('the fingerprint of a printing stays the same while nothing of it changes', async t => {
   const { shown } = await openScannedPapers(t)
-  const { state } = await shown()
-  assert.match(state, /^[0-9a-f]{64}$/)
-  assert.equal((await shown()).state, state)
+  const { fingerprint } = await shown()
+  assert.match(fingerprint, /^[0-9a-f]{64}$/)
+  assert.equal((await shown()).fingerprint, fingerprint)
 })
 
-test("a student added to the list is shown, and does not change the printing's state", async t => {
+test("a student added to the list is shown, and does not change the printing's fingerprint", async t => {
   const { egret, data, shown } = await openScannedPapers(t)
   await writeFile(join(data, 'roster.txt'), 'Lovelace, Ada\nGrace Hopper\n')
   const before = await shown()
   const list = await egret.get<RosterForScreen>('api/students')
   const students = [...list.students, 'Alan Turing']
-  await egret.post('api/students', { state: list.state, students })
+  await egret.post('api/students', { fingerprint: list.fingerprint, students })
   const after = await shown()
   assert.deepEqual(after.roster, ['Lovelace, Ada', 'Grace Hopper', 'Alan Turing'])
-  assert.equal(after.state, before.state)
+  assert.equal(after.fingerprint, before.fingerprint)
 })
 
 /** A printing as shown, without what stands for its scans. */
 const withoutScans = (view: PrintingForScreen): unknown =>
   JSON.parse(
     JSON.stringify(view, (key, value: unknown) =>
-      ['state', 'scan', 'nameScan'].includes(key) ? undefined : value,
+      ['fingerprint', 'scan', 'nameScan'].includes(key) ? undefined : value,
     ),
   )
 
-test('papers scanned again are another state, though the same is read of them', async t => {
+test('papers scanned again have another fingerprint, though the same is read of them', async t => {
   // Their pictures are now of another scan than those a screen may still show.
   const { data, code, shown } = await openScannedPapers(t)
   const before = await shown()
   await readPrinted(data, code, 'again.pdf')
   const after = await shown()
-  assert.notEqual(after.state, before.state)
+  assert.notEqual(after.fingerprint, before.fingerprint)
   assert.notEqual(after.papers[0]!.nameScan, before.papers[0]!.nameScan)
   assert.equal(typeof before.papers[0]!.answers[2]!.scan, 'string')
   assert.notEqual(after.papers[0]!.answers[2]!.scan, before.papers[0]!.answers[2]!.scan)

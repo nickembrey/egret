@@ -11,19 +11,23 @@ import { bytes, itemsOfClass, openCourse } from '../support/course'
 import { print, printingFolder } from '../support/printings'
 import { openEgret, type OpenEgret } from '../support/server'
 
-/** A quiz as the screen that writes it has it open: its form, and the state it was read in. */
+/** A quiz as the screen that writes it has it open: its form and its fingerprint.
+ */
 async function openQuiz({ get }: OpenEgret, slug: string) {
   const quiz = await get<QuizForEditor>(`api/quizzes/${slug}`)
   assert.ok('form' in quiz, 'the quiz has no form')
-  const { form, state } = quiz
-  return { form, state }
+  const { form, fingerprint } = quiz
+  return { form, fingerprint }
 }
 
 /** Changes a quiz with its form, and saves it. */
 async function writeQuiz(egret: OpenEgret, slug: string, change: (form: QuizForm) => void) {
-  const { form, state } = await openQuiz(egret, slug)
+  const { form, fingerprint } = await openQuiz(egret, slug)
   change(form)
-  return egret.post<QuizForEditor & { form: QuizForm }>(`api/quizzes/${slug}`, { form, state })
+  return egret.post<QuizForEditor & { form: QuizForm }>(`api/quizzes/${slug}`, {
+    form,
+    fingerprint,
+  })
 }
 
 test('a quiz is opened as a form, with its questions and what changes from paper to paper', async t => {

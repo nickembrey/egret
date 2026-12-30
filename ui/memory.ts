@@ -47,8 +47,8 @@ interface Memory {
   screen: Screen | null
   /** The screen of scans, as it was left. */
   scans: Screen | null
-  /** The course as last read or saved. What its screens save is sent with its state, and is saved
-   * only if the outline is still in that state. */
+  /** The course as last read or saved. What its screens save is sent with its fingerprint, and is
+   * saved only if the outline still has it. */
   course: CourseForScreen | null
   /** The class last opened, which the page's own address leads back to. */
   lastClass: string | null

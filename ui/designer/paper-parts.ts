@@ -3,6 +3,7 @@
 import type { Node } from 'prosemirror-model'
 import type { EditorView, NodeView, ViewMutationRecord } from 'prosemirror-view'
 import { CELLS, PLAIN_NUMBER } from '../../src/quiz/notation'
+import { worthInWords } from '../../src/shared/wording'
 import { h } from '../shared/element'
 import { printAsWords } from './blocks'
 import type { OpenQuiz, Shown } from './open-quiz'
@@ -97,9 +98,8 @@ class QuestionPart extends PaperPart {
 
   refresh(): void {
     const { id = '', answer = '', points } = this.node.attrs as Record<string, string>
-    const worth = Number(points) || 0
-    const inWords = JSON.stringify(`  (${worth} ${worth === 1 ? 'point' : 'points'})`)
-    this.dom.style.setProperty('--worth', inWords)
+    const worth = worthInWords(Number(points) || 0)
+    this.dom.style.setProperty('--worth', JSON.stringify(worth))
     const typed = answer.trim()
     const right = PLAIN_NUMBER.test(typed) ? typed : (this.quiz.printed.right[id] ?? '')
     const now = JSON.stringify([id, typed, right])

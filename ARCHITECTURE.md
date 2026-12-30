@@ -96,7 +96,7 @@ folder in the tab's memory in place of a disk.
 | reading | What Egret took a box to say, and how surely |
 | correction | What the instructor says a box holds |
 | change of grading | New answers, tolerances, points or formulas for papers already printed |
-| fingerprint | What tells whether a file is still as a screen last read it |
+| fingerprint | What stands for a thing as a screen read it, and is another once the thing has changed |
 
 ## The data folder
 

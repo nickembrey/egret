@@ -8,7 +8,7 @@ import { messageOf, refuse } from '../../shared/errors'
 import { type Asked, sentObject } from '../asked'
 import { answerChange } from '../change'
 import { LARGEST_UPLOAD } from '../http'
-import { type PrintingForScreen, printingForScreen, requireSameState } from '../printing-for-screen'
+import { type PrintingForScreen, printingForScreen, requireUnchanged } from '../printing-for-screen'
 
 /** Reads a scanned file as the read command does, names left unread. */
 export async function readOne({ data, request, url }: Asked) {
@@ -51,11 +51,11 @@ export interface NamesReport {
 
 /** Reads the name boxes of the printings named that have no name yet, as the read command does. A
  * name read is a suggestion; when the reader does not load, the answer says why. A printing's
- * screen asks for its own names with the state it read, and is answered with the printing as it
- * then is. */
+ * screen asks for its own names with the fingerprint of what it read, and is answered with the
+ * printing as it then is. */
 export async function readNamesOn(asked: Asked) {
   const { data, loadReader } = asked
-  const { printings, state, ...more } = await sentObject(asked)
+  const { printings, fingerprint, ...more } = await sentObject(asked)
   const known = await existingPrintings(data)
   const named = (code: unknown): code is string => typeof code === 'string' && known.includes(code)
   if (
@@ -66,10 +66,10 @@ export async function readNamesOn(asked: Asked) {
   ) {
     return refuse('name the printings whose names to read')
   }
-  const forScreen = state !== undefined
-  if (forScreen && printings.length !== 1) refuse('a state is of one printing')
+  const forScreen = fingerprint !== undefined
+  if (forScreen && printings.length !== 1) refuse('a fingerprint is of one printing')
   return answerChange(async () => {
-    if (forScreen) await requireSameState(data, printings[0]!, state)
+    if (forScreen) await requireUnchanged(data, printings[0]!, fingerprint)
     const outcome = await readNames(data, printings, loadReader)
     const answer = { ...outcome, lines: namesReport(outcome) }
     return forScreen ? { ...answer, view: await printingForScreen(data, printings[0]!) } : answer

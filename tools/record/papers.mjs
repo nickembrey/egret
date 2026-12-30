@@ -193,12 +193,12 @@ async function names(page, codes) {
   await page.post('/api/names', { printings: codes })
   await page.post('/api/names', { printings: codes })
   const {
-    value: { state },
+    value: { fingerprint },
   } = await page.get(`/api/printings/${codes[0]}`)
-  await page.post('/api/names', { printings: [codes[0]], state })
+  await page.post('/api/names', { printings: [codes[0]], fingerprint })
   for (const asked of [
-    { printings: [codes[0]], state: 'stale' },
-    { printings: codes, state },
+    { printings: [codes[0]], fingerprint: 'stale' },
+    { printings: codes, fingerprint },
     { printings: [] },
     { printings: ['ZZZZ'] },
     {},
@@ -210,9 +210,9 @@ async function names(page, codes) {
 async function corrections(page, code) {
   const say = async (paper, said) => {
     const {
-      value: { state },
+      value: { fingerprint },
     } = await page.get(`/api/printings/${code}`)
-    await page.post(`/api/printings/${code}/papers/${paper}`, { state, ...said })
+    await page.post(`/api/printings/${code}/papers/${paper}`, { fingerprint, ...said })
   }
   await say(1, { name: ' Wren  Abbott ' })
   await say(2, { corrections: { division: '4', keyword: '1', 'while-zero': '0' } })
@@ -234,7 +234,7 @@ async function corrections(page, code) {
   }
   await say(9, { name: 'Not handed in', corrections: { division: '3' } })
   await say(99, { name: 'No such paper' })
-  await page.post(`/api/printings/${code}/papers/1`, { state: 'stale', name: 'x' })
+  await page.post(`/api/printings/${code}/papers/1`, { fingerprint: 'stale', name: 'x' })
   await page.post(`/api/printings/${code}/papers/1`, { name: 'x' })
   await page.post('/api/printings/ZZZZ/papers/1', { name: 'x' })
 }

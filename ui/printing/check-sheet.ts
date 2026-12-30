@@ -139,7 +139,8 @@ class Group {
     this.#tiles = this.#tiles.filter(tile => !gone.includes(tile))
   }
 
-  /** Saves the answers ticked paper by paper, each sent with the state the one before it left. */
+  /** Saves the answers ticked paper by paper, each sent with the fingerprint that the one before it
+   * left. */
   async #confirmTicked(): Promise<void> {
     const ticked = this.#tiles.filter(({ box }) => box.checked)
     let view: PrintingShown = this.work.opened

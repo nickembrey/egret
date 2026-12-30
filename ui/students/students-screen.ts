@@ -78,10 +78,10 @@ class ListOfStudents {
   }
 
   async save(): Promise<Child> {
-    const { state } = this.#saved
+    const { fingerprint } = this.#saved
     const students = this.box.value.split('\n')
     try {
-      this.#saved = await send<RosterForScreen>('/api/students', { state, students })
+      this.#saved = await send<RosterForScreen>('/api/students', { fingerprint, students })
     } catch (error) {
       if (!isOutdated(error)) throw error
       this.isOutdated = true
