@@ -1,7 +1,7 @@
 /** What a command is, and what it is given. */
 
 /** What was typed after `node dist/egret.mjs` and the command's name. */
-export interface Typed {
+interface Typed {
   /** The data folder, as a whole path. */
   data: string
   words: string[]

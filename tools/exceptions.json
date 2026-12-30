@@ -189,29 +189,6 @@
       "count": 1
     }
   },
-  "src/web/course-routes.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "src/web/http.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "src/web/routes.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/web/server.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "tests/course.test.ts": {
     "max-lines": {
       "count": 1

@@ -6,7 +6,7 @@ import { GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { HERE, OURS, type Looking, type Question, type Reply } from './asked'
 import { PACKAGES } from './stand-ins'
 import { answerOrRefusal, tooLarge } from '../src/web/http'
-import { route } from '../src/web/routes'
+import { answerRequest } from '../src/web/routes'
 
 declare const FONTS: string[]
 const DATA = '/example'
@@ -44,6 +44,9 @@ async function fill(): Promise<void> {
 const noNames = async (): Promise<never> => {
   throw new Error('the example does not read names; Egret on your own computer does')
 }
+
+const EGRET = { data: DATA, page: Buffer.alloc(0), run, loadReader: noNames }
+
 async function reply({ run: named, method, url, body }: Question): Promise<Reply> {
   const at = new URL(url)
   if (named === null && at.pathname !== '/api/run') {
@@ -62,9 +65,7 @@ async function reply({ run: named, method, url, body }: Question): Promise<Reply
     status,
     type,
     body: answer,
-  } = await answerOrRefusal(() =>
-    route(DATA, Buffer.alloc(0), run, noNames, { method, body: sent }, at),
-  )
+  } = await answerOrRefusal(() => answerRequest(EGRET, { method, body: sent }, at))
   return { status, type, body: typeof answer === 'string' ? answer : new Uint8Array(answer) }
 }
 
