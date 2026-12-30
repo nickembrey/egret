@@ -4,6 +4,71 @@ import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { answer, printedPages, zipOf } from './handed-in.mjs'
 
+/** Quizzes no papers can be made of, each for a reason of its own. */
+const REFUSED_QUIZZES = [
+  'empty',
+  'written',
+  'broken',
+  'twice',
+  'link',
+  'picture',
+  'formula',
+  'formula-asked',
+  'diagram',
+  'aligned',
+  'nested',
+  'ticks',
+  'quoted',
+  'wide',
+  'html',
+  'foreign',
+  'huge',
+  'undefined',
+  'uneven',
+  'circular',
+  'not-json',
+  'bad-title',
+  'nowhere',
+  '../quizzes/plain',
+]
+
+const REFUSED_PARTS = [
+  'arrays',
+  'arrays:9',
+  'arrays:0',
+  'arrays:1,1',
+  'arrays:1,2',
+  'nowhere:1',
+  'link:1',
+  'loose:1',
+]
+
+/** Changes of the grading of the sample, some of them refused. */
+const REGRADINGS = [
+  ['points:division=5', 'tolerance:loop-count=1'],
+  ['points:division=5'],
+  ['answer:division=5'],
+  ['from:division=quotient'],
+  ['answer:keyword=0', 'answer:while-zero=false'],
+  ['formula:last=count * step'],
+  ['formula:last=count *'],
+  ['formula:nothing=1'],
+  ['formula:limit=1'],
+  ['points:nothing=1'],
+  ['points:division=-1'],
+  ['points:division=x'],
+  ['answer:division=x'],
+  ['answer:keyword=9'],
+  ['answer:keyword=true'],
+  ['answer:while-zero=1'],
+  ['tolerance:keyword=1'],
+  ['from:division=nothing'],
+  ['from:keyword=count'],
+  ['points:division=1', 'points:division=2'],
+  ['division=2'],
+  ['points:__proto__=1'],
+]
+
 export async function recordCommands(egret) {
   await listing(egret)
   const codes = await printing(egret)
@@ -50,47 +115,12 @@ async function printing(egret) {
   for (const quiz of ['symbols', 'fenced', 'loose', 'plain', 'arrays']) {
     await egret.command('print', quiz, '--copies', '1')
   }
-  const refused = [
-    'empty',
-    'written',
-    'broken',
-    'twice',
-    'link',
-    'picture',
-    'formula',
-    'formula-asked',
-    'diagram',
-    'aligned',
-    'nested',
-    'ticks',
-    'quoted',
-    'wide',
-    'html',
-    'foreign',
-    'huge',
-    'undefined',
-    'uneven',
-    'circular',
-    'not-json',
-    'bad-title',
-    'nowhere',
-    '../quizzes/plain',
-  ]
-  for (const quiz of refused) await egret.command('print', quiz, '--copies', '1')
+  for (const quiz of REFUSED_QUIZZES) await egret.command('print', quiz, '--copies', '1')
   for (const copies of ['0', '501', 'many']) {
     await egret.command('print', 'plain', '--copies', copies)
   }
   await egret.command('print', 'plain')
-  for (const part of [
-    'arrays',
-    'arrays:9',
-    'arrays:0',
-    'arrays:1,1',
-    'arrays:1,2',
-    'nowhere:1',
-    'link:1',
-    'loose:1',
-  ]) {
+  for (const part of REFUSED_PARTS) {
     await egret.command('exam', part, '--title', 'Exam', '--copies', '1')
   }
   await egret.command('exam', 'arrays:1', 'arrays:2', '--title', 'Exam', '--copies', '1')
@@ -152,31 +182,7 @@ async function regrading(egret, { sample, everything, exam }) {
   ]) {
     await egret.command('regrade', code, quiz)
   }
-  const changes = [
-    ['points:division=5', 'tolerance:loop-count=1'],
-    ['points:division=5'],
-    ['answer:division=5'],
-    ['from:division=quotient'],
-    ['answer:keyword=0', 'answer:while-zero=false'],
-    ['formula:last=count * step'],
-    ['formula:last=count *'],
-    ['formula:nothing=1'],
-    ['formula:limit=1'],
-    ['points:nothing=1'],
-    ['points:division=-1'],
-    ['points:division=x'],
-    ['answer:division=x'],
-    ['answer:keyword=9'],
-    ['answer:keyword=true'],
-    ['answer:while-zero=1'],
-    ['tolerance:keyword=1'],
-    ['from:division=nothing'],
-    ['from:keyword=count'],
-    ['points:division=1', 'points:division=2'],
-    ['division=2'],
-    ['points:__proto__=1'],
-  ]
-  for (const change of changes) await egret.command('regrade', sample, 'sample-quiz', ...change)
+  for (const change of REGRADINGS) await egret.command('regrade', sample, 'sample-quiz', ...change)
   await egret.command(
     'regrade',
     everything,

@@ -22,14 +22,14 @@ export const {
 } = fs.promises
 
 // node:crypto
-export function createHash(_: 'sha256') {
+export function createHash(_algorithm: 'sha256') {
   const hash = sha256.create()
   const made = {
     update(data: string | Uint8Array) {
       hash.update(typeof data === 'string' ? new TextEncoder().encode(data) : new Uint8Array(data))
       return made
     },
-    digest: (_: 'hex') => Buffer.from(hash.digest()).toString('hex'),
+    digest: (_encoding: 'hex') => Buffer.from(hash.digest()).toString('hex'),
   }
   return made
 }

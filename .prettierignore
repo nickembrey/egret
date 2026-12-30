@@ -7,4 +7,3 @@ models
 package-lock.json
 *.md
 tests/fixtures
-tools/exceptions.json

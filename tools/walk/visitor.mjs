@@ -142,3 +142,7 @@ export class Visitor {
 
 /** Reads a file of the data folder, as text. */
 export const readData = (data, ...path) => readFile(join(data, ...path), 'utf8')
+
+/** Opens the menu of a file, link or quiz. */
+export const openMenu = (visitor, thing) =>
+  visitor.button('Move, rename or remove', visitor.thing(thing)).click()

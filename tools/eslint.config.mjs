@@ -30,16 +30,7 @@ const folderOrder = FOLDERS.map((folder, place) =>
 )
 
 export default tseslint.config(
-  {
-    ignores: [
-      '**/node_modules/',
-      '**/dist*/',
-      '.versions/',
-      '.same/',
-      '.workbench/',
-      'src/praxis/',
-    ],
-  },
+  { ignores: ['**/node_modules/', '**/dist*/', '.versions/', 'src/praxis/'] },
   {
     files: ['**/*.ts', '**/*.mjs'],
     languageOptions: { parser: tseslint.parser },

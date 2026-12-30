@@ -7,7 +7,7 @@
     "record": "node record/record.mjs",
     "walk": "node walk/walk.mjs",
     "format": "cd .. && tools/node_modules/.bin/prettier --config tools/prettier.config.mjs --log-level warn --write .",
-    "lint": "cd .. && tools/node_modules/.bin/prettier --config tools/prettier.config.mjs --log-level warn --check . && tools/node_modules/.bin/eslint --config tools/eslint.config.mjs --suppressions-location tools/exceptions.json . && tools/node_modules/.bin/knip --config tools/knip.json --include files,exports,types"
+    "lint": "cd .. && tools/node_modules/.bin/prettier --config tools/prettier.config.mjs --log-level warn --check . && tools/node_modules/.bin/eslint --config tools/eslint.config.mjs . && tools/node_modules/.bin/knip --config tools/knip.json --include files,exports,types"
   },
   "dependencies": {
     "eslint": "^10.17.0",

@@ -3,29 +3,19 @@
 import { existsSync } from 'node:fs'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { askNumber, CHOICES, renameValue, sheetOf, TITLE, tool, VARY } from './sheet.mjs'
+import { askNumber, CHOICES, newQuiz, renameValue, sheetOf, TITLE, tool } from './sheet.mjs'
+import { walkTables } from './tables.mjs'
 import { readData } from './visitor.mjs'
 
 export async function walkDesigner(visitor, { data }) {
   const lesson = slug => readData(data, 'quizzes', slug, 'lesson.md')
-  await tables(visitor, lesson)
+  await walkTables(visitor, data)
   await typing(visitor, lesson)
   await pasting(visitor)
   await order(visitor, lesson)
   await changingWords(visitor, data)
   await pages(visitor)
   await notSaved(visitor, data)
-}
-
-async function newQuiz(visitor, title) {
-  const { page } = visitor
-  await page.goto(`${visitor.address}#q`)
-  await page.getByLabel('Title of a new quiz').fill(title)
-  await visitor.button('Write a new quiz').click()
-  const sheet = sheetOf(visitor)
-  await sheet.waitFor()
-  await page.waitForTimeout(200)
-  await sheet.click()
 }
 
 /** Leaves the quiz and opens it again, so that it is read from its files. */
@@ -37,91 +27,6 @@ async function reopen(visitor) {
   await page.goto(address)
   await sheetOf(visitor).waitFor()
   await page.waitForTimeout(400)
-}
-
-async function tables(visitor, lesson) {
-  const { page } = visitor
-  const sheet = sheetOf(visitor)
-  const table = () => lesson('reading-a-table')
-  await visitor.step('a table with a number that changes', async () => {
-    await newQuiz(visitor, 'Reading a table')
-    await visitor.type('A program has these constants.')
-    await visitor.press('Enter')
-    await tool(visitor, 'Add a table').click()
-    for (const cell of ['Name', 'Value on your paper']) {
-      await visitor.type(cell)
-      await visitor.press('Tab')
-    }
-    await visitor.press('Control+e')
-    await visitor.type('LIMIT')
-    await visitor.press('Tab')
-    await visitor.type('12')
-    await visitor.press('Shift+ArrowLeft', 'Shift+ArrowLeft')
-    await tool(visitor, VARY).click()
-    await renameValue(visitor, 'n', 'limit')
-    await page.getByLabel('limit: smallest').fill('9')
-    await page.getByLabel('limit: largest').fill('15')
-    await page.getByText('Each paper gets one of 9, 10, 11 … 15.').waitFor()
-  })
-  await visitor.step('Tab goes through a table, and makes a row at its end', async () => {
-    await sheet.locator('td').nth(2).click()
-    await visitor.press('Control+e')
-    await visitor.type('STEP')
-    await visitor.press('Tab')
-    await visitor.type('3')
-    await visitor.press('Tab')
-    await visitor.type('last row, made by Tab')
-    await visitor.press('Tab')
-    await visitor.type('[[limit]]')
-    await visitor.saved()
-    await page.waitForTimeout(600)
-    await visitor.picture('table')
-    const rows = [
-      /\| Name\s*\| Value on your paper\s*\|/,
-      /\| `LIMIT`\s*\| \[\[limit\]\]\s*\|/,
-      /\| last row, made by Tab\s*\| \[\[limit\]\]\s*\|/,
-    ]
-    const text = await table()
-    visitor.check(
-      'the file has the table',
-      rows.every(row => row.test(text)),
-      text,
-    )
-  })
-  await visitor.step('a row is removed, and brought back', async () => {
-    await tool(visitor, 'Remove this row').click()
-    await visitor.saved()
-    visitor.check('it goes', !(await table()).includes('last row'))
-    await visitor.press('Control+z')
-    await visitor.saved()
-    visitor.check('it comes back', (await table()).includes('last row'))
-  })
-  await visitor.step('an answer worked out from the table', async () => {
-    await sheet.locator('p').last().click()
-    await tool(visitor, 'Add a question answered with a number').click()
-    await visitor.type('What is LIMIT plus STEP?')
-    await visitor.button('limit').click()
-    await visitor.field('Right answer').press('End')
-    await visitor.type(' + 3')
-    await page.getByText('on this paper.').waitFor()
-    await visitor.saved()
-    await page.waitForTimeout(500)
-    await visitor.looks('table asked about')
-    await visitor.button('As printed').click()
-    await visitor.picture('table printed')
-    await visitor.button('Write').click()
-  })
-  await visitor.step("the table's tools do not move the paper", async () => {
-    await sheet.locator('p').first().click()
-    await page.evaluate(() => scrollTo(0, 0))
-    const top = () =>
-      sheet.locator('table').evaluate(element => Math.round(element.getBoundingClientRect().top))
-    const before = await top()
-    await sheet.locator('td').nth(1).click()
-    await page.waitForTimeout(100)
-    visitor.check('it stays', (await top()) === before, `${before}, then ${await top()}`)
-    await visitor.picture('table tools')
-  })
 }
 
 async function typing(visitor, lesson) {

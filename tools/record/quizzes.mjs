@@ -1,5 +1,6 @@
 /** The made-up quizzes of the recording. Together they use everything a quiz may hold, and much
  * that it may not. */
+import { zipOf } from './handed-in.mjs'
 
 const question = (kind, id, attributes, choices = []) =>
   `:::${kind}{id="${id}" ${attributes}}\n${choices.map(choice => `- ${choice}\n`).join('')}:::\n`
@@ -264,3 +265,16 @@ export const FORMS = {
   untitled: { title: '', values: [], questions: [asked('a', 'How many?', '1')], end: [] },
   nothing: { title: 'T', values: [], questions: [], end: [] },
 }
+
+/** A zip file of quizzes, given as [folder, quiz]. */
+export const zipOfQuizzes = quizzes =>
+  zipOf(
+    Object.fromEntries(
+      quizzes.flatMap(([folder, quiz]) =>
+        Object.entries(filesOf(quiz)).map(([file, text]) => [
+          `${folder}/${file}`,
+          Buffer.from(text),
+        ]),
+      ),
+    ),
+  )
