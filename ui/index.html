@@ -94,9 +94,9 @@
   .marks { display: flex; gap: 4px; flex-wrap: wrap; }
   .mark { width: 24px; height: 24px; border-radius: 6px; background: var(--wash); font-size: 14px; font-weight: 700; line-height: 24px; text-align: center; }
   .mark.status-missing { color: var(--dim); }
-  /* The course: its outline at the left, a class at the right. The editor of a quiz has the paper at the right instead. */
+  /* The course: its outline at the left, a class at the right. The editor of a quiz has what belongs to the paper at the right instead. */
   main.wide { max-width: none; padding: 0; display: grid; grid-template-columns: 290px minmax(0, 1fr); min-height: calc(100vh - 63px); }
-  main.two { grid-template-columns: minmax(0, 1fr) minmax(0, min(46%, 640px)); }
+  main.two { grid-template-columns: minmax(0, 1fr) 372px; }
   aside { background: var(--panel); border-right: 1px solid var(--line); padding: 20px 16px; } aside h2 { overflow-wrap: anywhere; min-width: 0; }
   aside input[type=text] { width: 100%; } .inner > input { margin: 10px 0; } .menu { display: none; width: 100%; text-align: left; }
   .body { padding: 22px 34px 80px; max-width: 980px; min-width: 0; } .about { max-width: 44em; }
@@ -111,16 +111,59 @@
   .kind { flex: none; min-width: 58px; text-align: center; font-size: 12px; font-weight: 650; background: var(--wash); border-radius: 6px; padding: 3px 6px; color: var(--dim); }
   .what { flex: 1 1 14em; min-width: 0; font-weight: 550; overflow-wrap: anywhere; } .what a { color: inherit; } .what ul { margin: 6px 0; padding-left: 20px; font-weight: 400; font-size: 14px; }
   button.dots { border-color: transparent; background: none; padding: 6px 8px; } .grip { cursor: grab; color: var(--dim); }
-  .fields > label, .part > label { display: block; margin: 10px 0; font-size: 14px; color: var(--dim); } .fields label input[type=text], .fields textarea { color: var(--ink); font-size: 16px; }
+  .fields > label { display: block; margin: 10px 0; font-size: 14px; color: var(--dim); } .fields label input[type=text], .fields textarea { color: var(--ink); font-size: 16px; }
   .fields > label input[type=text], textarea { display: block; width: 100%; } .fields .row label { font-size: 14px; color: var(--dim); } .fields .row label input[type=text] { margin-left: 6px; }
   textarea { padding: 8px 10px; border: 1px solid var(--edge); border-radius: 8px; background: var(--ground); resize: vertical; field-sizing: content; max-height: 460px; } .fields textarea.code { font: 14px/1.5 ui-monospace, Menlo, monospace; white-space: pre; overflow-x: auto; }
-  input[type=text].small { width: 5em; } input[type=text].wide { width: 16em; } .choice { margin: 8px 0; flex-wrap: nowrap; } .choice input[type=text] { flex: 1; min-width: 0; width: auto; }
-  button.head { display: flex; gap: 12px; align-items: baseline; width: 100%; border: 0; background: none; padding: 2px 0; text-align: left; } .head strong { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; } .head .quiet { font-weight: 400; }
-  .numbers { background: var(--ground); border-radius: 10px; padding: 10px 14px; margin: 12px 0; } .numbers .row { margin-top: 8px; } code { font: 600 15px ui-monospace, Menlo, monospace; }
   .note { background: var(--wait-wash); color: var(--wait); border-radius: 8px; padding: 8px 14px; overflow-wrap: anywhere; }
-  .paper-side { background: var(--wash); border-left: 1px solid var(--line); padding: 22px 26px; min-width: 0; } .paper-side > * { position: relative; } .paper-side img { display: block; width: 100%; margin: 12px 0; background: #fff; box-shadow: 0 2px 14px #0003; } .paper-side img.old { opacity: .4; }
+  /* A quiz is written on its paper, set as src/pdf.ts prints it: in the fonts and the points it has there. A point is
+     --pt, as wide as the sheet makes it. The sheet is white in the dark too. */
+  @font-face { font-family: Paper; src: url(/packages/dejavu-fonts-ttf/ttf/DejaVuSans.ttf); }
+  @font-face { font-family: Paper; font-weight: 700; src: url(/packages/dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf); }
+  @font-face { font-family: Paper; font-style: italic; src: url(/packages/dejavu-fonts-ttf/ttf/DejaVuSans-Oblique.ttf); }
+  @font-face { font-family: Paper; font-weight: 700; font-style: italic; src: url(/packages/dejavu-fonts-ttf/ttf/DejaVuSans-BoldOblique.ttf); }
+  @font-face { font-family: 'Paper code'; src: url(/packages/dejavu-fonts-ttf/ttf/DejaVuSansMono.ttf); }
+  @font-face { font-family: 'Paper code'; font-weight: 700; src: url(/packages/dejavu-fonts-ttf/ttf/DejaVuSansMono-Bold.ttf); }
+  .quiz-paper { container-type: inline-size; position: relative; max-width: 816px; margin: 12px auto; background: #fff; box-shadow: 0 2px 14px #0003; color-scheme: light; color: #000; --dim: #5d616a; --edge: #8b8778; --accent: #4a4640; --wash: #f1ead9; --wait: #825200; --wait-wash: #f8ecd3; }
+  .quiz-paper > * { --pt: calc(100cqw / 612); }
+  .quiz-paper .ProseMirror { position: relative; min-height: calc(500 * var(--pt)); padding: calc(100 * var(--pt)) calc(54 * var(--pt)) calc(62 * var(--pt)); font: calc(10.5 * var(--pt))/1.384 Paper, sans-serif; white-space: break-spaces; overflow-wrap: break-word; outline: none; counter-reset: question; }
+  .ProseMirror > *, .quiz-paper li > p, .quiz-paper td > p, .quiz-paper th > p { margin: calc(7 * var(--pt)) 0 0; } .quiz-paper .ProseMirror > :first-child, .quiz-paper li > p, .quiz-paper td > p, .quiz-paper th > p { margin-top: 0; }
+  .ProseMirror > :is(h1, h2, h3, h4, h5, h6) { margin-top: calc(12 * var(--pt)); font-size: calc(11.5 * var(--pt)); font-weight: 700; line-height: inherit; letter-spacing: normal; } .ProseMirror > :is(h1, h2) { font-size: calc(13 * var(--pt)); }
+  .quiz-paper code { font: .95em 'Paper code', monospace; } .quiz-paper :is(strong, b) code { font-weight: 700; }
+  .quiz-paper .ProseMirror > pre { padding: calc(1.5 * var(--pt)) calc(8 * var(--pt)) calc(3 * var(--pt)); background: #f1f1f1; font: calc(9 * var(--pt))/1.289 'Paper code', monospace; white-space: pre; overflow-x: auto; tab-size: 4; }
+  .quiz-paper .ProseMirror > hr { margin-top: calc(9 * var(--pt)); border: 0; border-top: 1px solid #555; height: 1px; }
+  .quiz-paper :is(ul, ol) { padding: 0 0 0 calc(24 * var(--pt)); } .quiz-paper li { position: relative; list-style: none; } .quiz-paper li::before { content: '•'; position: absolute; left: calc(-18 * var(--pt)); } .quiz-paper ol > li::before { content: counter(list-item) '.'; } .quiz-paper li + li { margin-top: calc(3 * var(--pt)); }
+  .quiz-paper table { margin-top: calc(8 * var(--pt)); width: 100%; table-layout: fixed; border-collapse: collapse; font-size: calc(10 * var(--pt)); } .quiz-paper :is(td, th) { position: relative; height: calc(21 * var(--pt)); padding: calc(4 * var(--pt)) calc(5 * var(--pt)) calc(3 * var(--pt)); border: 1px solid #555; text-align: left; vertical-align: top; font-weight: 400; } .quiz-paper tr:first-child > * { font-weight: 700; }
+  .selectedCell { background: var(--wash); }
+  .furniture { position: absolute; inset: 0 0 auto; height: calc(98 * var(--pt)); font: calc(10.5 * var(--pt))/1.384 Paper, sans-serif; } .furniture > * { position: absolute; }
+  .furniture i { left: calc(27 * var(--pt)); top: calc(27 * var(--pt)); width: calc(12 * var(--pt)); height: calc(12 * var(--pt)); background: #000; } .furniture i + i { left: calc(573 * var(--pt)); }
+  .quiz-paper input.title { left: calc(50 * var(--pt)); top: calc(27 * var(--pt)); width: calc(438 * var(--pt)); max-width: none; padding: 0 calc(4 * var(--pt)); border: 0; background: none; color: #000; font: 700 calc(14 * var(--pt))/1.5 Paper, sans-serif; z-index: 1; } .quiz-paper input.title:hover { background: var(--wash); }
+  .name-word { left: calc(54 * var(--pt)); top: calc(67 * var(--pt)); } .name-box { left: calc(92 * var(--pt)); top: calc(56 * var(--pt)); width: calc(250 * var(--pt)); height: calc(34 * var(--pt)); border: 1px solid #000; }
+  .date-word { left: calc(356 * var(--pt)); top: calc(67 * var(--pt)); } .date-word::after { content: ''; position: absolute; left: calc(64 * var(--pt)); top: calc(19 * var(--pt)); width: calc(66 * var(--pt)); border-top: 1px solid #000; }
+  .code-box { left: calc(505 * var(--pt)); top: calc(33 * var(--pt)); width: calc(48 * var(--pt)); height: calc(48 * var(--pt)); background: repeating-conic-gradient(#bbb 0 25%, #fff 0 50%) 0 0 / 12% 12%; }
+  /* A question: its number is beside the paper's text, and is not printed. */
+  .question { position: relative; counter-increment: question; padding-bottom: calc(3 * var(--pt)); border-radius: 3px; } .question:has(.option) { padding-bottom: calc(5 * var(--pt)); } .question:not(:first-child) { margin-top: calc(9 * var(--pt)) !important; } .question::before { content: counter(question); position: absolute; right: calc(100% + 12 * var(--pt)); font: 600 calc(9 * var(--pt))/1.6 system-ui, sans-serif; color: var(--dim); }
+  .question:hover { box-shadow: 0 0 0 5px #fff, 0 0 0 6px #ddd8cc; } .question.on { box-shadow: 0 0 0 5px #fff, 0 0 0 7px var(--accent); }
+  [data-prompt]::after { content: var(--worth); font-style: italic; } .question .foot, .question .option { margin-top: calc(5 * var(--pt)); }
+  .option { display: flex; gap: calc(10 * var(--pt)); padding-left: calc(4 * var(--pt)); align-items: flex-start; } .option > div { flex: 1; min-width: 0; padding-top: calc(.5 * var(--pt)); } .foot > .option:first-child { margin-top: 0; } .foot:empty { display: none; }
+  .quiz-paper button.tick { display: block; width: calc(12 * var(--pt)); height: calc(12 * var(--pt)); margin-top: calc(1 * var(--pt)); padding: 0; border: 1px solid #000; border-radius: 0; background: #fff; color: #1d6b3a; font: 700 calc(11 * var(--pt))/1 system-ui, sans-serif; } .quiz-paper button.tick:hover { background: var(--wash); }
+  .foot:has(.cells) { display: flex; align-items: center; font-size: calc(9.5 * var(--pt)); } .answer-word { width: calc(52 * var(--pt)); color: #333; } .cells-word { margin-left: calc(12 * var(--pt)); font-size: calc(8.5 * var(--pt)); font-style: italic; color: #555; }
+  .quiz-paper button.cells { display: flex; gap: calc(4 * var(--pt)); padding: 0; border: 0; background: none; border-radius: 0; } .cells span { width: calc(24 * var(--pt)); height: calc(34 * var(--pt)); border: 1px solid #000; color: #1d6b3a; font: 600 calc(18 * var(--pt))/1.75 system-ui, sans-serif; } .cells:hover span { background: var(--wash); }
+  /* What changes from paper to paper: the number this paper has, on a tint that takes no room. */
+  .value { background: #ffe7a6; border-radius: 2px; cursor: default; } .value.lost { background: #f6c8c3; } .value.ProseMirror-selectednode { outline: 2px solid var(--accent); }
+  .refused { border: 1px dashed var(--wait); background: var(--wait-wash); color: var(--wait); padding: 6px 10px; font: 14px/1.5 system-ui, sans-serif; } .refused button { padding: 2px 8px; } .refused pre { margin: 6px 0 0; color: #000; font: 13px/1.5 'Paper code', monospace; white-space: pre-wrap; }
+  .turn { display: flex; gap: 10px; align-items: center; font: 12px/1.4 system-ui, sans-serif; color: var(--dim); } .turn::before, .turn::after { content: ''; flex: 1; border-top: 1px dashed var(--edge); }
+  :is([data-prompt], .option > div, .ProseMirror > p:only-child):has(> br.ProseMirror-trailingBreak:only-child)::before { float: left; height: 0; color: #767676; pointer-events: none; content: 'A choice'; } [data-prompt]:has(> br.ProseMirror-trailingBreak:only-child)::before { content: 'Write the question' !important; } .ProseMirror > p:only-child:has(> br:only-child)::before { content: 'Write here, or add a question' !important; }
+  .ProseMirror-selectednode { outline: 2px solid var(--accent); outline-offset: 3px; } .ProseMirror-hideselection *::selection { background: transparent; } .ProseMirror-separator { display: inline !important; border: 0 !important; margin: 0 !important; width: 0 !important; height: 0 !important; }
+  .ProseMirror-gapcursor { display: none; position: absolute; pointer-events: none; } .ProseMirror-gapcursor::after { content: ''; display: block; position: absolute; top: -4px; width: 40px; border-top: 2px solid #000; } .ProseMirror-focused .ProseMirror-gapcursor { display: block; }
+  .tools { position: sticky; top: 0; z-index: 2; margin: 10px 0; padding: 8px 0; background: var(--ground); border-bottom: 1px solid var(--line); } .tools .row { gap: 6px 18px; } .tools .row + .row { margin-top: 6px; } .tools .cells-row { position: absolute; top: 100%; left: 0; right: 0; gap: 6px; margin: 0 !important; padding: 6px 0; background: var(--ground); border-bottom: 1px solid var(--line); } .set { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .tools button, .tools select { padding: 3px 10px; font-size: 15px; font-weight: 500; } button[aria-pressed=true] { background: var(--wash); border-color: var(--accent); } .views { gap: 6px; }
+  .pictures img { display: block; width: 100%; max-width: 816px; background: #fff; box-shadow: 0 2px 14px #0003; } .pictures.old { opacity: .4; } figure { max-width: 816px; margin: 14px auto 22px; } figcaption { margin-top: 6px; }
+  .paper-side { background: var(--panel); border-left: 1px solid var(--line); padding: 18px 20px; min-width: 0; } .numbers { padding: 12px 0; } .numbers + .numbers, .settings + .numbers, div + .numbers { border-top: 1px solid var(--line); } .numbers .row { gap: 6px 8px; margin-top: 8px; font-size: 15px; } .numbers > label { display: flex; align-items: center; gap: 10px; margin: 8px 0; font-size: 15px; } .numbers > label input { flex: 1; min-width: 0; } .numbers input.small { flex: none; width: 3.3em; padding: 4px 6px; } .numbers input.wide { flex: 1; min-width: 0; width: auto; } .numbers button.plain { font-size: 14px; padding-block: 2px; }
+  .number { margin: 10px 0; padding: 8px 12px 10px; background: var(--ground); border-radius: 10px; } .number .row { gap: 6px; } .number .row:first-child { margin-top: 0; flex-wrap: nowrap; white-space: nowrap; } .number input.called { flex: 1; width: 5em; min-width: 0; padding: 4px 8px; font: 600 15px ui-monospace, Menlo, monospace; } .number p { margin: 6px 0 0; } .number textarea { margin-top: 8px; font: 14px/1.5 ui-monospace, Menlo, monospace; }
   @media (min-width: 901px) { .paper-side { position: sticky; top: 0; align-self: start; height: 100vh; overflow: auto; } }
-  @media (max-width: 900px) { main.wide { display: block; min-height: 0; } aside, .paper-side { border: 0; border-bottom: 1px solid var(--line); padding: 12px 14px; } .menu { display: block; } aside .inner { display: none; padding-top: 12px; } aside.shown .inner { display: block; } .body { padding: 14px 14px 60px; } .thing .what { flex: 1 1 150px; } header { padding: 8px 14px; } }
+  @media (max-width: 900px) { main.wide { display: block; min-height: 0; } aside { border: 0; border-bottom: 1px solid var(--line); padding: 12px 14px; } .paper-side { position: sticky; bottom: 0; z-index: 3; max-height: 42vh; overflow: auto; border: 0; border-top: 1px solid var(--edge); padding: 4px 14px; } .tools { position: static; } .tools .cells-row { position: static; } .menu { display: block; } aside .inner { display: none; padding-top: 12px; } aside.shown .inner { display: block; } .body { padding: 14px 14px 60px; } .thing .what { flex: 1 1 150px; } header { padding: 8px 14px; } }
+  /* A sheet as wide as a phone would be too small to read, so there its text is kept at a size and runs on to more lines. */
+  @container (max-width: 520px) { .quiz-paper .ProseMirror, .furniture { --pt: 1.3px; } .quiz-paper .ProseMirror { padding: 60px 14px 30px 30px; } .furniture { height: 56px; } .furniture > :not(.title) { display: none; } .quiz-paper input.title { left: 10px; top: 14px; width: calc(100% - 20px); } .cells-word { display: none; } .question::before { right: calc(100% + 8px); } }
   @media (max-width: 600px) { main { padding: 12px 14px 60px; } .panel { padding: 14px; } .right-answer { padding: 6px 10px; } .paper .inside { padding-left: 4px; } }
 </style>
 </head>
@@ -647,13 +690,14 @@ async function courseScreen(view) {
     drop: (entries, on) => { const card = on instanceof Element ? on.closest('[data-drop]') : null, give = card && dropped.get(card); if (give) void give(entries); else void tell(() => { throw new Error('Drop files on the section they belong in.') }) } }
 }
 
-/** A quiz's editor: a form for each question at the left, and at the right a paper as it would be printed. What is changed
- * is saved by itself a moment later, and the paper is drawn again. A quiz the forms do not cover is edited as text. */
+/** A quiz's editor: the paper, written on as it is printed, with the question in hand beside it (ui/designer). What is
+ * changed is saved by itself a moment later, and the paper is drawn again. A quiz the designer does not cover is edited
+ * as text. */
 async function editor(slug) {
-  const at = `/api/quizzes/${encodeURIComponent(slug)}`, first = await api(at)
+  const at = `/api/quizzes/${encodeURIComponent(slug)}`, first = await api(at), { designer } = await import('/designer.js')
   if (!courseNow) await readCourse()
-  let quiz = first, form = first.form ?? null, state = first.state, seed = Math.floor(Math.random() * 1e6), openAt = form?.questions.length ? 0 : -1, page = 0, last = null
-  const left = h('section', { class: 'body' }), right = h('section', { class: 'paper-side' }), status = h('span', { class: 'quiet', role: 'status' }), heading = h('h1', {}, first.title)
+  let quiz = first, form = first.form ?? null, state = first.state, seed = Math.floor(Math.random() * 1e6), design = null, last = null
+  const left = h('section', { class: 'body' }), right = h('section', { class: 'paper-side' }), status = h('span', { class: 'quiet', role: 'status' }), side = h('div'), written = h('div')
   const back = allClasses(courseNow.course).findIndex(one => one.items.some(thing => thing.quiz === slug)), home = allClasses(courseNow.course)[back]
   // Its text, when it is edited as text.
   let words = { lesson: first.lesson, values: first.values ?? '', meta: first.meta }
@@ -693,139 +737,45 @@ async function editor(slug) {
   /** Draws the paper. Of two askings under way the later is the one shown, and a paper stays in sight, dimmed, while
    * what is written cannot be printed. */
   let looking = 0
-  const problem = h('p', { class: 'note', hidden: true }), picture = h('img', { alt: 'A paper of this quiz as it is printed', hidden: true }), pages = h('div', { class: 'row' }), answers = h('p', { class: 'quiet' }, 'Drawing the paper…')
+  const problem = h('p', { class: 'note', role: 'status', hidden: true }), answers = h('p', { class: 'quiet' }, 'Drawing the paper…'), pictures = h('div', { class: 'pictures' }), printed = h('div', { hidden: true }, answers, pictures)
   async function look() {
-    const mine = ++looking, now = await send(`${at}/preview`, 'POST', { ...sent(), seed }).catch(error => ({ problem: error.message, pages: [], points: 0, answers: [] }))
+    const mine = ++looking, now = await send(`${at}/preview`, 'POST', { ...sent(), seed }).catch(error => ({ problem: error.message, pages: [], points: 0, answers: [], values: {}, right: {}, blocks: 0, turns: [] }))
     if (mine !== looking) return
     problem.hidden = !now.problem
     problem.textContent = now.problem ?? ''
-    picture.classList.toggle('old', !now.pages.length)
-    if (!last) answers.replaceChildren()
-    if (now.pages.length) { last = now; turn(Math.min(page, now.pages.length - 1)) }
+    if (design) design.show(now)
+    pictures.classList.toggle('old', !now.pages.length)
+    if (now.pages.length) {
+      last = now
+      pictures.replaceChildren(...now.pages.map((page, index) => h('figure', {}, h('img', { alt: `Page ${index + 1} of a paper of this quiz as it is printed`, src: page.picture }), h('figcaption', { class: 'quiet' }, `Page ${index + 1} of ${now.pages.length} · ${plural(page.points, 'point', 'points')} on this page, ${now.points} in all`))))
+      answers.replaceChildren(h('strong', {}, 'Right answers on this paper: '), now.answers.map((one, index) => `${index + 1}. ${one.answer}`).join(' · '))
+    } else if (!last) answers.textContent = 'The paper shows here once it can be printed.'
     // Numbers can only be tried where papers draw any.
     others.hidden = form ? !form.values.length : !words.values.trim()
   }
-  const turn = to => {
-    page = to
-    picture.hidden = false
-    picture.src = last.pages[page].picture
-    pages.replaceChildren(...[last.pages.length > 1 ? h('button', { disabled: page === 0, onclick: () => turn(page - 1), 'aria-label': 'The page before' }, '‹') : null, h('span', { class: 'quiet' }, `Page ${page + 1} of ${last.pages.length} · ${plural(last.pages[page].points, 'point', 'points')} on this page, ${last.points} in all`),
-      last.pages.length > 1 ? h('button', { disabled: page === last.pages.length - 1, onclick: () => turn(page + 1), 'aria-label': 'The next page' }, '›') : null].filter(Boolean))
-    answers.replaceChildren(h('strong', {}, 'Right answers on this paper: '), last.answers.map((one, index) => `${index + 1}. ${one.answer}`).join(' · '))
-  }
   const others = h('button', { onclick: () => { seed++; void look() } }, 'Try other numbers')
+  /** Shows the paper to write on, or the pages as they are printed. */
+  const views = ['Write', 'As printed'].map((name, index) => h('button', { 'aria-pressed': String(index === 0), onclick: () => { views.forEach((one, place) => one.setAttribute('aria-pressed', String(place === index))); written.hidden = index === 1; printed.hidden = index === 0 } }, name))
 
-  const KINDS = { numeric: 'Number', 'multiple-choice': 'Choices', 'true-false': 'True or false' }
-  const field = (label, value, set, more = {}) => { const input = h('input', { type: 'text', value, ...TYPED, ...more, oninput: () => { set(input.value); touched() } }); return h('label', {}, label, input) }
-  const area = (label, value, set, more = {}) => { const input = h('textarea', { rows: Math.min(18, Math.max(2, value.split('\n').length)), ...TYPED, ...more, oninput: () => { set(input.value); touched() } }); input.value = value; return h('label', {}, label, input) }
-  const listed = list => [list].flat(Infinity).filter(child => child != null && child !== false)
-
-  /** The text and code printed above a question, or after the last. */
-  const partsOf = (list, where) => list.map((part, index) => h('div', { class: 'part' }, area(part.kind === 'code' ? `Code shown ${where}` : `Text shown ${where}`, part.text, text => { part.text = text }, { class: part.kind === 'code' ? 'code' : null, 'data-part': index }),
-    h('button', { class: 'plain', onclick: () => { list.splice(index, 1); touched(); draw() } }, part.kind === 'code' ? 'Remove this code' : 'Remove this text')))
-  const addPart = (list, kind) => () => { list.push(kind === 'code' ? { kind, text: '', lang: 'cpp' } : { kind, text: '' }); draw(); [...left.querySelectorAll('.open [data-part]')].at(-1)?.focus() }
-
-  const shownIn = text => [...text.matchAll(/\[\[([A-Za-z][A-Za-z0-9_]*)\]\]/g)].map(found => found[1])
-  /** The values a question shows or its answer is worked out from, those another is worked out from too. */
-  const usedBy = one => {
-    const names = new Set([one.prompt, ...(one.options ?? []), ...one.above.map(part => part.text)].flatMap(shownIn)), words = text => (text.match(/[A-Za-z][A-Za-z0-9_]*/g) ?? [])
-    if (one.kind === 'numeric') for (const word of words(one.answer)) names.add(word)
-    for (const name of names) { const value = form.values.find(found => found.name === name); if (value?.kind === 'calculated') for (const word of words(value.formula)) names.add(word) }
-    return names
-  }
-  const cell = (value, key, label, more = {}) => { const input = h('input', { type: 'text', inputmode: 'decimal', class: 'small', value: value[key], 'aria-label': label, ...more, oninput: () => { value[key] = input.value; touched() } }); return input }
-  /** A value's row: what each paper draws it from, and a button that puts it where the cursor last was. */
-  const valueRow = value => h('div', { class: 'row value' }, h('code', {}, value.name),
-    value.kind === 'number' ? ['from', cell(value, 'min', `${value.name}: smallest`), 'to', cell(value, 'max', `${value.name}: largest`), 'in steps of', cell(value, 'step', `${value.name}: step`)]
-      : value.kind === 'calculated' ? ['=', cell(value, 'formula', `${value.name}: how it is worked out`, { class: 'wide', inputmode: null, ...TYPED })]
-        : ['one of', value.choices.some(one => one.includes('\n')) ? h('span', { class: 'quiet' }, `${value.choices.length} pieces of more than one line, changed with “Edit as text”`)
-          : (() => { const input = h('textarea', { class: 'wide', rows: Math.min(8, value.choices.length + 1), 'aria-label': `${value.name}: its words, one on each line`, title: 'One on each line', ...TYPED, oninput: () => { value.choices = input.value.split('\n').filter(one => one.trim()); touched() } }); input.value = value.choices.join('\n'); return input })()],
-    h('button', { class: 'plain', title: 'Puts it in the box you were last typing in', onmousedown: event => event.preventDefault(), onclick: () => insert(`[[${value.name}]]`) }, 'Show it on the paper'),
-    h('button', { class: 'plain', 'aria-label': `Remove ${value.name}`, onclick: () => { form.values.splice(form.values.indexOf(value), 1); touched(); draw() } }, 'Remove'))
-  // The box last typed in, for a value to be put where its cursor was.
-  let typedIn = null
-  left.addEventListener('focusin', event => { if (event.target.matches('[data-words], [data-part]')) typedIn = event.target })
-  const insert = text => {
-    const box = typedIn?.isConnected ? typedIn : left.querySelector('.open [data-words]')
-    if (!box) return
-    box.setRangeText(text, box.selectionStart, box.selectionEnd, 'end')
-    box.dispatchEvent(new Event('input'))
-    box.focus()
-  }
-  const addValue = () => {
-    const name = h('input', { type: 'text', placeholder: 'Its name, as limit', 'aria-label': 'Name of the new value', maxlength: 48, ...TYPED }), kind = h('select', { 'aria-label': 'What kind of value' }, h('option', { value: 'number' }, 'a number'), h('option', { value: 'calculated' }, 'worked out from others'), h('option', { value: 'choice' }, 'one of some words')), said = h('span')
-    return h('form', { class: 'row', onsubmit: event => {
-      event.preventDefault()
-      const called = name.value.trim(), wrong = !/^[A-Za-z][A-Za-z0-9_]*$/.test(called) ? 'A name is letters, digits and _, and starts with a letter.' : form.values.some(one => one.name === called) ? 'There is a value of that name.' : null
-      said.className = 'error'
-      said.textContent = wrong ?? ''
-      if (wrong) return
-      form.values.push({ name: called, label: called, ...(kind.value === 'number' ? { kind: 'number', min: '2', max: '9', step: '1' } : kind.value === 'choice' ? { kind: 'choice', choices: ['one', 'two'] } : { kind: 'calculated', formula: '1' }) })
-      fresh.add(called)
-      touched()
-      draw()
-    } }, name, kind, h('button', {}, 'Add'), said)
-  }
-  // A value just added stands with the question that is open, before anything uses it.
-  const fresh = new Set()
-
-  function questionCard(one, index) {
-    const name = h('strong', {}, one.prompt.trim() || 'A question with no words yet'), about = h('span', { class: 'quiet' })
-    const sum = () => { about.textContent = `${KINDS[one.kind]} · ${plural(Number(one.points) || 0, 'point', 'points')}` }
-    sum()
-    const head = h('button', { class: 'head', 'aria-expanded': String(index === openAt), onclick: () => { openAt = index === openAt ? -1 : index; fresh.clear(); draw(); const on = last?.answers.find(answer => answer.id === one.id); if (openAt === index && on) turn(on.page - 1) } }, h('span', { class: 'quiet' }, `${index + 1}`), name, about)
-    if (index !== openAt) return h('div', { class: 'card question' }, head)
-    const points = field('Points', one.points, text => { one.points = text; sum() }, { class: 'small', inputmode: 'decimal' }), used = usedBy(one), values = form.values.filter(value => used.has(value.name) || fresh.has(value.name)), others = form.values.filter(value => !values.includes(value))
-    const radio = (value, label) => h('input', { type: 'radio', name: `right-${index}`, checked: one.answer === value, 'aria-label': label, onchange: () => { one.answer = value; touched() } })
-    const answer = one.kind === 'numeric' ? h('div', { class: 'row' }, field('Right answer', one.answer, text => { one.answer = text }, { placeholder: form.values.length ? 'a number, or a formula' : 'a number' }), field('May be off by', one.tolerance ?? '0', text => { one.tolerance = text }, { class: 'small', inputmode: 'decimal' }), points)
-      : one.kind === 'true-false' ? h('div', { class: 'row' }, h('span', { class: 'quiet' }, 'Right answer'), h('label', { class: 'row' }, radio('true', 'True'), 'True'), h('label', { class: 'row' }, radio('false', 'False'), 'False'), points)
-        : [h('div', { class: 'quiet' }, 'Choices, with the right one marked'), one.options.map((option, place) => { const words = h('input', { type: 'text', value: option, 'aria-label': `Choice ${place + 1}`, 'data-words': true, oninput: () => { one.options[place] = words.value; touched() } }); return h('div', { class: 'row choice' }, radio(String(place), `Choice ${place + 1} is right`), words, h('button', { class: 'plain', disabled: one.options.length < 3, 'aria-label': `Remove choice ${place + 1}`, title: one.answer === String(place) ? 'This is the right answer: mark another one after it is removed' : null, onclick: () => { one.options.splice(place, 1); const right = one.answer === '' ? -1 : Number(one.answer); one.answer = right === place || right < 0 ? '' : String(right > place ? right - 1 : right); touched(); draw() } }, 'Remove')) }),
-          h('div', { class: 'row' }, h('button', { onclick: () => { one.options.push(''); touched(); draw(); [...left.querySelectorAll('.choice input[type=text]')].at(-1).focus() } }, 'Add a choice'), points)]
-    const move = by => () => { const list = form.questions, to = index + by; if (!list[to]) return; list.splice(to, 0, list.splice(index, 1)[0]); openAt = to; touched(); draw() }
-    return h('div', { class: 'card question open' }, head, h('div', { class: 'fields' },
-      field('Question', one.prompt, text => { one.prompt = text; name.textContent = text.trim() || 'A question with no words yet' }, { 'data-words': true }), partsOf(one.above, 'above it'),
-      h('p', { class: 'row' }, h('button', { class: 'plain', onclick: addPart(one.above, 'text') }, 'Add text above'), h('button', { class: 'plain', onclick: addPart(one.above, 'code') }, 'Add code above')),
-      answer,
-      h('div', { class: 'numbers' }, h('strong', {}, 'Numbers that change on every paper'), values.length ? null : h('p', { class: 'quiet' }, 'None here: every paper asks the same. Add one to give each paper its own.'), values.map(valueRow),
-        others.length ? h('div', { class: 'row quiet' }, 'Used elsewhere in this quiz:', others.map(value => h('button', { class: 'plain', title: 'Puts it in the box you were last typing in', onmousedown: event => event.preventDefault(), onclick: () => { insert(`[[${value.name}]]`); fresh.add(value.name); draw() } }, value.name))) : null, addValue(),
-        values.length ? h('p', { class: 'quiet' }, `A paper shows a number where its name stands in double brackets, as [[${values[0].name}]]. The right answer can be worked out from the names, as ${values[0].name} * 2, with floor, ceil, round, abs, min and max.`) : null),
-      h('div', { class: 'row' }, h('button', { disabled: index === 0, onclick: move(-1) }, 'Move up'), h('button', { disabled: index === form.questions.length - 1, onclick: move(1) }, 'Move down'), h('button', { class: 'plain', onclick: () => { form.questions.splice(index, 1); openAt = -1; touched(); draw() } }, 'Remove this question'))))
-  }
-  const addQuestion = kind => () => {
-    let number = form.questions.length + 1
-    while (form.questions.some(one => one.id === `q${number}`)) number++
-    // The text and code after the last question become what stands above the new one.
-    form.questions.push({ id: `q${number}`, kind, above: form.end, prompt: '', points: '1', ...(kind === 'numeric' ? { answer: '', tolerance: '0' } : kind === 'true-false' ? { answer: '' } : { answer: '', options: ['', ''] }) })
-    form.end = []
-    openAt = form.questions.length - 1
-    fresh.clear()
-    touched()
-    draw()
-    left.querySelector('.open [data-words]').focus()
-  }
-
-  const titleField = set => field('Title, printed at the head of every page', quiz.title, text => { set(text.trim()); quiz.title = text; heading.textContent = text.trim() || slug })
-  /** Goes between the forms and the text, once what was changed is saved. */
+  const field = (label, value, set) => { const input = h('input', { type: 'text', value, ...TYPED, oninput: () => { set(input.value); touched() } }); return h('label', {}, label, input) }
+  const area = (label, value, set, more = {}) => { const input = h('textarea', { ...TYPED, ...more, oninput: () => { set(input.value); touched() } }); input.value = value; return h('label', {}, label, input) }
+  /** Goes between the paper and the text, once what was changed is saved. */
   const other = (label, then) => { const said = h('span'); return h('p', { class: 'row quiet' }, h('button', { class: 'plain', onclick: attempt(said, async () => { await save(); return then() }) }, label), said, undo) }
   function draw() {
-    typedIn = null
-    const used = form && new Set(form.questions.flatMap(one => [...usedBy(one)]).concat(form.end.flatMap(part => shownIn(part.text)))), unused = form ? form.values.filter(value => !used.has(value.name) && !fresh.has(value.name)) : []
-    left.replaceChildren(...listed([
-      h('p', {}, home ? h('a', { href: `#c/${home.id}` }, `← Class ${back + 1}: ${home.title}`) : h('a', { href: '#q' }, '← All quizzes')), h('div', { class: 'row ends' }, heading, status),
-      form ? [h('div', { class: 'fields' }, titleField(text => { form.title = text })), form.questions.map(questionCard),
-        form.end.length ? h('div', { class: 'card question open' }, h('div', { class: 'fields' }, partsOf(form.end, 'after the last question'))) : null,
-        unused.length ? h('div', { class: 'card' }, h('strong', {}, 'Numbers no question uses'), unused.map(valueRow)) : null,
-        h('p', { class: 'row' }, h('button', { onclick: addQuestion('numeric') }, 'Add a number question'), h('button', { onclick: addQuestion('multiple-choice') }, 'Add choices'), h('button', { onclick: addQuestion('true-false') }, 'Add true or false'), h('button', { onclick: addPart(form.end, 'text') }, 'Add text'), h('button', { onclick: addPart(form.end, 'code') }, 'Add code')),
-        other('Edit as text', () => { words = { lesson: quiz.lesson, values: quiz.values ?? '', meta: quiz.meta }; form = null; draw() })]
-        : [quiz.why ? h('p', { class: 'note' }, `This quiz is edited as text: ${quiz.why}.`) : null,
-          h('div', { class: 'fields' }, titleField(title => { let was = {}; try { was = JSON.parse(words.meta ?? '{}') } catch {} words.meta = `${JSON.stringify({ ...was, title: title || slug }, null, 2)}\n` }),
-            area('The quiz (lesson.md)', words.lesson, text => { words.lesson = text }, { class: 'code', rows: 24 }), area('The numbers its papers draw (written-quiz-values.json); empty when every paper is the same', words.values, text => { words.values = text }, { class: 'code', rows: 12 })),
-          other('Edit with forms', () => { if (!quiz.form) return h('span', { class: 'error' }, `The forms do not cover this quiz: ${quiz.why}.`); form = quiz.form; openAt = -1; draw() })]]))
+    if (design) design.destroy()
+    design = form ? designer(h, form, now => { form = now; touched() }) : null
+    side.replaceChildren(...design ? [design.panel] : [])
+    written.replaceChildren(...[design ? [design.tools, design.paper, other('Edit as text', () => { words = { lesson: quiz.lesson, values: quiz.values ?? '', meta: quiz.meta }; form = null; draw() })]
+      : [quiz.why ? h('p', { class: 'note' }, `This quiz is edited as text: ${quiz.why}.`) : null,
+        h('div', { class: 'fields' }, field('Title, printed at the head of every page', quiz.title, title => { let was = {}; try { was = JSON.parse(words.meta ?? '{}') } catch {} words.meta = `${JSON.stringify({ ...was, title: title.trim() || slug }, null, 2)}\n` }),
+          area('The quiz (lesson.md)', words.lesson, text => { words.lesson = text }, { class: 'code', rows: 24 }), area('The numbers its papers draw (written-quiz-values.json); empty when every paper is the same', words.values, text => { words.values = text }, { class: 'code', rows: 12 })),
+        other('Edit on the paper', () => { if (!quiz.form) return h('span', { class: 'error' }, `This quiz can be edited only as text: ${quiz.why}.`); form = quiz.form; draw(); void look() })]].flat().filter(Boolean))
   }
   draw()
-  right.append(h('div', { class: 'row ends' }, h('strong', {}, 'What a student gets'), others), problem, picture, pages, answers, printRow(slug, readCourse, save))
+  left.append(h('p', {}, home ? h('a', { href: `#c/${home.id}` }, `← Class ${back + 1}: ${home.title}`) : h('a', { href: '#q' }, '← All quizzes')), h('div', { class: 'row ends' }, h('div', { class: 'row views' }, views, others), status), written, printed)
+  right.append(problem, side, h('div', { class: 'numbers' }, h('strong', {}, 'Make the papers'), printRow(slug, readCourse, save)))
   void look()
-  return { wide: true, two: true, nodes: [left, right], hide: () => { save().catch(() => {}) }, unsaved: () => dirty || saving !== null, leave: async () => { if (!stopped) await save(); looking++; courseNow = null } }
+  return { wide: true, two: true, nodes: [left, right], hide: () => { save().catch(() => {}) }, unsaved: () => dirty || saving !== null, leave: async () => { if (!stopped) await save(); looking++; courseNow = null; if (design) design.destroy() } }
 }
 
 /** A printing's screen: its readings to check and its papers. Each answer, and each paper's name, stands in one place

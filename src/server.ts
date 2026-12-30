@@ -6,6 +6,7 @@ import { basename, join } from 'node:path'
 import { input, inTurn, json, refuse, Refusal, type Answer, type Asked } from './asked'
 import { courseRoute } from './course-routes'
 import { loadRoster, nameSuggestions, namesReport, readNames, type NameReader } from './names'
+import { fontFile } from './pdf'
 import { createPrinting, existingPrintings, loadPrinting, loadQuiz, PRINTING_CODE } from './printing'
 import { SLUG } from './quiz'
 import { NAME_CROP, cropName, gradePrinting, gradesCsv, loadResults, readScan, updatePaper } from './results'
@@ -238,12 +239,18 @@ export async function route(data: string, page: Buffer, run: string, load: (() =
  * has no accounts: anyone using this computer can open the page while Egret runs. A page of
  * some other site, open in a browser here, cannot use it: a request must name this address as its host, which a site
  * reached under another name does not; any request but a GET must carry a header that a browser lets only this
- * page's own scripts set; and all but the page itself names this run of Egret, which the page asks for first; and every answer tells the browser not to show it in another site's frame nor hand it to
+ * page's own scripts set; and all but the page and its own files names this run of Egret, which the page asks for first; and every answer tells the browser not to show it in another site's frame nor hand it to
  * another site's page as a picture or script. Port 0 takes any free port. `load` stands in for the name reader in
  * the tests. Without `updating`, this Egret offers no updates. */
 export async function serve(data: string, port: number, load?: () => Promise<NameReader>, updating?: Updating): Promise<{ server: Server; link: string }> {
   // The page is read once, when the server starts.
-  const page = await readFile(new URL('../ui/index.html', import.meta.url))
+  const page = await readFile(new URL('../ui/index.html', import.meta.url)), designer = await readFile(new URL('./designer.js', import.meta.url))
+  /** The page's other files: its designer of quizzes, and the fonts of the papers it shows. */
+  const part = async (path: string): Promise<Answer | null> => {
+    if (path === '/designer.js') return { type: 'text/javascript; charset=utf-8', body: designer }
+    const font = /^\/packages\/dejavu-fonts-ttf\/ttf\/([\w-]+\.ttf)$/.exec(path)?.[1], file = font ? fontFile(font) : null
+    return file === null ? null : { type: 'font/ttf', body: await readFile(file) }
+  }
   // This run of Egret, which it tells whoever asks. A page keeps the run it was opened on and names it in all it
   // asks for; one opened on an earlier run, perhaps on another data folder, is refused: what it shows is not what
   // this run holds. The page asks which run is answering before it asks for or sends anything else.
@@ -254,7 +261,9 @@ export async function serve(data: string, port: number, load?: () => Promise<Nam
       if (!allowed.includes(request.headers.host ?? '')) refuse('open Egret at the address it showed when it started', 403)
       const url = new URL(request.url ?? '/', `http://${allowed[0]}`), sent = request.headers['x-egret']
       if (request.method !== 'GET' && sent === undefined) refuse('requests come from the Egret page', 403)
-      // The page itself, and the question of which run this is, are for anyone; all else names this run, in the header
+      const own = request.method === 'GET' ? await part(url.pathname) : null
+      if (own) return own
+      // The page itself, its files, and the question of which run this is, are for anyone; all else names this run, in the header
       // the page's scripts send or, for a link the page shows, in its address.
       const open = request.method === 'GET' && (url.pathname === '/' || url.pathname === '/api/run')
       if (!open && (sent ?? url.searchParams.get('run')) !== run) refuse('Egret has been started again since this page was opened, perhaps on another folder; open the page again', 409)

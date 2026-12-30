@@ -16,6 +16,8 @@ const entries = tests
   ? { start: 'src/start.ts', ...Object.fromEntries(readdirSync(join(here, 'tests')).filter(name => name.endsWith('.test.ts')).map(name => [basename(name, '.ts'), join(here, 'tests', name)])) }
   // What is started, and the program it starts, which after an update is that of another version.
   : { egret: 'src/egret.ts', program: 'src/cli.ts' }
+// The part of the page that quizzes are written with runs in the browser.
+const designer = await build({ absWorkingDir: here, entryPoints: { designer: 'ui/designer/designer.ts' }, outdir, bundle: true, platform: 'browser', format: 'esm', target: 'es2022', minify: true, legalComments: 'inline', logLevel: 'warning', write: false })
 const result = await build({
   absWorkingDir: here,
   entryPoints: entries,
@@ -33,7 +35,7 @@ const result = await build({
   write: false,
 })
 // Each file is written beside its place and moved into it, so an older file there is replaced, never written through.
-for (const file of result.outputFiles) {
+for (const file of [...result.outputFiles, ...designer.outputFiles]) {
   // The new file is made afresh ('wx' refuses a name already there, link or not) and then moved over the old one.
   const fresh = `${file.path}.${process.pid}.${Date.now()}.new`
   writeFileSync(fresh, file.contents, { flag: 'wx' })

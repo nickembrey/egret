@@ -17,7 +17,7 @@ const common = { absWorkingDir: egret, bundle: true, format: 'esm', logLevel: 'w
 const FONTS = [...(await readFile(join(egret, 'src/pdf.ts'), 'utf8')).matchAll(/'(DejaVu[\w-]+\.ttf)'/g)].map(found => found[1])
 const standIns = join(example, 'stand-ins.ts')
 const browser = { ...common, outdir: site, platform: 'browser', target: 'es2022', minify: true }
-await build({ ...browser, entryPoints: ['example/worker.ts'] })
+await build({ ...browser, entryPoints: ['example/worker.ts', 'ui/designer/designer.ts'], entryNames: '[name]' })
 await build({
   ...browser, entryPoints: ['example/page.ts'],
   inject: [join(example, 'globals.ts')],

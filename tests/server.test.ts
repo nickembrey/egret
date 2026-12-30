@@ -68,6 +68,11 @@ test('the page answers this computer only as itself: another site\'s request, or
     for (const host of ['example.com', `example.com:${port}`, `localhost.example.com:${port}`, `127.0.0.1.example.com:${port}`, 'localhost', '127.0.0.1']) assert.equal(await named(host), 403, host)
     assert.equal(await named('example.com', 'POST'), 403)
     assert.deepEqual([await named(`localhost:${port}`), await named(`127.0.0.1:${port}`)], [200, 200])
+    // The page asks for its designer and the paper's fonts as any page asks for its parts, with no header: they tell nothing of the course.
+    const parts = await Promise.all(['designer.js', 'packages/dejavu-fonts-ttf/ttf/DejaVuSans.ttf', 'packages/dejavu-fonts-ttf/ttf/DejaVuSerif.ttf', 'packages/dejavu-fonts-ttf/ttf/..%2f..%2fpackage.json', 'packages/dejavu-fonts-ttf/package.json'].map(path => fetch(`${address}${path}`)))
+    assert.deepEqual(parts.map(part => [part.status, part.headers.get('content-type')]).slice(0, 2), [[200, 'text/javascript; charset=utf-8'], [200, 'font/ttf']])
+    assert.ok(parts.slice(2).every(part => part.status >= 400), parts.map(part => part.status).join())
+    assert.match(await parts[0]!.text(), /export\s*\{[^}]*designer/)
     // Every answer, a refusal too, tells the browser not to keep it, not to guess its type, and not to give it to another site's page or frame.
     assert.equal(address, `http://${hostsOn(port)[0]}/`)
     for (const answer of [page, await fetch(`${address}api/run`), await fetch(`${address}api/course?run=${run}`), await fetch(`${address}api/printings`), await fetch(`${address}nothing`), await fetch(`${address}api/print`, { method: 'POST' })]) {

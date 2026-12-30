@@ -49,6 +49,9 @@ export type Rect = [x: number, y: number, width: number, height: number]
 /** Where on a paper something is written by hand. `option` numbers a tick box, or a number's cell from the left. */
 export interface Box { page: number; key: string; kind: 'name' | 'numeric' | 'choice'; rect: Rect; option?: number }
 export interface PaperLayout { pages: number; boxes: Box[] }
+/** What the second page of a paper, and each after it, begins with: a block by its place among the paper's, and whether
+ * the page takes it up partway through. */
+export interface Turn { block: number; within: boolean }
 /** The pages a paper takes in the PDF: its own, and a blank back when it is printed two-sided and has an odd number. */
 export const pdfPages = (layout: PaperLayout, duplex: boolean) => layout.pages + (duplex && layout.pages % 2 ? 1 : 0)
 export interface PaperContent {
@@ -67,6 +70,8 @@ const FONTS = {
   boldItalic: 'DejaVuSans-BoldOblique.ttf', mono: 'DejaVuSansMono.ttf', monoBold: 'DejaVuSansMono-Bold.ttf',
 } as const
 type FontName = keyof typeof FONTS
+/** The file of a font papers are set in, for a page that shows a paper as it is printed. Any other name has none. */
+export const fontFile = (name: string): string | null => (Object.values(FONTS) as string[]).includes(name) ? join(fontFolder, name) : null
 type Doc = InstanceType<typeof PDFDocument>
 
 const coverage = new Map<FontName, { hasGlyphForCodePoint(code: number): boolean }>()
@@ -234,19 +239,19 @@ function pageFurniture(doc: Doc, paper: PaperContent, page: number, pages: numbe
 }
 
 /** Lays out every paper, each starting on a new sheet, and returns the PDF with
- * the place of every answer box. With `duplex`, a paper with an odd number of
+ * the place of every answer box and what each paper's pages begin with. With `duplex`, a paper with an odd number of
  * pages gets a blank last page so the next paper starts on a fresh sheet. */
-export async function renderPapers(papers: PaperContent[], options: { duplex?: boolean } = {}): Promise<{ pdf: Buffer; layouts: PaperLayout[] }> {
+export async function renderPapers(papers: PaperContent[], options: { duplex?: boolean } = {}): Promise<{ pdf: Buffer; layouts: PaperLayout[]; turns: Turn[][] }> {
   const doc = newDocument(PAGE.height), scratch = newDocument(30_000)
   scratch.addPage()
   const chunks: Buffer[] = []
   doc.on('data', chunk => chunks.push(chunk as Buffer))
   const finished = new Promise<void>((resolve, reject) => { doc.on('end', resolve); doc.on('error', reject) })
-  const layouts: PaperLayout[] = []
+  const layouts: PaperLayout[] = [], turns: Turn[][] = []
   let firstPage = 0
   for (const paper of papers) {
     const layout: PaperLayout = { pages: 1, boxes: [{ page: 1, key: 'name', kind: 'name', rect: NAME_BOX }] }
-    const all = paper.blocks.flatMap(steps)
+    const all = paper.blocks.flatMap((block, place) => steps(block).map((step, nth) => ({ ...step, block: place, within: nth > 0 }))), turned: Turn[] = []
     const heights = all.map(step => step.draw(scratch, 0) - 0)
     doc.addPage()
     let y = TOP
@@ -268,7 +273,7 @@ export async function renderPapers(papers: PaperContent[], options: { duplex?: b
       needed += keeps(last)
       if (step.opensSection && all[index - 1]?.opensSection) needed = 0
       const before = y === TOP ? 0 : step.before
-      if (y + before + needed > BOTTOM && y > TOP) { doc.addPage(); layout.pages++; y = TOP } else y += before
+      if (y + before + needed > BOTTOM && y > TOP) { doc.addPage(); layout.pages++; y = TOP; turned.push({ block: step.block, within: step.within }) } else y += before
       if (heights[index]! > BOTTOM - TOP) throw new Error(`${paper.title}: one question or table is taller than a page`)
       y = step.draw(doc, y, box => layout.boxes.push({ ...box, page: layout.pages }))
     })
@@ -279,8 +284,9 @@ export async function renderPapers(papers: PaperContent[], options: { duplex?: b
     firstPage += layout.pages
     if (pdfPages(layout, options.duplex === true) > layout.pages) { doc.addPage(); firstPage++ }
     layouts.push(layout)
+    turns.push(turned)
   }
   doc.end()
   await finished
-  return { pdf: Buffer.concat(chunks), layouts }
+  return { pdf: Buffer.concat(chunks), layouts, turns }
 }

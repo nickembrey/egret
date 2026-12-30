@@ -3,6 +3,7 @@ import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import remarkParse from 'remark-parse'
 import { unified } from 'unified'
+import { saysItsAddress } from './address'
 import { questionTextParts } from './praxis/question-formulas.js'
 import type { QuizValues } from './praxis/quiz-values.js'
 import { fill, type MaterializedQuiz, type PaperQuestion } from './quiz'
@@ -51,6 +52,8 @@ function inlines(nodes: Node[], put: Put, style: Omit<Inline, 'text'> = {}): Inl
         return [{ code: true, text: put(node.value ?? '') }]
       case 'strong': return inlines(node.children ?? [], put, { ...style, bold: true })
       case 'emphasis': return inlines(node.children ?? [], put, { ...style, italic: true })
+      case 'link': if (saysItsAddress(node)) return inlines(node.children ?? [], put, style)
+      // Any other link is refused like the rest.
       default: throw new Error(`the quiz text has ${INLINE_NAMES[node.type] ?? node.type}, which Egret cannot print`)
     }
   })

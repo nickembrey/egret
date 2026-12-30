@@ -11,7 +11,7 @@ import { drawValues, materialize, parseQuiz, PAPER_KINDS, plainly, type QuizSour
 /** A quiz's own files, as they are in its folder. */
 export interface QuizFiles { lesson: string; values: string | null; meta: string | null }
 
-/** A quiz as the page's forms show it: each question with the text and code printed above it, what is printed after the
+/** A quiz as the page's designer edits it: each question with the text and code printed above it, what is printed after the
  * last question, and the values its papers draw. An answer is a number, the name of a value, or a formula. */
 const text = z.string().max(20_000)
 const part = z.object({ kind: z.enum(['text', 'code']), text, lang: z.string().max(40).optional() }).strict()
@@ -34,7 +34,7 @@ const PLAIN = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/
 const NAME = /^[A-Za-z][A-Za-z0-9_]{0,47}$/
 const namesIn = (formula: string): string[] => formula.replace(/"(?:[^"\\]|\\.)*"/g, ' ').match(/[A-Za-z][A-Za-z0-9_]*/g) ?? []
 
-/** Reads a quiz's files into a form. What the forms have no place for throws, and the quiz is edited as text. */
+/** Reads a quiz's files into a form. What a form has no place for throws, and the quiz is edited as text. */
 function read(slug: string, files: QuizFiles): QuizForm {
   const lesson = files.lesson.replace(/\r\n?/g, '\n'), lines = lesson.split('\n')
   const values = files.values === null ? null : JSON.parse(files.values) as WrittenQuizValues
@@ -67,10 +67,10 @@ function read(slug: string, files: QuizFiles): QuizForm {
       flush()
       const { id = '', prompt = '', answer = '', tolerance, points = '1', ...more } = node.attributes ?? {}, kind = PAPER_KINDS.find(one => one === node.name)
       if (!kind) throw new Error(`it has a ${node.name} question, which Egret cannot print`)
-      if (Object.keys(more).length) throw new Error('a question has a setting the forms do not show')
+      if (Object.keys(more).length) throw new Error('a question has a setting that can be changed only there')
       const options = kind === 'multiple-choice' ? (node.children ?? []).flatMap(list => list.children ?? []).map(one => lines.slice(one.position!.start.line - 1, one.position!.end.line).join('\n').replace(/^\s*[-*]\s+/, '').trimEnd()) : undefined
       const edit = bound[id ?? ''] ?? {}, variable = variables.find(one => one.name === edit.answerVariable)
-      if (edit.answerVariable !== undefined && (kind !== 'numeric' || !variable)) throw new Error('a question names an answer the forms do not show')
+      if (edit.answerVariable !== undefined && (kind !== 'numeric' || !variable)) throw new Error('a question names an answer that can be changed only there')
       const inside = variable?.kind === 'calculated' && own(variable.name) ? variable : null
       if (inside) hidden.add(inside.name)
       questions.push({ id: id ?? '', kind, above, prompt: edit.prompt ?? prompt ?? '', ...(options ? { options: edit.options ?? options } : {}),
@@ -174,7 +174,7 @@ export function formOf(slug: string, files: QuizFiles): { form: QuizForm } | { w
     const form = quizForm.parse(read(slug, files)), back = write(slug, form, files)
     if (back.lesson === files.lesson && back.values === files.values && back.meta === files.meta) return { form }
     const same = essence(parseQuiz(slug, files.lesson, files.values, files.meta)) === essence(parseQuiz(slug, back.lesson, back.values, back.meta))
-    return same ? { form } : { why: 'the forms would change how it prints' }
+    return same ? { form } : { why: 'editing it on the paper would change how it prints' }
   } catch (error) { return { why: plainly(error).message } }
 }
 
@@ -189,8 +189,8 @@ export function inWords(problem: string, form: QuizForm): string {
     if (one.options && one.options.filter(option => option.trim()).length < Math.max(2, one.options.length)) return one.options.length < 2 ? `${at} needs at least two choices.` : `${at} has an empty choice.`
     if (!(Number(one.points) > 0)) return `${at} needs points above nought.`
     if (form.values.length) continue
-    if (!standsAsPrompt(one.prompt.trim())) return `${at}: a question's own words cannot have a straight quotation mark ("), a closing brace (}) or a second line. Put code in the code above it.`
-    if (one.options && !alone('q', one.options)) return `${at}: a choice cannot have any of \\ \` * _ < in it. Put code in the code above the question.`
+    if (!standsAsPrompt(one.prompt.trim())) return `${at}: a question's own words cannot have a straight quotation mark ("), a closing brace (}) or a second line. Write program code above the question instead.`
+    if (one.options && !alone('q', one.options)) return `${at}: a choice cannot have any of \\ \` * _ < in it. Write program code above the question instead.`
   }
   for (const one of form.values) {
     if (one.kind === 'number' && [one.min, one.max, one.step].some(typed => typed.trim() === '' || !Number.isFinite(Number(typed)))) return `${one.name}: say from which number, to which and in what steps.`
@@ -199,7 +199,7 @@ export function inWords(problem: string, form: QuizForm): string {
   for (const [index, one] of [...form.questions.entries()].sort(([, a], [, b]) => b.id.length - a.id.length)) {
     said = said.replace(new RegExp(`(?:[Qq]uestion|(?:numeric|multiple-choice|true-false) lesson directive) ${one.id.replace(/[.-]/g, '\\$&')}(?![\\w-])`, 'g'), `question ${index + 1}`)
   }
-  if (/Insert at least one variable/.test(said)) return 'No value is shown on the papers yet. Put one in a question or in the text above it, as [[its name]].'
-  said = said.replace(/Unknown (?:answer |displayed )?variable: (\S+)/, 'there is no value called $1').replace(/Circular calculation involving/, 'a value is worked out from itself:')
+  if (/Insert at least one variable/.test(said)) return 'No changing number is on the paper yet. Put one there, or remove it from the list.'
+  said = said.replace(/Unknown (?:answer |displayed )?variable: (\S+)/, 'there is no changing number called $1').replace(/Circular calculation involving/, 'a value is worked out from itself:')
   return said.charAt(0).toUpperCase() + said.slice(1)
 }
