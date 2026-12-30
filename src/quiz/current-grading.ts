@@ -1,5 +1,5 @@
 import { type PaperQuestion, pointsOf, type QuizSource } from './quiz'
-import { drawValues, materialize } from './values'
+import { materializeSmallest } from './values'
 
 /** How one quiz of a printing is graded now, for the instructor to read and change: each question
  * with its answer, tolerance and points, and each calculated value with its formula. A question
@@ -22,11 +22,9 @@ export interface GradedQuestion {
 }
 
 export function currentGrading(source: QuizSource): Grading {
+  const variables = source.values?.variables ?? []
   return {
-    questions: materialize(
-      source,
-      drawValues(source, () => 0),
-    ).questions.map(question => {
+    questions: materializeSmallest(source).questions.map(question => {
       const from = source.values?.questions[question.id]?.answerVariable ?? null
       return {
         id: question.id,
@@ -34,17 +32,16 @@ export function currentGrading(source: QuizSource): Grading {
         prompt: question.prompt,
         options: question.kind === 'multiple-choice' ? question.options : [],
         from,
-        answer: from
-          ? null
-          : question.kind === 'multiple-choice'
-            ? question.answerIndex
-            : question.answer,
+        answer: from ? null : ownAnswer(question),
         tolerance: question.kind === 'numeric' ? question.tolerance : null,
         points: pointsOf(question),
       }
     }),
-    formulas: (source.values?.variables ?? []).flatMap(variable =>
+    formulas: variables.flatMap(variable =>
       variable.kind === 'calculated' ? [{ name: variable.name, formula: variable.formula }] : [],
     ),
   }
 }
+
+const ownAnswer = (question: PaperQuestion): number | boolean =>
+  question.kind === 'multiple-choice' ? question.answerIndex : question.answer

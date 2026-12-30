@@ -2,7 +2,7 @@
 import { gradeSubmission } from '../praxis/lesson.js'
 import { type ComposedPaper, composePaper } from '../printing/compose'
 import { answerBoxOf, loadPrinting, paperLabel, paperOf, type Printing } from '../printing/record'
-import { TRUE_FALSE } from '../quiz/blocks'
+import { TRUE_FALSE } from '../quiz/blocks-from-node'
 import { type PaperQuestion, pointsOf, type QuizSource } from '../quiz/quiz'
 import { MATCH, SEEN, SURE } from '../scan/digits'
 import type { Reading } from '../scan/reading'

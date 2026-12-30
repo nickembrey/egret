@@ -3,7 +3,7 @@ import { readableError } from '../../shared/errors'
 import { paperBlocks } from '../blocks'
 import type { QuizFiles } from '../files'
 import { parseQuiz } from '../parse'
-import type { QuizSource } from '../quiz'
+import { pointsOf, type QuizSource } from '../quiz'
 import { drawValues, materialize } from '../values'
 import { type QuizForm, quizForm } from './form'
 import { formFromFiles } from './from-files'
@@ -13,28 +13,29 @@ import { filesFromForm } from './to-files'
  * has: text above a question that opens a listing and does not close it, for one, takes in the
  * question after it. */
 export function requireSameQuestions(slug: string, form: QuizForm, files: QuizFiles): void {
-  const asked = (one: QuizForm) =>
-    JSON.stringify(
-      one.questions.map(({ id, kind, prompt, options }) => [
-        id,
-        kind,
-        prompt.trim(),
-        options?.map(option => option.trim()),
-      ]),
-    )
-  let back: string
+  let readBack: QuizForm
   try {
-    back = asked(formFromFiles(slug, files))
+    readBack = formFromFiles(slug, files)
   } catch (error) {
-    throw new Error(
-      `as it stands this quiz could not be opened again: ${readableError(error).message}`,
-    )
+    const { message } = readableError(error)
+    throw new Error(`as it stands this quiz could not be opened again: ${message}`)
   }
-  if (back !== asked(form)) {
+  if (questionsIn(readBack) !== questionsIn(form)) {
     throw new Error(
       'as it stands a question would be lost: some text, or a choice, takes in what comes after it. Look for ``` that is not closed.',
     )
   }
+}
+
+/** The questions of a form, to compare with those of another. */
+function questionsIn(form: QuizForm): string {
+  const questions = form.questions.map(({ id, kind, prompt, options }) => [
+    id,
+    kind,
+    prompt.trim(),
+    options?.map(option => option.trim()),
+  ])
+  return JSON.stringify(questions)
 }
 
 /** What two versions of a quiz must share to be the same quiz: what a paper prints and how it is
@@ -45,14 +46,8 @@ function whatThePaperShows(source: QuizSource): string {
       source,
       drawValues(source, most => Math.floor(most * share)),
     )
-    return [
-      quiz.questions.map(one => ({ ...one, points: one.points ?? 1 })),
-      quiz.values,
-      paperBlocks({
-        ...quiz,
-        questions: quiz.questions.map(one => ({ ...one, points: one.points ?? 1 })),
-      }),
-    ]
+    const questions = quiz.questions.map(one => ({ ...one, points: pointsOf(one) }))
+    return [questions, quiz.values, paperBlocks({ ...quiz, questions })]
   })
   return JSON.stringify([
     source.title,

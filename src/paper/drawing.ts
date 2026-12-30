@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import PDFDocument from 'pdfkit'
 import QRCode from 'qrcode'
-import type { Inline } from '../quiz/blocks'
+import type { Inline } from '../quiz/inlines'
 import { fontFolder, fontOf, FONT_FILES, requirePrintable } from './fonts'
 import {
   TEXT_SIZE,

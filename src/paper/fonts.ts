@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { create } from 'fontkit'
-import type { Inline } from '../quiz/blocks'
+import type { Inline } from '../quiz/inlines'
 
 const packages = createRequire(import.meta.url)
 

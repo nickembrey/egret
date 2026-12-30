@@ -81,3 +81,5 @@ export type QuizForm = z.infer<typeof quizForm>
 export type FormQuestion = QuizForm['questions'][number]
 
 export type FormPart = z.infer<typeof partSchema>
+
+export type FormValue = z.infer<typeof valueSchema>

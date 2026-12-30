@@ -29,9 +29,7 @@ export async function loadQuiz(folder: string, slug: string): Promise<QuizSource
       await readIfThere(join(folder, QUIZ_FILES.meta)),
     )
   } catch (error) {
-    throw new Error(`${slug}: ${messageOf(error)}`, {
-      cause: error,
-    })
+    throw new Error(`${slug}: ${messageOf(error)}`, { cause: error })
   }
 }
 
@@ -49,9 +47,6 @@ export async function listQuizSlugs(data: string): Promise<string[]> {
   }
 }
 
-/** The quizzes of a folder, each in `quizzes/` by itself: listing them, writing them and taking
- * them away. What is done to a quiz here changes no papers made of it, which are graded by the copy
- * kept with them. */
 export async function readQuizFiles(data: string, slug: string): Promise<QuizFiles> {
   const read = (file: string) => readIfThere(join(data, ...quizPath(slug, file)))
   const [lesson, values, meta] = await Promise.all([

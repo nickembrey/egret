@@ -2,7 +2,7 @@ import { resolve } from 'node:path'
 import { type Choice, examParts } from '../quiz/exam-choices'
 import { loadQuiz } from '../quiz/files'
 import type { QuizSource } from '../quiz/quiz'
-import { drawValues, materialize } from '../quiz/values'
+import { materializeSmallest } from '../quiz/values'
 import { plural } from '../shared/wording'
 import { quizPath } from '../storage/paths'
 import type { Command } from './command'
@@ -22,8 +22,7 @@ export const headingsCommand: Command = {
  * one, a heading that stands under another set in below it. A value that each paper draws for
  * itself stays as the quiz writes it. Questions no exam can take are said. */
 export function headingLines(source: QuizSource): string[] {
-  const smallestDraw = drawValues(source, () => 0)
-  const { opening, choices, loose } = examParts(materialize(source, smallestDraw), {})
+  const { opening, choices, loose } = examParts(materializeSmallest(source), {})
   const depth = (choice: Choice): number =>
     choice.within === null ? 0 : 1 + depth(choices[choice.within]!)
   const lines = choices.map((choice, index) => {

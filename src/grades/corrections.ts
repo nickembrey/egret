@@ -2,7 +2,7 @@
 import { composePaper } from '../printing/compose'
 import type { HistoryEvent } from '../printing/history'
 import { answerBoxOf, loadPrinting, paperLabel, paperOf } from '../printing/record'
-import { TRUE_FALSE } from '../quiz/blocks'
+import { TRUE_FALSE } from '../quiz/blocks-from-node'
 import { CELLS } from '../quiz/notation'
 import type { PaperQuestion } from '../quiz/quiz'
 import { changeResults, recordOf } from './results'

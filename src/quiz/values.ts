@@ -2,7 +2,7 @@
 import { compileLesson } from '../praxis/lesson.js'
 import { generateQuizValues, type QuizValues } from '../praxis/quiz-values.js'
 import { materializeWrittenQuiz } from '../praxis/written-quiz-values.js'
-import { applyRule } from './grading-change'
+import { applyRule } from './rules'
 import { PLACEHOLDER } from './notation'
 import { PAPER_KINDS, type PaperQuestion, type QuizSource } from './quiz'
 
@@ -54,6 +54,13 @@ export function materialize(source: QuizSource, drawn: QuizValues): Materialized
     values: Object.fromEntries((quiz.quizValues ?? []).map(shown => [shown.name, shown.value])),
   }
 }
+
+/** The paper that draws the smallest of every value: one that stands for them all. */
+export const materializeSmallest = (source: QuizSource): MaterializedQuiz =>
+  materialize(
+    source,
+    drawValues(source, () => 0),
+  )
 
 /** Puts a paper's values into text, and notes in `shown` which it put. As in
  * Praxis, `[[name]]` stays as written when the quiz shows no value of that

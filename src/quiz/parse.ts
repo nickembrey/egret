@@ -1,7 +1,7 @@
 /** Makes a quiz of its three files, and refuses one that no paper can be made of. */
 import { type WrittenQuizValues, writtenQuizValuesSchema } from '../praxis/written-quiz-values.js'
 import type { QuizSource } from './quiz'
-import { drawValues, materialize } from './values'
+import { materializeSmallest } from './values'
 
 export const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
@@ -54,10 +54,7 @@ export function parseQuiz(
   const source = { slug, title, lesson, values, meta: metaJson }
   // Compiling and materializing one draw checks the quiz exactly as Praxis would;
   // `loadQuiz` goes on to lay a paper out.
-  materialize(
-    source,
-    drawValues(source, () => 0),
-  )
+  materializeSmallest(source)
   return source
 }
 

@@ -91,53 +91,6 @@
       "count": 1
     }
   },
-  "src/quiz/blocks.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "src/quiz/current-grading.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "src/quiz/editor/from-files.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
-  "src/quiz/editor/problems.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/quiz/editor/to-files.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
-  "src/quiz/exam-choices.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "src/quiz/grading-change.ts": {
-    "max-lines-per-function": {
-      "count": 2
-    }
-  },
   "src/scan/cells.ts": {
     "@typescript-eslint/no-unused-vars": {
       "count": 1

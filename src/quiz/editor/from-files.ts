@@ -1,155 +1,139 @@
-/** Reads a quiz's files into the form it is edited as. */
+/** Reads a quiz's files into the form it is edited as. What a form has no place for throws, and the
+ * quiz is edited as text. */
 import type { WrittenQuizValues } from '../../praxis/written-quiz-values.js'
 import type { QuizFiles } from '../files'
-import { readMarkdownLeavingFormulas } from '../markdown'
-import { PAPER_KINDS } from '../quiz'
-import type { FormPart, FormQuestion, QuizForm } from './form'
+import type { MarkdownNode } from '../markdown'
 import { namesInFormula } from '../notation'
+import { PAPER_KINDS } from '../quiz'
+import type { FormPart, FormQuestion, FormValue, QuizForm } from './form'
+import { lessonParts, linesOf } from './lesson-parts'
 
-/** Reads a quiz's files into a form. What a form has no place for throws, and the quiz is edited as
- * text. */
 export function formFromFiles(slug: string, files: QuizFiles): QuizForm {
-  const lesson = files.lesson.replace(/\r\n?/g, '\n')
-  const lines = lesson.split('\n')
-  const values = files.values === null ? null : (JSON.parse(files.values) as WrittenQuizValues)
-  const meta = files.meta === null ? {} : (JSON.parse(files.meta) as { title?: unknown })
-  const variables = values?.variables ?? []
-  const bound = values?.questions ?? {}
-  const nodes = readMarkdownLeavingFormulas(lesson)
+  const quiz = parseFiles(files)
   const questions: FormQuestion[] = []
-  let above: FormPart[] = []
-  let started: number | null = null
-  let ended = 0
-  const flush = () => {
-    if (started === null) return
-    const words = lines.slice(started - 1, ended).join('\n')
-    // A question whose first line is not written right is no question to Markdown, only words with
-    // colons before them.
-    if (/^[ \t]*:{2,}/m.test(words)) {
-      throw new Error('a question in it is not written as Egret reads one')
-    }
-    above.push({ kind: 'text', text: words })
-    started = null
-  }
   // An introduction is printed before the quiz's own text, so it reads as the first of it.
-  if (values?.introduction?.trim()) above.push({ kind: 'text', text: values.introduction.trim() })
-  // A value that is one question's answer and nothing else is shown as that question's formula; the
-  // others are listed.
-  const said = [
-    lesson,
-    values?.introduction ?? '',
-    ...Object.values(bound).flatMap(one => [one.prompt ?? '', ...(one.options ?? [])]),
-  ].join('\n')
-  const own = (name: string) =>
-    variables.find(one => one.name === name)?.kind === 'calculated' &&
-    !said.includes(`[[${name}]]`) &&
-    Object.values(bound).filter(one => one.answerVariable === name).length === 1 &&
-    !variables.some(one => one.kind === 'calculated' && namesInFormula(one.formula).includes(name))
-  const hidden = new Set<string>()
-  for (const node of nodes) {
-    const { start, end } = node.position!
-    if (
-      node.type === 'code' &&
-      /^```/.test(lines[start.line - 1]!) &&
-      node.lang !== 'mermaid' &&
-      !node.meta
-    ) {
-      flush()
-      above.push({
-        kind: 'code',
-        text: node.value ?? '',
-        ...(node.lang ? { lang: node.lang } : {}),
-      })
-    } else if (node.type === 'containerDirective' || node.type === 'leafDirective') {
-      flush()
-      const {
-        id = '',
-        prompt = '',
-        answer = '',
-        tolerance,
-        points = '1',
-        ...more
-      } = node.attributes ?? {}
-      const kind = PAPER_KINDS.find(one => one === node.name)
-      if (!kind) throw new Error(`it has a ${node.name} question, which Egret cannot print`)
-      if (Object.keys(more).length) {
-        throw new Error('a question has a setting that can be changed only there')
-      }
-      const options =
-        kind === 'multiple-choice'
-          ? (node.children ?? [])
-              .flatMap(list => list.children ?? [])
-              .map(one =>
-                lines
-                  .slice(one.position!.start.line - 1, one.position!.end.line)
-                  .join('\n')
-                  .replace(/^\s*[-*]\s+/, '')
-                  .trimEnd(),
-              )
-          : undefined
-      const edit = bound[id ?? ''] ?? {}
-      const variable = variables.find(one => one.name === edit.answerVariable)
-      if (edit.answerVariable !== undefined && (kind !== 'numeric' || !variable)) {
-        throw new Error('a question names an answer that can be changed only there')
-      }
-      const inside = variable?.kind === 'calculated' && own(variable.name) ? variable : null
-      if (inside) hidden.add(inside.name)
-      questions.push({
-        id: id ?? '',
-        kind,
-        above,
-        prompt: edit.prompt ?? prompt ?? '',
-        ...(options ? { options: edit.options ?? options } : {}),
-        answer: inside ? inside.formula : variable ? variable.name : (answer ?? ''),
-        ...(kind === 'numeric' ? { tolerance: tolerance ?? '0' } : {}),
-        points: points ?? '',
-        kept: {
-          prompt: prompt ?? '',
-          ...(options ? { options } : {}),
-          ...(edit.prompt !== undefined ? { override: edit.prompt } : {}),
-          ...(edit.options ? { overrides: edit.options } : {}),
-          answer: answer ?? '',
-          ...(inside ? { value: inside.name, label: inside.label } : {}),
-        },
-      })
-      above = []
-    } else {
-      started ??= start.line
-      ended = end.line
+  let above: FormPart[] = quiz.introduction.trim()
+    ? [{ kind: 'text', text: quiz.introduction.trim() }]
+    : []
+  for (const part of lessonParts(quiz.lesson)) {
+    if (part.kind !== 'question') {
+      above.push(part)
+      continue
     }
+    questions.push(questionFromNode(part.node, above, quiz))
+    above = []
   }
-  flush()
+  const shownAsFormula = new Set(questions.flatMap(question => question.kept?.value ?? []))
   return {
-    title: typeof meta.title === 'string' ? meta.title.trim() : slug,
+    title: typeof quiz.title === 'string' ? quiz.title.trim() : slug,
     questions,
     end: above,
-    values: variables
-      .filter(one => !hidden.has(one.name))
-      .map(one =>
-        one.kind === 'number'
-          ? {
-              kind: one.kind,
-              name: one.name,
-              label: one.label,
-              min: String(one.min ?? ''),
-              max: String(one.max ?? ''),
-              step: String(one.step === undefined ? 1 : (one.step ?? '')),
-            }
-          : one.kind === 'choice'
-            ? { kind: one.kind, name: one.name, label: one.label, choices: one.choices }
-            : { kind: one.kind, name: one.name, label: one.label, formula: one.formula },
-      ),
+    values: quiz.variables.filter(variable => !shownAsFormula.has(variable.name)).map(valueForForm),
   }
 }
 
-/** Whether a question's words, or a choice's, can stand in a quiz's text as they are. In a quiz
- * whose papers draw values any others stand beside its values instead, as Praxis has them. */
-export const standsAsPrompt = (words: string) =>
-  !/["}\n]/.test(words) &&
-  !/&(?:#\d+|#x[\da-f]+|\w+);/i.test(words) &&
-  !/\\[!-/:-@[-`{-~]/.test(words)
+type Variable = WrittenQuizValues['variables'][number]
 
-export const standsAsChoice = (words: string) =>
-  !/[\n\\`*_~<]|https?:|www\.|\S@\S|!?\[[^\]]*\](?!\])\(|&\w+;|^\s*(?:[-+>#|]|\d+[.)]|\[[ xX]\])/.test(
-    words,
+interface ParsedQuiz {
+  lesson: string
+  introduction: string
+  title: unknown
+  variables: Variable[]
+  /** What the values file says of each question. */
+  bindings: WrittenQuizValues['questions']
+}
+
+function parseFiles({ lesson, values, meta }: QuizFiles): ParsedQuiz {
+  const drawn = values === null ? null : (JSON.parse(values) as Partial<WrittenQuizValues> | null)
+  const about = meta === null ? {} : (JSON.parse(meta) as { title?: unknown })
+  return {
+    lesson: lesson.replace(/\r\n?/g, '\n'),
+    introduction: drawn?.introduction ?? '',
+    title: about.title,
+    variables: drawn?.variables ?? [],
+    bindings: drawn?.questions ?? {},
+  }
+}
+
+function questionFromNode(node: MarkdownNode, above: FormPart[], quiz: ParsedQuiz): FormQuestion {
+  const { attributes, kind } = requireKnownQuestion(node)
+  const id = attributes.id ?? ''
+  const prompt = attributes.prompt ?? ''
+  const answer = attributes.answer ?? ''
+  const options = kind === 'multiple-choice' ? choicesAsWritten(node, quiz.lesson) : undefined
+  const binding = quiz.bindings[id] ?? {}
+  const value = quiz.variables.find(variable => variable.name === binding.answerVariable)
+  if (binding.answerVariable !== undefined && (kind !== 'numeric' || !value)) {
+    throw new Error('a question names an answer that can be changed only there')
+  }
+  const formula = value?.kind === 'calculated' && isOnlyAnAnswer(value.name, quiz) ? value : null
+  return {
+    id,
+    kind,
+    above,
+    prompt: binding.prompt ?? prompt,
+    ...(options ? { options: binding.options ?? options } : {}),
+    answer: formula?.formula ?? value?.name ?? answer,
+    ...(kind === 'numeric' ? { tolerance: attributes.tolerance ?? '0' } : {}),
+    points: attributes.points ?? '',
+    kept: {
+      prompt,
+      ...(options ? { options } : {}),
+      ...(binding.prompt === undefined ? {} : { override: binding.prompt }),
+      ...(binding.options ? { overrides: binding.options } : {}),
+      answer,
+      ...(formula ? { value: formula.name, label: formula.label } : {}),
+    },
+  }
+}
+
+const SETTINGS = ['id', 'prompt', 'answer', 'tolerance', 'points']
+
+function requireKnownQuestion({ name, attributes }: MarkdownNode) {
+  const kind = PAPER_KINDS.find(known => known === name)
+  if (!kind) throw new Error(`it has a ${name} question, which Egret cannot print`)
+  if (Object.keys(attributes ?? {}).some(setting => !SETTINGS.includes(setting))) {
+    throw new Error('a question has a setting that can be changed only there')
+  }
+  // A question that says no points is worth one.
+  return { kind, attributes: { points: '1', ...attributes } as NonNullable<typeof attributes> }
+}
+
+const choicesAsWritten = (node: MarkdownNode, lesson: string): string[] =>
+  (node.children ?? [])
+    .flatMap(list => list.children ?? [])
+    .map(choice =>
+      linesOf(choice, lesson)
+        .replace(/^\s*[-*]\s+/, '')
+        .trimEnd(),
+    )
+
+/** Whether a calculated value is one question's answer and nothing else. It is then shown as that
+ * question's formula; the other values are listed. */
+function isOnlyAnAnswer(name: string, quiz: ParsedQuiz): boolean {
+  const bindings = Object.values(quiz.bindings)
+  const texts = [
+    quiz.lesson,
+    quiz.introduction,
+    ...bindings.flatMap(({ prompt, options }) => [prompt ?? '', ...(options ?? [])]),
+  ]
+  const formulas = quiz.variables.flatMap(one => (one.kind === 'calculated' ? [one.formula] : []))
+  return (
+    !texts.some(text => text.includes(`[[${name}]]`)) &&
+    !formulas.some(formula => namesInFormula(formula).includes(name)) &&
+    bindings.filter(binding => binding.answerVariable === name).length === 1
   )
+}
+
+/** A kind that Egret does not know is passed on, for the check of the form to refuse. */
+function valueForForm(variable: Variable): FormValue {
+  const { name, label } = variable
+  if (variable.kind === 'choice') return { kind: 'choice', name, label, choices: variable.choices }
+  if (variable.kind !== 'number') {
+    return { kind: variable.kind, name, label, formula: variable.formula }
+  }
+  // A number that says no step goes up by one.
+  const { min, max, step = 1 } = variable
+  const typed = (value: number | null) => String(value ?? '')
+  return { kind: 'number', name, label, min: typed(min), max: typed(max), step: typed(step) }
+}
