@@ -265,7 +265,7 @@ export const keys = [
         { inCode: true, inCodeMark: true },
       ),
       // A question's own words take no straight quotation mark in a quiz whose papers are all the
-      // same (src/form.ts).
+      // same (src/quiz/editor/to-files.ts).
       new InputRule(/(^|[\s([{])"$/, (state, found, start, end) =>
         straight(state) ? state.tr.insertText(`${found[1]}“`, start, end) : null,
       ),

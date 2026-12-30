@@ -22,11 +22,7 @@ export const isNotThere = (error: unknown): boolean =>
 /** What Praxis's own checks say is wrong with a quiz's values, a line each, in place of the list
  * they throw. */
 export function readableError(error: unknown): Error {
-  const issues = (error as { issues?: Array<{ path?: Array<string | number>; message: string }> })
-    .issues
-  return Array.isArray(issues)
-    ? new Error(issues.map(issue => issue.message).join('; '))
-    : error instanceof Error
-      ? error
-      : new Error(String(error))
+  const { issues } = error as { issues?: Array<{ message: string }> }
+  if (Array.isArray(issues)) return new Error(issues.map(issue => issue.message).join('; '))
+  return error instanceof Error ? error : new Error(String(error))
 }

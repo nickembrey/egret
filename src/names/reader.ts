@@ -63,30 +63,20 @@ export function textFromScores(
   return text.replace(/\s+/g, ' ').trim()
 }
 
+/** The model takes a picture this many pixels high, and at least this wide. */
+const HEIGHT = 48
+const LEAST_WIDTH = 320
+
 /** A name box is about nine times as wide as it is high; writing more than forty times as wide as
  * high is a line, not a name, and the model's time grows with the width. */
-const WIDEST_PICTURE = 48 * 40
+const WIDEST_PICTURE = HEIGHT * 40
 
-/** The picture as the model takes it: 48 pixels high, its width in proportion
- * and at least 320, each value from -1 (black) to 1 (white), three equal planes. */
+/** The picture as the model takes it, its width in proportion: each value from -1 (black) to 1
+ * (white), in three equal planes. */
 function modelInput(writing: Gray): { values: Float32Array; width: number } {
-  const HEIGHT = 48
   const drawn = Math.max(1, Math.ceil((writing.width * HEIGHT) / writing.height))
-  const width = Math.max(320, drawn)
-
-  const from = createCanvas(writing.width, writing.height)
-  const source = from.getContext('2d')
-  const pixels = source.createImageData(writing.width, writing.height)
-  writing.data.forEach((value, at) => {
-    pixels.data.set([value, value, value, 255], at * 4)
-  })
-  source.putImageData(pixels, 0, 0)
-  const to = createCanvas(drawn, HEIGHT)
-  const target = to.getContext('2d')
-  target.imageSmoothingEnabled = true
-  target.imageSmoothingQuality = 'high'
-  target.drawImage(from, 0, 0, drawn, HEIGHT)
-  const small = target.getImageData(0, 0, drawn, HEIGHT).data
+  const width = Math.max(LEAST_WIDTH, drawn)
+  const small = drawnAt(writing, drawn, HEIGHT)
   const values = new Float32Array(3 * HEIGHT * width)
   for (let y = 0; y < HEIGHT; y++) {
     for (let x = 0; x < drawn; x++) {
@@ -95,6 +85,22 @@ function modelInput(writing: Gray): { values: Float32Array; width: number } {
     }
   }
   return { values, width }
+}
+
+/** The picture at another size, as red, green, blue and opacity for each pixel. */
+function drawnAt(picture: Gray, width: number, height: number): Uint8ClampedArray {
+  const from = createCanvas(picture.width, picture.height)
+  const source = from.getContext('2d')
+  const pixels = source.createImageData(picture.width, picture.height)
+  picture.data.forEach((value, at) => {
+    pixels.data.set([value, value, value, 255], at * 4)
+  })
+  source.putImageData(pixels, 0, 0)
+  const target = createCanvas(width, height).getContext('2d')
+  target.imageSmoothingEnabled = true
+  target.imageSmoothingQuality = 'high'
+  target.drawImage(from, 0, 0, width, height)
+  return target.getImageData(0, 0, width, height).data
 }
 
 /** Reads the name written in a picture of the name box; empty when nothing is written. */
@@ -123,13 +129,11 @@ async function loadReader(): Promise<NameReader> {
   return async picture => {
     const writing = cropToWriting(picture)
     // Nothing written, or a line far too long and thin to be a name, is nothing that can be read.
-    if (!writing || (writing.width * 48) / writing.height > WIDEST_PICTURE) return ''
+    if (!writing || (writing.width * HEIGHT) / writing.height > WIDEST_PICTURE) return ''
     const { values, width } = modelInput(writing)
-    const output = Object.values(
-      await session.run({
-        [session.inputNames[0]!]: new ort.Tensor('float32', values, [1, 3, 48, width]),
-      }),
-    )[0]!
-    return textFromScores(output.data as Float32Array, output.dims[1]!, output.dims[2]!, alphabet)
+    const input = new ort.Tensor('float32', values, [1, 3, HEIGHT, width])
+    const outputs = await session.run({ [session.inputNames[0]!]: input })
+    const { data, dims } = Object.values(outputs)[0]!
+    return textFromScores(data as Float32Array, dims[1]!, dims[2]!, alphabet)
   }
 }

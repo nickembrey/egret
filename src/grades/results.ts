@@ -7,7 +7,7 @@ import { inTurn } from '../shared/queue'
 import { safePath, readIfThere } from '../storage/data-folder'
 import { PRINTING_FILES, printingPath } from '../storage/paths'
 
-interface AnswerRecord {
+export interface AnswerRecord {
   /** What the reader made of the box. */
   reading?: Reading
   /** What the instructor says is written there, which stands over the reading. Empty means nothing
@@ -18,7 +18,7 @@ interface AnswerRecord {
 export interface PaperRecord {
   /** The paper's name. Only the instructor sets it. */
   name: string
-  /** What the name reader (names.ts) made of the name box, and the scan it read it from. A
+  /** What the name reader (`readNames`) made of the name box, and the scan it read it from. A
    * suggestion, never the name. */
   nameGuess?: { text: string; scan: string }
   pages: Record<string, { scan: string; readAt: string; marksFound: number }>
@@ -33,7 +33,8 @@ export interface Results {
 }
 
 export async function loadResults(data: string, code: string): Promise<Results> {
-  // Read as it is found, through a link too; only writing looks at where a file leads (`place`).
+  // Read as it is found, through a link too; only writing looks at where a file leads
+  // (`safePath`).
   const text = await readIfThere(join(data, ...printingPath(code, PRINTING_FILES.results)))
   if (text === null) return { format: 'praxis-lite-results/v1', papers: {} }
   const results = JSON.parse(text) as Results
@@ -88,5 +89,5 @@ export const cropName = (key: string) =>
 
 /** The file the name box's picture is kept in, as last scanned, for the instructor to look at. The
  * name reader does not read it: it reads the name box from the kept scan the paper's record names
- * (names.ts). */
+ * (`nameBoxPictures`). */
 export const NAME_CROP = 'name.png'

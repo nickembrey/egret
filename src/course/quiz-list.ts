@@ -6,48 +6,54 @@ import { openAsForm } from '../quiz/editor/same-quiz'
 import { listQuizSlugs, loadQuiz, readQuizFiles, fingerprintOf } from '../quiz/files'
 import { titleIn } from '../quiz/parse'
 import { pointsOf } from '../quiz/quiz'
-import { drawValues, materialize } from '../quiz/values'
+import { materializeSmallest } from '../quiz/values'
 import { messageOf } from '../shared/errors'
 import { sumPoints } from '../shared/points'
 import { exists } from '../storage/data-folder'
 import { PRINTING_FILES, printingPath, QUIZ_FILES, quizPath } from '../storage/paths'
 
-/** What was made of each quiz: its papers, and when the last were made. A printing's record does
- * not change, so each is read once. */
-const printingsRead = new Map<string, { quizzes: string[]; papers: number; at: string }>()
+/** How many papers were made, and when the last were. */
+interface Made {
+  papers: number
+  at: string
+}
 
-async function papersMadeOf(data: string): Promise<Map<string, { papers: number; at: string }>> {
-  const made = new Map<string, { papers: number; at: string }>()
+/** What each printing made, and of which quizzes. A printing's record does not change, so each is
+ * read once. */
+const printingsRead = new Map<string, Made & { quizzes: string[] }>()
+
+async function papersMadeOf(data: string): Promise<Map<string, Made>> {
+  const made = new Map<string, Made>()
   for (const code of await existingPrintings(data)) {
-    const key = `${data}\n${code}`
-    let record = printingsRead.get(key)
-    if (!record) {
-      // One that cannot be read is said among the papers, not here.
-      const printing = await readFile(
-        join(data, ...printingPath(code, PRINTING_FILES.record)),
-        'utf8',
-      )
-        .then(
-          text => JSON.parse(text) as Printing,
-          () => null,
-        )
-        .catch(() => null)
-      if (!Array.isArray(printing?.parts) || !Array.isArray(printing.papers)) continue
-      record = {
-        quizzes: printing.parts.map(part => part.quiz),
-        papers: printing.papers.length,
-        at: String(printing.createdAt),
-      }
-      printingsRead.set(key, record)
-    }
-    for (const quiz of record.quizzes) {
-      const so = made.get(quiz)
-      made.set(quiz, {
-        papers: (so?.papers ?? 0) + record.papers,
-        at: so && so.at > record.at ? so.at : record.at,
-      })
+    const printing = await whatPrintingMade(data, code)
+    for (const quiz of printing?.quizzes ?? []) {
+      const { papers, at } = printing!
+      const before = made.get(quiz) ?? { papers: 0, at }
+      made.set(quiz, { papers: before.papers + papers, at: before.at > at ? before.at : at })
     }
   }
+  return made
+}
+
+/** One that cannot be read is said among the papers, not here. */
+async function whatPrintingMade(data: string, code: string) {
+  const key = `${data}\n${code}`
+  const known = printingsRead.get(key)
+  if (known) return known
+  let printing: Partial<Printing> | null
+  try {
+    const path = join(data, ...printingPath(code, PRINTING_FILES.record))
+    printing = JSON.parse(await readFile(path, 'utf8')) as Partial<Printing> | null
+  } catch {
+    return null
+  }
+  if (!Array.isArray(printing?.parts) || !Array.isArray(printing.papers)) return null
+  const made = {
+    quizzes: printing.parts.map(part => part.quiz),
+    papers: printing.papers.length,
+    at: String(printing.createdAt),
+  }
+  printingsRead.set(key, made)
   return made
 }
 
@@ -58,7 +64,7 @@ interface ListedQuiz {
   questions?: number
   points?: number
   words?: string
-  made: { papers: number; at: string } | null
+  made: Made | null
   error?: string
 }
 
@@ -87,10 +93,7 @@ export async function listQuizzes(data: string): Promise<ListedQuiz[]> {
 async function describeQuiz(data: string, slug: string): Promise<Omit<ListedQuiz, 'made'>> {
   try {
     const quiz = await loadQuiz(join(data, ...quizPath(slug)), slug)
-    const { questions, body } = materialize(
-      quiz,
-      drawValues(quiz, () => 0),
-    )
+    const { questions, body } = materializeSmallest(quiz)
     return {
       slug,
       title: quiz.title,

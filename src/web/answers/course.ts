@@ -7,7 +7,8 @@ import {
   describeFiles,
   readCourseFile,
 } from '../../course/files'
-import { loadCourse, saveCourse } from '../../course/outline'
+import { loadCourse } from '../../course/outline'
+import { saveCourse } from '../../course/save-course'
 import { listQuizzes } from '../../course/quiz-list'
 import { addQuizToStore } from '../../course/quiz-store'
 import { quizzesIn } from '../../course/quizzes-in-zip'

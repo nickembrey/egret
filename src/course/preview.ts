@@ -6,7 +6,7 @@ import { renderPapers } from '../paper/render'
 import { generateQuizValues, type QuizValues, quizVariablesSchema } from '../praxis/quiz-values.js'
 import type { WrittenQuizValues } from '../praxis/written-quiz-values.js'
 import { type ComposedPaper, composePaper } from '../printing/compose'
-import { TRUE_FALSE } from '../quiz/blocks-from-node'
+import { rightChoice } from '../quiz/choices'
 import type { QuizForm } from '../quiz/editor/form'
 import { problemInFormWords } from '../quiz/editor/problems'
 import type { QuizFiles } from '../quiz/files'
@@ -146,14 +146,7 @@ const answersOn = (paper: ComposedPaper, layout: PaperLayout): Preview['answers'
   }))
 
 function rightAnswer(question: PaperQuestion, options: string[]): string {
-  switch (question.kind) {
-    case 'numeric':
-      return String(question.answer)
-    case 'true-false':
-      return TRUE_FALSE[question.answer ? 0 : 1]!
-    case 'multiple-choice':
-      return options[question.answerIndex]!
-  }
+  return question.kind === 'numeric' ? String(question.answer) : options[rightChoice(question)!]!
 }
 
 /** Why a paper of this quiz with other numbers could not be printed, if one could not: a formula

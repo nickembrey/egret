@@ -32,9 +32,7 @@ async function askGitHub(copy: string, path: string, wait: number): Promise<Resp
     headers: { accept: 'application/vnd.github+json' },
     signal: AbortSignal.timeout(wait),
   }).catch((error: Error) => {
-    throw new Error(
-      `GitHub could not be reached: ${error.name === 'TimeoutError' ? 'it took too long to answer' : error.cause instanceof Error ? error.cause.message : error.message}`,
-    )
+    throw new Error(`GitHub could not be reached: ${whyNoAnswer(error)}`)
   })
   if (response.ok) return response
   await response.body?.cancel()
@@ -52,6 +50,11 @@ async function askGitHub(copy: string, path: string, wait: number): Promise<Resp
     )
   }
   throw new Error(`GitHub answered with an error (${response.status})`)
+}
+
+function whyNoAnswer(error: Error): string {
+  if (error.name === 'TimeoutError') return 'it took too long to answer'
+  return error.cause instanceof Error ? error.cause.message : error.message
 }
 
 const COMMIT = /^[0-9a-f]{40}$/

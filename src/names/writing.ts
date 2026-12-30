@@ -1,58 +1,65 @@
-import { findMarks } from '../scan/marks'
+/** Finds the writing in a picture of the name box. */
+import { boundsOf, findMarks, type Mark } from '../scan/marks'
 import type { Gray } from '../scan/pixels'
+import { NAME_SCALE } from '../scan/read-boxes'
 
-/** The edge of a box's picture that may hold its printed outline: 3 points, at the 3 pixels a point
- * readScan cuts pictures at. */
-const OUTLINE_WIDTH = 9
+/** The edge of a box's picture that may hold its printed outline: 3 points. */
+const OUTLINE_WIDTH = 3 * NAME_SCALE
 
 /** The writing in a picture of the name box, cut close with paper as white,
  * or null when nothing is written. The box's own outline is left out. */
 export function cropToWriting(picture: Gray): Gray | null {
-  const width = picture.width - 2 * OUTLINE_WIDTH
-  const height = picture.height - 2 * OUTLINE_WIDTH
-  if (width < 8 || height < 8) return null
-  const inner: Gray = { width, height, data: new Uint8Array(width * height) }
-  for (let y = 0; y < height; y++) {
-    inner.data.set(
-      picture.data.subarray(
-        (y + OUTLINE_WIDTH) * picture.width + OUTLINE_WIDTH,
-        (y + OUTLINE_WIDTH) * picture.width + OUTLINE_WIDTH + width,
-      ),
-      y * width,
-    )
-  }
+  const inner = withoutOutline(picture)
+  if (inner.width < 8 || inner.height < 8) return null
   // Paper is the brightness most of the picture has. Writing is anything an eighth darker: pencil
   // is faint, and this only finds where the writing lies; the model is given the grey picture
   // itself.
   const paper = [...inner.data].sort((a, b) => a - b)[Math.floor(inner.data.length * 0.8)]!
-  const level = paper * 0.88
-  const strokes = findMarks(inner, value => value < level).filter(blob => {
-    const wide = blob.right - blob.left + 1
-    const tall = blob.bottom - blob.top + 1
-    if (blob.area < 9) return false
-    // A sliver of the outline, left by a page that sits slightly off.
-    const onEdge =
-      blob.left < 3 || blob.top < 3 || blob.right > width - 4 || blob.bottom > height - 4
-    return !(onEdge && ((wide > width * 0.4 && tall < 9) || (tall > height * 0.6 && wide < 9)))
-  })
+  const strokes = findMarks(inner, value => value < paper * 0.88).filter(
+    mark => mark.area >= 9 && !isLeftOfOutline(mark, inner),
+  )
   if (!strokes.length) return null
-  const left = Math.min(...strokes.map(blob => blob.left))
-  const right = Math.max(...strokes.map(blob => blob.right))
-  const top = Math.min(...strokes.map(blob => blob.top))
-  const bottom = Math.max(...strokes.map(blob => blob.bottom))
+  const { left, top, width, height } = boundsOf(strokes)
   // A tenth of the writing's height around it: the model reads lines cut close.
-  const margin = Math.round((bottom - top + 1) * 0.1)
-  const wide = right - left + 1 + 2 * margin
-  const tall = bottom - top + 1 + 2 * margin
-  const data = new Uint8Array(wide * tall).fill(255)
-  for (let y = 0; y < tall; y++) {
-    for (let x = 0; x < wide; x++) {
-      const sx = left - margin + x
-      const sy = top - margin + y
-      if (sx >= 0 && sy >= 0 && sx < width && sy < height) {
-        data[y * wide + x] = Math.min(255, Math.round((inner.data[sy * width + sx]! * 255) / paper))
-      }
+  const margin = Math.round(height * 0.1)
+  const writing = cutOut(
+    inner,
+    left - margin,
+    top - margin,
+    width + 2 * margin,
+    height + 2 * margin,
+  )
+  return {
+    ...writing,
+    data: writing.data.map(value => Math.min(255, Math.round((value * 255) / paper))),
+  }
+}
+
+const withoutOutline = (picture: Gray): Gray =>
+  cutOut(
+    picture,
+    OUTLINE_WIDTH,
+    OUTLINE_WIDTH,
+    Math.max(0, picture.width - 2 * OUTLINE_WIDTH),
+    Math.max(0, picture.height - 2 * OUTLINE_WIDTH),
+  )
+
+/** Part of a picture. What of it lies outside the picture is white. */
+function cutOut(picture: Gray, left: number, top: number, width: number, height: number): Gray {
+  const data = new Uint8Array(width * height).fill(255)
+  for (let y = Math.max(0, -top); y < Math.min(height, picture.height - top); y++) {
+    for (let x = Math.max(0, -left); x < Math.min(width, picture.width - left); x++) {
+      data[y * width + x] = picture.data[(top + y) * picture.width + left + x]!
     }
   }
-  return { width: wide, height: tall, data }
+  return { width, height, data }
+}
+
+/** A sliver of the printed outline, left by a page that sits slightly off: thin, long, and at the
+ * edge of the picture. */
+function isLeftOfOutline({ left, top, right, bottom, width, height }: Mark, inside: Gray): boolean {
+  const atEdge = left < 3 || top < 3 || right > inside.width - 4 || bottom > inside.height - 4
+  const across = width > inside.width * 0.4 && height < 9
+  const down = height > inside.height * 0.6 && width < 9
+  return atEdge && (across || down)
 }

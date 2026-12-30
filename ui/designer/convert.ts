@@ -8,9 +8,9 @@ import type { QuizForm } from '../../src/quiz/editor/form'
 export type Value = QuizForm['values'][number]
 type Question = QuizForm['questions'][number]
 type Part = Question['above'][number]
-/** Reads and writes Markdown as src/blocks.ts reads it, so what is escaped here is just what would
- * be read otherwise there. A `value` among its pieces is Egret's own: the place of a value, written
- * as it is. */
+/** Reads and writes Markdown as src/quiz/blocks.ts reads it, so what is escaped here is just what
+ * would be read otherwise there. A `value` among its pieces is Egret's own: the place of a value,
+ * written as it is. */
 const writer = (bullet: '-' | '*') =>
   markdown()
     .use(remarkStringify, {
@@ -77,8 +77,8 @@ function inline(pieces: Piece[], names: ReadonlySet<string>, marks: readonly Mar
     throw new Unprintable()
   })
 }
-/** A block of Markdown as a block of the paper. What src/blocks.ts refuses to print is refused here
- * too. */
+/** A block of Markdown as a block of the paper. What src/quiz/blocks.ts refuses to print is refused
+ * here too. */
 function block(piece: Piece, names: ReadonlySet<string>): Node {
   const children = piece.children ?? []
   const said = (inner: Piece) => schema.node('paragraph', null, inline(inner.children ?? [], names))

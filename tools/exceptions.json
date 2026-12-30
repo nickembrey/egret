@@ -12,54 +12,6 @@
       "count": 1
     }
   },
-  "src/course/files.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "src/course/outline.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/course/quizzes-in-zip.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/grades/grade-paper.ts": {
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "no-nested-ternary": {
-      "count": 7
-    }
-  },
-  "src/names/name-boxes.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/names/read-names.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/shared/errors.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "src/update/github.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "src/update/updater.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "tests/course.test.ts": {
     "max-lines": {
       "count": 1

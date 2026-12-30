@@ -1,4 +1,4 @@
-/** Where a quiz is written: on the paper itself, set as src/pdf.ts prints it. The page
+/** Where a quiz is written: on the paper itself, set as src/paper prints it. The page
  * (ui/index.html) saves what is written and asks for the printed paper; what a quiz may hold is in
  * schema.ts, and its way from and to the form the page saves is in convert.ts. */
 import { toggleMark } from 'prosemirror-commands'

@@ -12,7 +12,7 @@ export interface QuizSource {
   /** The quiz's meta.json as written, when it has one. */
   meta: string | null
   /** How questions of a printing are graded otherwise than the quiz says, by question id: see
-   * `regraded`. */
+   * `applyGradingChange`. */
   rules?: Record<string, QuestionRule>
 }
 

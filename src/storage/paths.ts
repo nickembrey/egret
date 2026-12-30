@@ -1,5 +1,5 @@
 /** The name of everything Egret keeps in the data folder, said once. A place is given as its
- * folders and its name below the data folder: joined with it to read, and handed to `place` to
+ * folders and its name below the data folder: joined with it to read, and handed to `safePath` to
  * write. */
 
 /** The outline of the course, and the students, a line each. */

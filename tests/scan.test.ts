@@ -11,7 +11,8 @@ import { inkLevel } from '../src/scan/ink'
 import { readTickBoxes } from '../src/scan/tick-boxes'
 
 // These tests read Egret's own printed papers. How well handwriting is read was checked by hand and
-// measured on public handwriting collections (src/digits.ts), not with a simulated pen here.
+// measured on public handwriting collections (src/scan/digit-networks.ts), not with a simulated pen
+// here.
 
 test('each printed page is found again by its code and corner marks, and its boxes are where they were printed', async () => {
   const data = await sampleData()

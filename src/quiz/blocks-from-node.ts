@@ -2,12 +2,10 @@
 import { questionTextParts } from '../praxis/question-formulas.js'
 import { messageOf } from '../shared/errors'
 import type { Block } from './blocks'
+import { choicesOf } from './choices'
 import { type Inline, inlinesOf, type PutValues } from './inlines'
 import { type MarkdownNode, wordsOf } from './markdown'
 import type { PaperQuestion } from './quiz'
-
-/** A true-false question's two tick boxes, in the order they are printed and read. */
-export const TRUE_FALSE = ['True', 'False']
 
 const QUESTIONS = new Set(['numeric', 'multiple-choice', 'true-false'])
 
@@ -135,9 +133,4 @@ function questionBlock(
     prompt: [{ text: put(question.prompt) }],
     options: options.map(option => [{ text: put(option) }]),
   }
-}
-
-function choicesOf(question: PaperQuestion): string[] {
-  if (question.kind === 'multiple-choice') return question.options
-  return question.kind === 'true-false' ? TRUE_FALSE : []
 }

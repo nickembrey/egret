@@ -13,92 +13,101 @@ import {
   writeJson,
 } from './versions'
 
-export type Updater = ReturnType<typeof createUpdater>
-
 /** The updater of a version that the starter started, which tells it so in its environment. A
  * version started by itself has none. */
 export function updaterUnderStarter(data: string): Updater | null {
   const { EGRET_FIRST: first, EGRET_VERSION: running, EGRET_TROUBLE: trouble } = process.env
   if (!first) return null
-  return createUpdater({ data, first, running: running ?? FIRST }, trouble ?? '')
+  return new Updater({ data, first, running: running ?? FIRST }, trouble)
 }
 
-/** Updating Egret from a copy of its code on GitHub. Nothing here happens unless the instructor
- * asks. `trouble` is why another version was not started, when the starter just tried one. */
-export function createUpdater(place: Place, trouble = '') {
-  const { data, first, running } = place
-  let step: string | null = null
+/** Updates Egret from a copy of its code on GitHub. Nothing here happens unless the instructor
+ * asks. */
+export class Updater {
+  readonly #place: Place
+  readonly #trouble: string
+  /** What is being done to make a version, while one is made. */
+  #step: string | null = null
 
-  const requireCopy = async (): Promise<string> => {
-    const copy = await copyUpdatedFrom(first)
+  /** `trouble` is why another version was not started, when the starter just tried one. */
+  constructor(place: Place, trouble = '') {
+    this.#place = place
+    this.#trouble = trouble
+  }
+
+  async state() {
+    const { first, running } = this.#place
+    const others = (await installedVersions(first)).filter(id => id !== running)
+    return {
+      running: await versionInfo(first, running),
+      others: await Promise.all(others.map(id => versionInfo(first, id))),
+      previous: (await readChosenVersion(first)).previous,
+      copy: await copyUpdatedFrom(first),
+      step: this.#step,
+      trouble: this.#trouble,
+    }
+  }
+
+  async useCopy(said: string): Promise<string> {
+    const copy = parseCopyName(said)
+    const record = copyRecord(this.#place.first)
+    await requireApart(this.#place)
+    await mkdir(dirname(record), { recursive: true })
+    await writeJson(record, { copy })
+    return copy
+  }
+
+  async #copy(): Promise<string> {
+    const copy = await copyUpdatedFrom(this.#place.first)
     if (copy === null) throw new Error('say first which copy on GitHub Egret is updated from')
     return copy
   }
 
-  return {
-    async state() {
-      const ids = await installedVersions(first)
-      return {
-        running: await versionInfo(first, running),
-        others: await Promise.all(
-          ids.filter(id => id !== running).map(id => versionInfo(first, id)),
-        ),
-        previous: (await readChosenVersion(first)).previous,
-        copy: await copyUpdatedFrom(first),
-        step,
-        trouble,
+  async branches() {
+    return fetchBranches(await this.#copy())
+  }
+
+  async newest(branch: string): Promise<Commit> {
+    return fetchNewestCommit(await this.#copy(), branch)
+  }
+
+  /** Makes the version shown to the instructor: that commit, and only while it is still the
+   * newest of that branch of that copy. A commit alone would not do, since GitHub gives those of
+   * other people's copies under the same address. */
+  async prepare(copyShown: string, branch: string, commit: string): Promise<void> {
+    if (this.#step !== null) throw new Error('another version is being fetched already')
+    this.#step = 'Asking GitHub for it'
+    try {
+      if (copyShown !== (await this.#copy())) {
+        throw new Error('the copy on GitHub was changed since this was shown; look again')
       }
-    },
-
-    async useCopy(said: string): Promise<string> {
-      const copy = parseCopyName(said)
-      await requireApart(place)
-      await mkdir(dirname(copyRecord(first)), { recursive: true })
-      await writeJson(copyRecord(first), { copy })
-      return copy
-    },
-
-    branches: async () => fetchBranches(await requireCopy()),
-
-    newest: async (branch: string): Promise<Commit> =>
-      fetchNewestCommit(await requireCopy(), branch),
-
-    /** Makes the version shown to the instructor: that commit, and only while it is still the
-     * newest of that branch of that copy. A commit alone would not do, since GitHub gives those of
-     * other people's copies under the same address. */
-    async prepare(copyShown: string, branch: string, commit: string): Promise<void> {
-      if (step !== null) throw new Error('another version is being fetched already')
-      step = 'Asking GitHub for it'
-      try {
-        if (copyShown !== (await requireCopy())) {
-          throw new Error('the copy on GitHub was changed since this was shown; look again')
-        }
-        const newest = await fetchNewestCommit(copyShown, branch)
-        if (newest.commit !== commit) {
-          throw new Error(`${branch} has changed on GitHub since this was shown; look again`)
-        }
-        await makeVersion(place, { copy: copyShown, branch, ...newest }, now => {
-          step = now
-        })
-      } finally {
-        step = null
+      const newest = await fetchNewestCommit(copyShown, branch)
+      if (newest.commit !== commit) {
+        throw new Error(`${branch} has changed on GitHub since this was shown; look again`)
       }
-    },
+      await makeVersion(this.#place, { copy: copyShown, branch, ...newest }, step => {
+        this.#step = step
+      })
+    } finally {
+      this.#step = null
+    }
+  }
 
-    /** Makes sure of a version kept here before it takes this one's place. */
-    async usable(id: string): Promise<void> {
-      if (id === running) throw new Error('that version is running already')
-      if (!(await installedVersions(first)).includes(id)) {
-        throw new Error('that version is not on this computer')
-      }
-      await checkVersion(versionFolder(first, id), data)
-    },
+  /** Makes sure of a version kept here before it takes this one's place. */
+  async usable(id: string): Promise<void> {
+    const { data, first, running } = this.#place
+    if (id === running) throw new Error('that version is running already')
+    if (!(await installedVersions(first)).includes(id)) {
+      throw new Error('that version is not on this computer')
+    }
+    await checkVersion(versionFolder(first, id), data)
+  }
 
-    /** Chooses a version made here, for when Egret is started next. */
-    async useFromNowOn(id: string): Promise<void> {
-      const { current } = await readChosenVersion(first)
-      await saveChosenVersion(first, { current: id, previous: current })
-    },
+  /** Chooses a version made here, for when Egret is started next. */
+  async useFromNowOn(id: string): Promise<void> {
+    const { first } = this.#place
+    const { current } = await readChosenVersion(first)
+    await saveChosenVersion(first, { current: id, previous: current })
   }
 }
 

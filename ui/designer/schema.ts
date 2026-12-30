@@ -1,9 +1,9 @@
 import { Schema, type NodeSpec } from 'prosemirror-model'
 import { tableNodes } from 'prosemirror-tables'
 
-/** What stands on a paper while it is edited: exactly the blocks Egret prints (src/blocks.ts), and
- * nothing it would refuse. The quiz's title and the values its papers draw are attributes of the
- * whole, so one undo covers all of it. */
+/** What stands on a paper while it is edited: exactly the blocks Egret prints (src/quiz/blocks.ts),
+ * and nothing it would refuse. The quiz's title and the values its papers draw are attributes of
+ * the whole, so one undo covers all of it. */
 const WORDS = '(text | value)*'
 const question = { group: 'block', isolating: true, defining: true, marks: '' }
 /** A question as in a quiz's form. `kept` is what the form keeps for the quiz's files and nobody

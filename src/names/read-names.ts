@@ -1,5 +1,5 @@
 /** Reads the names of papers that have none yet. */
-import { changeResults } from '../grades/results'
+import { changeResults, type Results } from '../grades/results'
 import type { HistoryEvent } from '../printing/history'
 import { paperLabel } from '../printing/record'
 import { messageOf } from '../shared/errors'
@@ -7,15 +7,16 @@ import { plural } from '../shared/wording'
 import { nameBoxPictures, papersWithoutName, type UnnamedPaper } from './name-boxes'
 import { type NameReader, nameReader } from './reader'
 
-/** `read` names were read just now, and `empty` name boxes were found to hold
- * nothing that can be read. `waiting` scanned papers still have no name and
- * no reading, and `unavailable` or `problems` say why. `unscanned` says, for
- * each paper with some page scanned but not the one with its name box, which
- * page is wanted. */
 interface NamesOutcome {
+  /** How many names were read just now. */
   read: number
+  /** How many name boxes were found to hold nothing that can be read. */
   empty: number
+  /** How many scanned papers still have no name and no reading; `unavailable` or `problems` say
+   * why. */
   waiting: number
+  /** For each paper with some page scanned but not the one with its name box, which page is wanted.
+   */
   unscanned: string[]
   unavailable?: string
   problems: string[]
@@ -30,57 +31,74 @@ export async function readNames(
   load: () => Promise<NameReader> = nameReader,
 ): Promise<NamesOutcome> {
   const { papers, unscanned } = await papersWithoutName(data, [...new Set(codes)])
-  const waiting = papers.filter(paper => !paper.guess)
-  if (!waiting.length) return { read: 0, empty: 0, waiting: 0, unscanned, problems: [] }
+  const unread = papers.filter(paper => !paper.guess)
+  const waiting = unread.length
+  if (!waiting) return { read: 0, empty: 0, waiting, unscanned, problems: [] }
   let reader: NameReader
   try {
     reader = await load()
   } catch (error) {
-    return {
-      read: 0,
-      empty: 0,
-      waiting: waiting.length,
-      unscanned,
-      unavailable: `the name reader did not load: ${messageOf(error)}`,
-      problems: [],
-    }
+    const unavailable = `the name reader did not load: ${messageOf(error)}`
+    return { read: 0, empty: 0, waiting, unscanned, unavailable, problems: [] }
   }
-  const texts = new Map<UnnamedPaper, { text: string; readAt: string }>()
+  const { names, problems } = await readBoxes(data, unread, reader)
+  let read = 0
+  let empty = 0
+  for (const code of new Set(unread.map(paper => paper.code))) {
+    const own = names.filter(name => name.paper.code === code)
+    const guesses = await changeResults(data, code, results => keepGuesses(results, own))
+    read += guesses.filter(text => text !== '').length
+    empty += guesses.filter(text => text === '').length
+  }
+  return { read, empty, waiting: waiting - read - empty, unscanned, problems }
+}
+
+interface ReadName {
+  paper: UnnamedPaper
+  text: string
+  readAt: string
+}
+
+async function readBoxes(
+  data: string,
+  papers: UnnamedPaper[],
+  reader: NameReader,
+): Promise<{ names: ReadName[]; problems: string[] }> {
+  const names: ReadName[] = []
   const problems: string[] = []
-  const boxes = await nameBoxPictures(data, waiting)
-  for (const [index, entry] of waiting.entries()) {
+  const boxes = await nameBoxPictures(data, papers)
+  for (const [index, paper] of papers.entries()) {
     try {
       const box = boxes[index]!
       if (box instanceof Error) throw box
-      texts.set(entry, { text: await reader(box), readAt: new Date().toISOString() })
+      names.push({ paper, text: await reader(box), readAt: new Date().toISOString() })
     } catch (error) {
-      problems.push(`${paperLabel(entry.code, entry.paper)}: ${messageOf(error)}`)
+      problems.push(`${paperLabel(paper.code, paper.paper)}: ${messageOf(error)}`)
     }
   }
-  // Stored in one short step per printing, so a name typed meanwhile is not lost.
-  let read = 0
-  let empty = 0
-  for (const code of new Set(waiting.map(entry => entry.code))) {
-    const stored = await changeResults(data, code, results => {
-      const events: HistoryEvent[] = []
-      const counts = { read: 0, empty: 0 }
-      for (const [entry, { text, readAt }] of texts) {
-        const record = results.papers[String(entry.paper)]
-        if (entry.code !== code || !record) continue
-        // What was read of that scan is history whatever has happened since. It is the paper's
-        // guess only while that scan is still its last: a page scanned again meanwhile is read
-        // again, from its new picture.
-        events.push({ event: 'name-read', paper: entry.paper, scan: entry.scan, readAt, text })
-        if (record.pages[entry.page]?.scan !== entry.scan) continue
-        record.nameGuess = { text, scan: entry.scan }
-        counts[text ? 'read' : 'empty']++
-      }
-      return { events, value: counts }
-    })
-    read += stored.read
-    empty += stored.empty
+  return { names, problems }
+}
+
+/** Keeps what was read of a printing's names, in one short step, so a name typed meanwhile is not
+ * lost, and gives the readings that are now their papers' guesses. What was read of a scan is
+ * history whatever has happened since. It is the paper's guess only while that scan is still its
+ * last: a page scanned again meanwhile is read again, from its new picture. */
+function keepGuesses(
+  results: Results,
+  names: ReadName[],
+): { events: HistoryEvent[]; value: string[] } {
+  const events: HistoryEvent[] = []
+  const guesses: string[] = []
+  for (const { paper, text, readAt } of names) {
+    const { paper: number, page, scan } = paper
+    const record = results.papers[String(number)]
+    if (!record) continue
+    events.push({ event: 'name-read', paper: number, scan, readAt, text })
+    if (record.pages[page]?.scan !== scan) continue
+    record.nameGuess = { text, scan }
+    guesses.push(text)
   }
-  return { read, empty, waiting: waiting.length - read - empty, unscanned, problems }
+  return { events, value: guesses }
 }
 
 /** What the read command says of an attempt to read names, a line each; nothing when there was
