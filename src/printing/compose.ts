@@ -1,9 +1,10 @@
 /** What stands on one paper of a printing. */
-import type { PaperContent } from '../paper/render'
+import type { PaperBlock, PaperContent } from '../paper/content'
 import { type Block, paperBlocks } from '../quiz/blocks'
 import { type Choice, examParts } from '../quiz/exam-choices'
+import { plainText } from '../quiz/inlines'
 import type { PaperQuestion, QuizSource } from '../quiz/quiz'
-import { materialize } from '../quiz/values'
+import { materialize, type MaterializedQuiz } from '../quiz/values'
 import { paperLabel, type Printing, type PrintingPaper, type PrintingPart } from './record'
 
 /** One paper as printed: its content, each question with this paper's own answer, and each prompt
@@ -13,31 +14,6 @@ export interface ComposedPaper {
   questions: Map<string, PaperQuestion>
   prompts: Map<string, string>
   options: Map<string, string[]>
-}
-
-/** The headings a part chooses, in the quiz's order. A chosen heading comes whole, so one that
- * stands under another chosen heading is already on the paper, and naming it too is refused. */
-function chosenParts(part: PrintingPart, choices: Choice[]): Choice[] {
-  const chosen = part.chosen ?? []
-  if (!chosen.length) throw new Error(`${part.quiz}: choose at least one heading`)
-  for (const place of chosen) {
-    if (!Number.isInteger(place) || place < 1 || place > choices.length) {
-      throw new Error(
-        `${part.quiz} has no heading ${place}: it has ${choices.length} to choose from`,
-      )
-    }
-    if (chosen.indexOf(place) !== chosen.lastIndexOf(place)) {
-      throw new Error(`${part.quiz}: heading ${place} is chosen twice`)
-    }
-    for (let above = choices[place - 1]!.within; above !== null; above = choices[above]!.within) {
-      if (chosen.includes(above + 1)) {
-        throw new Error(
-          `${part.quiz}: heading ${place} stands under heading ${above + 1}, which is chosen and comes whole`,
-        )
-      }
-    }
-  }
-  return [...chosen].sort((one, other) => one - other).map(place => choices[place - 1]!)
 }
 
 /** Refuses parts that make no printing: a printing is one whole quiz, or an exam of chosen headings
@@ -52,9 +28,7 @@ export function checkParts(parts: PrintingPart[]): void {
   }
 }
 
-/** Builds one paper with its own values: the whole quiz, or an exam's parts one after another, each
- * its quiz's opening text and then its chosen headings. An exam of more than one quiz keys each
- * question by quiz and question, since two quizzes may give questions the same id. */
+/** Builds one paper with its own values: the whole quiz, or an exam's parts one after another. */
 export function composePaper(
   printing: Pick<Printing, 'code' | 'title' | 'parts'>,
   sources: QuizSource[],
@@ -64,33 +38,20 @@ export function composePaper(
   if (sources.length !== printing.parts.length) {
     throw new Error('a printing has one quiz for each of its parts')
   }
-  const questions = new Map<string, PaperQuestion>()
-  const prompts = new Map<string, string>()
-  const options = new Map<string, string[]>()
+  // Two quizzes may give questions the same id, so an exam of more than one names the quiz too.
+  const keyOf = (quiz: string, id: string) => (sources.length > 1 ? `${quiz}/${id}` : id)
   const blocks = printing.parts.flatMap((part, index) => {
     const source = sources[index]!
-    const quiz = materialize(source, paper.values[index]!)
-    const keyed = (block: Block): PaperContent['blocks'][number] => {
-      if (block.kind !== 'question') return block
-      const key =
-        printing.parts.length > 1 ? `${source.slug}/${block.question.id}` : block.question.id
-      questions.set(key, block.question)
-      prompts.set(key, block.prompt.map(run => run.text).join(''))
-      options.set(
-        key,
-        block.options.map(option => option.map(run => run.text).join('')),
-      )
-      return { ...block, key }
-    }
-    if (part.chosen === undefined) return paperBlocks(quiz).map(keyed)
-    const { opening, choices } = examParts(quiz)
-    return [...opening, ...chosenParts(part, choices).flatMap(choice => choice.blocks)].map(keyed)
+    return blocksOfPart(part, materialize(source, paper.values[index]!)).map((block): PaperBlock =>
+      block.kind === 'question' ? { ...block, key: keyOf(source.slug, block.question.id) } : block,
+    )
   })
-  if (!questions.size) throw new Error('the chosen headings hold no question between them')
+  const asked = blocks.filter(block => block.kind === 'question')
+  if (!asked.length) throw new Error('the chosen headings hold no question between them')
   return {
-    questions,
-    prompts,
-    options,
+    questions: new Map(asked.map(({ key, question }) => [key, question])),
+    prompts: new Map(asked.map(({ key, prompt }) => [key, plainText(prompt)])),
+    options: new Map(asked.map(({ key, options }) => [key, options.map(plainText)])),
     content: {
       label: paperLabel(printing.code, paper.number),
       code: `PL1:${printing.code}:${paper.number}`,
@@ -98,4 +59,39 @@ export function composePaper(
       blocks,
     },
   }
+}
+
+/** A whole quiz, or its opening text and then its chosen headings. */
+function blocksOfPart(part: PrintingPart, quiz: MaterializedQuiz): Block[] {
+  if (part.chosen === undefined) return paperBlocks(quiz)
+  const { opening, choices } = examParts(quiz)
+  const chosen = chosenIn(part.quiz, part.chosen, choices)
+  return [...opening, ...chosen.flatMap(choice => choice.blocks)]
+}
+
+/** The chosen headings of a quiz, in the quiz's order. A chosen heading comes whole, so one that
+ * stands under another chosen heading is already on the paper, and naming it too is refused. */
+function chosenIn(quiz: string, places: number[], choices: Choice[]): Choice[] {
+  if (!places.length) throw new Error(`${quiz}: choose at least one heading`)
+  for (const place of places) {
+    if (!Number.isInteger(place) || place < 1 || place > choices.length) {
+      throw new Error(`${quiz} has no heading ${place}: it has ${choices.length} to choose from`)
+    }
+    if (places.indexOf(place) !== places.lastIndexOf(place)) {
+      throw new Error(`${quiz}: heading ${place} is chosen twice`)
+    }
+    const above = headingsAbove(place, choices).find(other => places.includes(other))
+    if (above !== undefined) {
+      throw new Error(
+        `${quiz}: heading ${place} stands under heading ${above}, which is chosen and comes whole`,
+      )
+    }
+  }
+  return [...places].sort((one, other) => one - other).map(place => choices[place - 1]!)
+}
+
+/** The places of the headings one stands under, nearest first. */
+function headingsAbove(place: number, choices: Choice[]): number[] {
+  const { within } = choices[place - 1]!
+  return within === null ? [] : [within + 1, ...headingsAbove(within + 1, choices)]
 }

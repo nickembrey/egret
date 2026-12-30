@@ -22,14 +22,6 @@
       "count": 1
     }
   },
-  "src/course/preview.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
   "src/course/quizzes-in-zip.ts": {
     "max-lines-per-function": {
       "count": 1
@@ -49,44 +41,6 @@
     }
   },
   "src/names/read-names.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/paper/answer-fits.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "src/paper/drawing.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/paper/fonts.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "src/paper/render.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/paper/steps.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/printing/change-grading.ts": {
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "src/printing/create.ts": {
     "max-lines-per-function": {
       "count": 1
     }

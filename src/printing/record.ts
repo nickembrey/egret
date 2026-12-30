@@ -6,15 +6,15 @@ import type { QuizValues } from '../praxis/quiz-values.js'
 import { currentGrading } from '../quiz/current-grading'
 import { loadQuiz } from '../quiz/files'
 import { applyGradingChange } from '../quiz/grading-change'
-import type { GradingChange, QuizSource } from '../quiz/quiz'
+import type { QuizSource } from '../quiz/quiz'
 import { isNotThere, readableError } from '../shared/errors'
 import { printedQuizPath, PRINTING_FILES, printingPath } from '../storage/paths'
-import { loadGradingChanges } from './history'
+import { loadGradingChanges, type RecordedChange } from './history'
 
 /** One quiz's share of a printing. Without `chosen` it is the whole quiz, and the printing has no
  * other part. With it, the printing is an exam, and the part is the quiz's opening text and its
- * chosen headings: each by its place among the quiz's headings, counted from 1 (`examParts` in
- * blocks.ts); in a quiz without headings, each question likewise. */
+ * chosen headings: each by its place among the quiz's headings, counted from 1 (`examParts`); in
+ * a quiz without headings, each question likewise. */
 export interface PrintingPart {
   quiz: string
   chosen?: number[]
@@ -79,41 +79,50 @@ export async function loadPrinting(
   data: string,
   code: string,
 ): Promise<{ printing: Printing; sources: QuizSource[] }> {
+  const printing = await readRecord(data, code)
+  const changes = await loadGradingChanges(data, code)
+  requireOwnQuizzes(printing, changes)
+  const sources = await Promise.all(
+    printing.parts.map(async ({ quiz }) => {
+      const printed = await loadQuiz(join(data, ...printedQuizPath(code, quiz)), quiz)
+      return changes
+        .filter(change => change.quiz === quiz)
+        .reduce((source, change) => withChange(code, source, change), printed)
+    }),
+  )
+  return { printing, sources }
+}
+
+async function readRecord(data: string, code: string): Promise<Printing> {
   if (!PRINTING_CODE.test(code)) throw new Error(`${code} is not a printing code`)
-  const printing = JSON.parse(
-    await readFile(join(data, ...printingPath(code, PRINTING_FILES.record)), 'utf8'),
-  ) as Printing
+  const path = join(data, ...printingPath(code, PRINTING_FILES.record))
+  const printing = JSON.parse(await readFile(path, 'utf8')) as Printing
   if (printing.format !== 'praxis-lite-printing/v1' || printing.code !== code) {
     throw new Error(`${code}: unreadable printing record`)
   }
-  const changes = await loadGradingChanges(data, code)
-  // A change in the history that is not one, or is of a quiz the printing is not made of, stops
-  // with its place: the papers are not graded past it.
-  const fitted = (source: QuizSource, entry: { change: GradingChange; line: number }) => {
-    // Put on the quiz and tried on it, so a rule that does not fit its question is found here, with
-    // its line.
-    try {
-      const next = applyGradingChange(source, entry.change)
-      currentGrading(next)
-      return next
-    } catch (error) {
-      throw new Error(
-        `${code}: the change of grading on line ${entry.line} of its history cannot be made: ${readableError(error).message}`,
-      )
-    }
-  }
-  const stray = changes.find(entry => !printing.parts.some(part => part.quiz === entry.quiz))
-  if (stray) {
+  return printing
+}
+
+/** The papers are not graded past a change that is of no quiz of theirs. */
+function requireOwnQuizzes({ code, parts }: Printing, changes: RecordedChange[]): void {
+  const stray = changes.find(change => !parts.some(part => part.quiz === change.quiz))
+  if (!stray) return
+  throw new Error(
+    `${code}: the change of grading on line ${stray.line} of its history is of ${stray.quiz}, which the printing is not made of`,
+  )
+}
+
+/** Puts a change on the quiz and tries it, so that a rule that does not fit its question is found
+ * here, with its line. */
+function withChange(code: string, source: QuizSource, { change, line }: RecordedChange) {
+  try {
+    const changed = applyGradingChange(source, change)
+    currentGrading(changed)
+    return changed
+  } catch (error) {
+    const { message } = readableError(error)
     throw new Error(
-      `${code}: the change of grading on line ${stray.line} of its history is of ${stray.quiz}, which the printing is not made of`,
+      `${code}: the change of grading on line ${line} of its history cannot be made: ${message}`,
     )
   }
-  const sources = await Promise.all(
-    printing.parts.map(async part =>
-      changes
-        .filter(entry => entry.quiz === part.quiz)
-        .reduce(fitted, await loadQuiz(join(data, ...printedQuizPath(code, part.quiz)), part.quiz)),
-    ),
-  )
-  return { printing, sources }
 }

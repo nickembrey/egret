@@ -5,7 +5,7 @@ import { materializeSmallest } from './values'
  * with its answer, tolerance and points, and each calculated value with its formula. A question
  * whose answer is a value of the quiz has `from`, that value's name, and no answer of its own: it
  * differs from paper to paper. */
-interface Grading {
+export interface Grading {
   questions: GradedQuestion[]
   formulas: Array<{ name: string; formula: string }>
 }

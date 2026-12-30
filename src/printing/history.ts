@@ -41,49 +41,51 @@ export function addHistory(
   // before the next begins and no line is cut in two by another.
   return inTurn(`history ${data}\n${code}`, async () => {
     const path = await safePath(data, ...printingPath(code, PRINTING_FILES.history))
+    const at = now.toISOString()
+    const lines = events.map(event => JSON.stringify({ at, ...event }) + '\n').join('')
     // Each line starts on a line of its own, also after one that was left unfinished.
     const before = (await readIfThere(path)) ?? ''
     const unfinished = before !== '' && !before.endsWith('\n')
     // Written through to the disk, so what the history is told has happened is not lost with the
     // power.
-    await appendFile(
-      path,
-      (unfinished ? '\n' : '') +
-        events.map(event => JSON.stringify({ at: now.toISOString(), ...event }) + '\n').join(''),
-      { flush: true },
-    )
+    await appendFile(path, (unfinished ? '\n' : '') + lines, { flush: true })
   })
+}
+
+/** A change of grading, with the line of the history that records it. */
+export interface RecordedChange {
+  quiz: string
+  change: GradingChange
+  line: number
 }
 
 /** The changes of grading a printing has had, in order, read from its history: each
  * `grading-changed` line holds one. The history is the only place they are kept, so the line that
- * records a change is the change, in one write. A line that is not whole, as a stop in the middle
- * of writing it leaves, records nothing and is passed over: a change is reported made only after
- * its whole line is on the disk. A whole `grading-changed` line that cannot be read as one stops
- * with its place in the file, since how the papers are graded is then not known. */
-export async function loadGradingChanges(
-  data: string,
-  code: string,
-): Promise<Array<{ quiz: string; change: GradingChange; line: number }>> {
-  const changes: Array<{ quiz: string; change: GradingChange; line: number }> = []
-  for (const [index, line] of (
-    (await readIfThere(join(data, ...printingPath(code, PRINTING_FILES.history)))) ?? ''
-  )
-    .split('\n')
-    .entries()) {
-    let entry: { event?: unknown; quiz?: unknown; change?: unknown } | null
-    try {
-      entry = JSON.parse(line) as typeof entry
-    } catch {
-      continue
-    }
-    if (typeof entry !== 'object' || entry === null || entry.event !== 'grading-changed') continue
+ * records a change is the change, in one write. */
+export async function loadGradingChanges(data: string, code: string): Promise<RecordedChange[]> {
+  const history = await readIfThere(join(data, ...printingPath(code, PRINTING_FILES.history)))
+  return (history ?? '').split('\n').flatMap((text, index) => {
+    const entry = entryOn(text)
+    if (entry?.event !== 'grading-changed') return []
+    const line = index + 1
+    // How the papers are graded is not known when a change cannot be read.
     if (typeof entry.quiz !== 'string') {
       throw new Error(
-        `${code}: line ${index + 1} of its history is a change of grading that names no quiz`,
+        `${code}: line ${line} of its history is a change of grading that names no quiz`,
       )
     }
-    changes.push({ quiz: entry.quiz, change: entry.change as GradingChange, line: index + 1 })
+    return [{ quiz: entry.quiz, change: entry.change as GradingChange, line }]
+  })
+}
+
+/** What a line of the history holds. A line that is not whole, as a stop in the middle of writing
+ * it leaves, records nothing and is passed over: a change is reported made only after its whole
+ * line is on the disk. */
+function entryOn(line: string): { event?: unknown; quiz?: unknown; change?: unknown } | null {
+  try {
+    const entry: unknown = JSON.parse(line)
+    return typeof entry === 'object' ? entry : null
+  } catch {
+    return null
   }
-  return changes
 }

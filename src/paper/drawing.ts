@@ -1,22 +1,10 @@
-/** Draws the parts of a page. */
+/** Begins a PDF, and draws text and boxes in it. */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import PDFDocument from 'pdfkit'
-import QRCode from 'qrcode'
 import type { Inline } from '../quiz/inlines'
 import { fontFolder, fontOf, FONT_FILES, requirePrintable } from './fonts'
-import {
-  TEXT_SIZE,
-  LEFT,
-  MARK_SIZE,
-  MARKS,
-  NAME_BOX,
-  PAGE,
-  QR,
-  type Rect,
-  TEXT_WIDTH,
-} from './measurements'
-import type { PaperContent } from './render'
+import { PAGE, type Rect, TEXT_SIZE } from './measurements'
 
 export type Doc = InstanceType<typeof PDFDocument>
 
@@ -61,66 +49,10 @@ export function drawText(
   return doc.y
 }
 
-export function drawBox(doc: Doc, rect: Rect) {
+export function drawBox(doc: Doc, rect: Rect): void {
   doc
     .lineWidth(1)
     .strokeColor('#000')
     .rect(...rect)
     .stroke()
-}
-
-export function drawPageFrame(doc: Doc, paper: PaperContent, page: number, pages: number) {
-  requirePrintable(paper.title, 'bold')
-  requirePrintable(paper.title, 'body')
-  doc.fillColor('#000')
-  for (const [x, y] of MARKS) doc.rect(x, y, MARK_SIZE, MARK_SIZE).fill('#000')
-  const code = QRCode.create(`${paper.code}:${page}`, { errorCorrectionLevel: 'Q' })
-  const count = code.modules.size
-  const module = QR.size / (count + 2 * QR.quietModules)
-  for (let row = 0; row < count; row++) {
-    for (let column = 0; column < count; column++) {
-      if (code.modules.data[row * count + column]) {
-        doc
-          .rect(
-            QR.x + (column + QR.quietModules) * module,
-            QR.y + (row + QR.quietModules) * module,
-            module + 0.05,
-            module + 0.05,
-          )
-          .fill('#000')
-      }
-    }
-  }
-  if (doc.font('bold').fontSize(14).widthOfString(paper.title) > 430) {
-    throw new Error(`the title "${paper.title}" is too long to print in full at the head of a page`)
-  }
-  if (page === 1) {
-    doc
-      .font('bold')
-      .fontSize(14)
-      .fillColor('#000')
-      .text(paper.title, LEFT, 30, { width: 430, height: 18, ellipsis: true })
-    drawText(doc, [{ text: 'Name' }], LEFT, NAME_BOX[1] + 11, 40)
-    drawBox(doc, NAME_BOX)
-    drawText(doc, [{ text: 'Date taken' }], NAME_BOX[0] + NAME_BOX[2] + 14, NAME_BOX[1] + 11, 70)
-    doc
-      .lineWidth(0.8)
-      .moveTo(420, NAME_BOX[1] + NAME_BOX[3] - 4)
-      .lineTo(486, NAME_BOX[1] + NAME_BOX[3] - 4)
-      .stroke('#000')
-  } else {
-    doc
-      .font('body')
-      .fontSize(9)
-      .fillColor('#444')
-      .text(paper.title, LEFT, 34, { width: 430, height: 12, ellipsis: true })
-  }
-  doc
-    .font('body')
-    .fontSize(8.5)
-    .fillColor('#222')
-    .text(`${paper.label}  ·  page ${page} of ${pages}`, LEFT, 752, {
-      width: TEXT_WIDTH,
-      align: 'center',
-    })
 }
