@@ -4,7 +4,7 @@
     "src/program.ts",
     "ui/page.ts",
     "example/*.ts",
-    "tests/*.test.ts",
+    "tests/**/*.test.ts",
     "*.mjs"
   ],
   "project": ["src/**/*.ts", "ui/**/*.ts", "example/**/*.ts", "tests/**/*.ts"],

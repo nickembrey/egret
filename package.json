@@ -13,7 +13,7 @@
   "scripts": {
     "build": "node build.mjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p example && tsc --noEmit -p ui",
-    "test": "node build.mjs --tests && rm -rf dist-test/example && node example/build.mjs dist-test/example",
+    "test": "node tests/run.mjs",
     "example": "node example/build.mjs",
     "start": "node build.mjs && node dist/egret.mjs"
   },
