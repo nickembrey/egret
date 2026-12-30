@@ -113,7 +113,7 @@
   button.dots { border-color: transparent; background: none; padding: 6px 8px; } .grip { cursor: grab; color: var(--dim); }
   .fields > label { display: block; margin: 10px 0; font-size: 14px; color: var(--dim); } .fields label input[type=text], .fields textarea { color: var(--ink); font-size: 16px; }
   .fields > label input[type=text], textarea { display: block; width: 100%; } .fields .row label { font-size: 14px; color: var(--dim); } .fields .row label input[type=text] { margin-left: 6px; }
-  textarea { padding: 8px 10px; border: 1px solid var(--edge); border-radius: 8px; background: var(--ground); resize: vertical; field-sizing: content; max-height: 460px; } .fields textarea.code { font: 14px/1.5 ui-monospace, Menlo, monospace; white-space: pre; overflow-x: auto; }
+  textarea { padding: 8px 10px; border: 1px solid var(--edge); border-radius: 8px; background: var(--ground); resize: vertical; field-sizing: content; max-height: 460px; } textarea.list { min-height: 260px; } .fields textarea.code { font: 14px/1.5 ui-monospace, Menlo, monospace; white-space: pre; overflow-x: auto; }
   .note { background: var(--wait-wash); color: var(--wait); border-radius: 8px; padding: 8px 14px; overflow-wrap: anywhere; }
   /* A quiz is written on its paper, set as src/pdf.ts prints it: in the fonts and the points it has there. A point is
      --pt, as wide as the sheet makes it. The sheet is white in the dark too. */
@@ -505,7 +505,7 @@ async function courseScreen(view) {
       })
       location.hash = `#c/${made.id}`
     }) : '', opened === 'add-unit' ? nameLine('What is the unit called?', 'Add', title => change(next => { next.units.push({ id: newId(), title, classes: [] }); opened = null })) : '',
-    h('p', {}, h('a', { class: `class all${kind === 'q' ? ' on' : ''}`, href: '#q' }, `All quizzes (${quizzes.length})`)))
+    h('p', {}, h('a', { class: `class all${kind === 'q' ? ' on' : ''}`, href: '#q' }, `All quizzes (${quizzes.length})`), h('a', { class: 'class all', href: '#students' }, `Students (${courseNow.students})`)))
     const inner = h('div', { class: 'inner' }, h('div', { class: 'row ends' }, opened === 'course' ? nameLine('The course', 'Save', title => change(next => { next.title = title; opened = null }), course.title) : [h('h2', {}, course.title), opens('course', 'Rename')]), find, found, all)
     // On a narrow window the outline is folded away while a class is on show.
     const menu = h('button', { class: 'menu', 'aria-expanded': 'false', onclick: () => { const shown = side.classList.toggle('shown'); menu.setAttribute('aria-expanded', String(shown)) } }, `${course.title}: outline`)
@@ -964,18 +964,18 @@ async function printing(code) {
     })
   }
 
-  /** What was read of a paper's name, and the name from the list to put in its box, if Egret suggests one. */
+  /** What was read of a paper's name, and the student to put in its box, if Egret suggests one. */
   const nameRead = (names, roster, paper) => {
     const guess = names.names[paper.number], read = paper.nameRead
     // What was read stays shown also once the paper has a name; a suggestion is for a paper that has none.
     return { suggested: guess && guess.match ? guess.match : '', said: read === null ? paper.name ? '' : 'Egret has not read this name.' : read === '' ? 'Egret found nothing it could read here.'
-      : `Read as “${read}”.` + (paper.name || !guess ? '' : guess.match ? ` Suggested from your list: ${guess.match}.` : roster.length ? ' No name on your list is exactly this.' : ' There is no roster.txt to suggest a name from.') }
+      : `Read as “${read}”.` + (paper.name || !guess ? '' : guess.match ? ` Closest on your list of students: ${guess.match}.` : roster.length ? ' No one student on your list fits this.' : '') }
   }
   // Each paper's name box on the screen and the line under it, by paper number, for names read while the screen is open.
   const nameParts = new Map()
   /** The place a paper's name is set, the only one on the screen: among the names to set, or in the paper itself when
    * it had a name already or has no page scanned. A paper has no name until the instructor sets one. What was read is
-   * shown as read; a name from the list is put in the box only when Egret suggests one, to accept or change. */
+   * shown as read; a student from the list is put in the box only when Egret suggests one, to accept or change. */
   function nameOf(paper) {
     const was = nameRead(view.names, view.roster, paper), said = h('span')
     // The box offers no names as the instructor types: a name is suggested only as Egret read it.
@@ -1045,7 +1045,8 @@ async function printing(code) {
       waitingNames(fresh)
       return names.lines.map(line => h('div', { class: /NOT READ|has not been scanned/.test(line) ? 'error' : '' }, line))
     }) }, 'Read the names')
-  const readNames = h('p', { class: 'row' }, unread, readButton, namesSaid)
+  const readNames = h('div', {}, h('p', { class: 'row' }, unread, readButton, namesSaid),
+    view.roster.length ? null : h('p', { class: 'quiet' }, 'Egret can suggest a student for each name it reads. ', h('a', { href: '#students' }, 'Give it your list of students'), '.'))
   waitingNames(view)
   const toName = view.papers.filter(unnamed)
   all.append(...[
@@ -1071,6 +1072,34 @@ async function printing(code) {
     risk,
     stale,
     all] }
+}
+
+/** The list of students a name that was read is compared with: a box with one on each line. As in a quiz's editor, what
+ * is typed and not saved yet is saved as the screen is left. */
+async function students() {
+  let view = await api('/api/students'), stopped = false
+  const told = h('span', { role: 'status' }), count = h('h2'), box = h('textarea', { class: 'list', 'aria-label': 'Students, one on each line', ...TYPED })
+  const shown = () => { count.textContent = view.students.length ? plural(view.students.length, 'student', 'students') : 'Nobody yet'; box.value = box.defaultValue = view.students.map(name => `${name}\n`).join('') }
+  const changed = () => box.value !== box.defaultValue
+  const save = async () => {
+    try { view = await send('/api/students', 'POST', { state: view.state, students: box.value.split('\n') }) } catch (error) {
+      if (error.status !== 409) throw error
+      // What is typed can still be copied from the box; the screen is left or read again without saving it.
+      stopped = true
+      return h('span', { class: 'error' }, 'The list was changed elsewhere since it was opened here, so this was not saved. ', again('Show it as it is now'))
+    }
+    shown()
+    return h('span', { class: 'good' }, 'Saved')
+  }
+  const press = attempt(told, save)
+  shown()
+  return { unsaved: changed, leave: async () => { if (changed() && !stopped) { await press(); if (changed()) throw new Error('not saved') } }, nodes: [
+    h('p', {}, h('a', { href: '#' }, '← Course')),
+    h('h1', {}, 'Students'),
+    h('p', {}, 'When Egret reads the name on a paper, it suggests the student on this list whose name is closest. You see the name as written beside it, and decide.'),
+    h('section', { class: 'panel' }, count,
+      h('p', { class: 'quiet' }, 'Type or paste one student on each line, written as you want the name in your grades. “Wren Abbott” and “Abbott, Wren” both work.'),
+      box, h('p', { class: 'row' }, h('button', { class: 'primary', onclick: press }, 'Save the list'), told))] }
 }
 
 /** The screen that says which version of Egret runs and puts another in its place: a branch of the copy of Egret's code
@@ -1159,13 +1188,13 @@ async function version() {
  * screen is cleared by that: the button's title says so, and so does a printing's screen while anything is. */
 const again = label => h('button', { class: 'plain', onclick: () => show(true), title: 'What is entered on this screen is cleared.' }, label)
 
-/** Shows the screen the address asks for: a class, a unit or the list of quizzes; a quiz's editor; scans and grades; or
+/** Shows the screen the address asks for: a class, a unit or the list of quizzes; a quiz's editor; the students; scans and grades; or
  * a printing's. The screen of scans once read is kept as it is, with all that is entered on it, and shown as it was when
  * it is come back to; only its own button reads it anew, and `shown` brings up to date what on it changes by itself. A
  * printing's screen and a quiz's editor are read anew each time. While a screen is read the page says so; one still
  * being read when another is asked for is not shown. */
 let asked = 0, showing = null, shownAt = '', kept = null, current = null, lastClass = null
-const VIEWS = { c: 'course', u: 'course', q: 'course', e: 'quiz', s: 'scans', p: 'printing', version: 'version' }
+const VIEWS = { c: 'course', u: 'course', q: 'course', e: 'quiz', s: 'scans', p: 'printing', students: 'students', version: 'version' }
 async function show(anew = false) {
   // The view, and after the first slash the whole of what it is asked for.
   const [named, ...rest] = location.hash.slice(1).split('/'), what = rest.join('/')
@@ -1189,7 +1218,7 @@ async function show(anew = false) {
   if (kind === 'scans' && !anew && kept && !await answering().then(() => true, () => false)) kept = null
   if (mine !== asked) return
   if (view.startsWith('c/')) lastClass = what
-  for (const [id, on] of [['to-course', kind === 'course' || kind === 'quiz'], ['to-scans', kind === 'scans' || kind === 'printing']]) { const tab = document.getElementById(id); if (on) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current') }
+  for (const [id, on] of [['to-course', kind === 'course' || kind === 'quiz' || kind === 'students'], ['to-scans', kind === 'scans' || kind === 'printing']]) { const tab = document.getElementById(id); if (on) tab.setAttribute('aria-current', 'page'); else tab.removeAttribute('aria-current') }
   let screen = kind === 'scans' && !anew ? kept : null
   if (!screen) {
     // From one screen of the course to another nothing is waited for.
@@ -1199,7 +1228,7 @@ async function show(anew = false) {
       if (kind !== 'course' && !document.getElementById('where').textContent) await readCourse().catch(() => {})
       if (view === '/' && !courseNow) await readCourse()
       const start = view === '/' ? allClasses(courseNow.course)[0]?.id : null
-      screen = await (kind === 'course' ? courseScreen(start ? `c/${start}` : view) : kind === 'quiz' ? editor(decodeURIComponent(what)) : kind === 'scans' ? scans() : kind === 'version' ? version() : printing(what))
+      screen = await (kind === 'course' ? courseScreen(start ? `c/${start}` : view) : kind === 'quiz' ? editor(decodeURIComponent(what)) : kind === 'scans' ? scans() : kind === 'students' ? students() : kind === 'version' ? version() : printing(what))
       screen.nodes = screen.nodes.flat(Infinity).filter(child => child != null && child !== false)
       if (kind === 'scans') kept = screen
     } catch (error) {

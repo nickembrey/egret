@@ -6,7 +6,7 @@ import { loadPrinting, paperLabel, type HistoryEvent } from './printing'
 import type { Rect } from './pdf'
 import { changeResults, loadResults, NAME_SCALE, type PaperRecord } from './results'
 import { locatePage, scannedPages } from './scan'
-import { matchRoster, type RosterMatch } from './roster'
+import { loadRoster, matchRoster } from './roster'
 
 // The name reader is PaddleOCR's PP-OCRv6 medium text-line recognizer, as
 // PaddlePaddle publishes it for ONNX, unchanged (Apache-2.0):
@@ -138,17 +138,9 @@ async function loadReader(): Promise<NameReader> {
   }
 }
 
-/** The lines of roster.txt in the data folder that hold a name, each as written (only the end of the line is taken
- * off); none when there is no such file. */
-export async function loadRoster(data: string): Promise<string[]> {
-  try { return (await readFile(join(data, 'roster.txt'), 'utf8')).split('\n').map(line => line.replace(/\r$/, '')).filter(line => line.trim()) } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
-    throw error
-  }
-}
-
 export type NameGuess = NonNullable<PaperRecord['nameGuess']>
-export interface NameSuggestion extends RosterMatch { text: string }
+/** What was read of a name, and the student it is taken to be, if any. */
+export interface NameSuggestion { text: string; match: string | null }
 
 /** The name box of each of these papers, cut from the kept scan its record names: `scan` is the kept file's name,
  * `#`, and the page's place in it. The kept scan is never changed, so what is read is of the scan it is said to be
@@ -206,13 +198,13 @@ async function nameless(data: string, codes: string[]): Promise<{ papers: Namele
 /** For a printing's page: what to offer for each paper that has no name yet,
  * by paper number, how many name boxes are still unread (`waiting`), how many
  * were read and hold nothing readable (`empty`), and how many papers have
- * some page scanned but not the one with the name box (`unscanned`). The roster
- * name a reading fits is worked out from today's roster each time, so a roster
- * added or corrected later counts at once. A suggestion is never a name. */
+ * some page scanned but not the one with the name box (`unscanned`). The student
+ * a reading fits is worked out from today's list each time, so a list
+ * made or corrected later counts at once. A suggestion is never a name. */
 export async function nameSuggestions(data: string, code: string): Promise<{ names: Record<string, NameSuggestion>; waiting: number; empty: number; unscanned: number }> {
   const roster = await loadRoster(data), { papers, unscanned } = await nameless(data, [code])
   return {
-    names: Object.fromEntries(papers.flatMap(({ paper, guess }) => guess?.text ? [[String(paper), { text: guess.text, ...matchRoster(guess.text, roster) }]] : [])),
+    names: Object.fromEntries(papers.flatMap(({ paper, guess }) => guess?.text ? [[String(paper), { text: guess.text, match: matchRoster(guess.text, roster) }]] : [])),
     waiting: papers.filter(paper => !paper.guess).length, empty: papers.filter(paper => paper.guess?.text === '').length, unscanned: unscanned.length,
   }
 }

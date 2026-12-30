@@ -34,7 +34,7 @@ if (!before?.endsWith(heading)) throw new Error('ui/index.html no longer has the
 // Where the example is not as Egret is on a computer. It reads no names, so its page offers no such thing and says so.
 const CHANGED = [
   ['Egret has not read this name.', ''],
-  ['\n      readNames,\n', "\n      h('p', { class: 'quiet' }, 'Egret can also read names and suggest them from your class list. This example does not, so type them here.'),\n"],
+  ['\n      readNames,\n', "\n      h('p', { class: 'quiet' }, 'Egret can also read names and suggest students from your list. This example does not, so type them here.'),\n"],
   // The example is no program on the visitor's computer to update.
   ["document.querySelector('header').append(h('a', { class: 'about', href: '#version' }, 'Version and updates'))\n", ''],
   // The folder of the example is no place on the visitor's computer.

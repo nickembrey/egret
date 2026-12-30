@@ -9,7 +9,7 @@ import { readFiles } from '../src/commands'
 import { characters, nameReader, namesReport, nameSuggestions, readNames, spell, writingOf } from '../src/names'
 import { createPrinting, printingFolder } from '../src/printing'
 import { NAME_CROP, gradePrinting, gradesCsv, loadResults, readScan, updatePaper } from '../src/results'
-import { matchRoster } from '../src/roster'
+import { loadRoster, matchRoster, rosterView, saveRoster } from '../src/roster'
 import { pngOf } from '../src/scan'
 import { pagesOf, sampleData } from './support'
 
@@ -17,8 +17,8 @@ import { pagesOf, sampleData } from './support'
 const ROSTER = ['Ada Example', 'Adam Example', 'José Hernández', "Renée O'Connor", 'Mary-Kate Smith-Jones', 'Li Wei', 'Wei Li', 'Dana Sample', 'Dane Sample', 'Bo Xu']
 
 test('a reading with exactly a student\'s words is that student, whatever the capitals, accents, punctuation or order', () => {
-  const means = (text: string) => matchRoster(text, ROSTER).match
-  assert.deepEqual(matchRoster('Ada Example', ROSTER), { match: 'Ada Example', score: 1 })
+  const means = (text: string) => matchRoster(text, ROSTER)
+  assert.equal(matchRoster('Ada Example', ROSTER), 'Ada Example')
   assert.equal(means('JOSE HERNANDEZ'), 'José Hernández')
   assert.equal(means('josé hernández'), 'José Hernández')
   assert.equal(means('Hernández, José'), 'José Hernández')
@@ -27,44 +27,57 @@ test('a reading with exactly a student\'s words is that student, whatever the ca
   assert.equal(means('mary kate smith jones'), 'Mary-Kate Smith-Jones')
   assert.equal(means('Smith-Jones, Mary-Kate'), 'Mary-Kate Smith-Jones')
   // A roster kept family name first means the same names, and a suffix or a word of many may be put anywhere.
-  assert.equal(matchRoster('Jose Hernandez', ['Hernández, José', 'Example, Ada']).match, 'Hernández, José')
-  assert.deepEqual([matchRoster('James Smith Jr.', ['Smith, James Jr.']).match, matchRoster('Juan de la Cruz Jr.', ['de la Cruz, Juan Jr.', 'Juan de la Cruz Sr.']).match], ['Smith, James Jr.', 'de la Cruz, Juan Jr.'])
+  assert.equal(matchRoster('Jose Hernandez', ['Hernández, José', 'Example, Ada']), 'Hernández, José')
+  assert.deepEqual([matchRoster('James Smith Jr.', ['Smith, James Jr.']), matchRoster('Juan de la Cruz Jr.', ['de la Cruz, Juan Jr.', 'Juan de la Cruz Sr.'])], ['Smith, James Jr.', 'de la Cruz, Juan Jr.'])
   // Capitals of every alphabet, apostrophes of every kind, and a comma or letters in a wide form.
-  assert.deepEqual([matchRoster('ALİ YILDIRIM', ['Ali Yıldırım']).match, matchRoster('O’Connor Renee', ['Renée OʼConnor']).match, matchRoster('Ｌｉ　Ｗｅｉ', ['Li Wei']).match],
+  assert.deepEqual([matchRoster('ALİ YILDIRIM', ['Ali Yıldırım']), matchRoster('O’Connor Renee', ['Renée OʼConnor']), matchRoster('Ｌｉ　Ｗｅｉ', ['Li Wei'])],
     ['Ali Yıldırım', 'Renée OʼConnor', 'Li Wei'])
   // A capital ẞ is ß, and full stops part initials: A.L. is A. L., not Al.
-  assert.deepEqual([matchRoster('Anna Groß', ['ANNA GROẞ', 'Anna Grohs']).match, matchRoster('A.L. Green', ['A. L. Green', 'Al Green']).match, matchRoster('Al Green', ['A. L. Green', 'Al Green']).match, matchRoster('James Smith Jr', ['Smith, James Jr.']).match],
+  assert.deepEqual([matchRoster('Anna Groß', ['ANNA GROẞ', 'Anna Grohs']), matchRoster('A.L. Green', ['A. L. Green', 'Al Green']), matchRoster('Al Green', ['A. L. Green', 'Al Green']), matchRoster('James Smith Jr', ['Smith, James Jr.'])],
     ['ANNA GROẞ', 'A. L. Green', 'Al Green', 'Smith, James Jr.'])
   // An accent typed for an apostrophe, and ß written out in capitals.
-  assert.deepEqual([matchRoster('O´Connor Renee', ROSTER).match, matchRoster('ANNA WEISS', ['Anna Weiß']).match, matchRoster('Anna Weiß', ['Weiss, Anna']).match], ["Renée O'Connor", 'Anna Weiß', 'Weiss, Anna'])
+  assert.deepEqual([matchRoster('O´Connor Renee', ROSTER), matchRoster('ANNA WEISS', ['Anna Weiß']), matchRoster('Anna Weiß', ['Weiss, Anna'])], ["Renée O'Connor", 'Anna Weiß', 'Weiss, Anna'])
 })
 
-test('nothing is allowed for a misread letter, words run together or part of a name: such a reading offers nobody', () => {
-  for (const read of ['Ada Exampel', 'AdaExample', 'Josè Hernandes', 'MaryKate Smith-Jones', 'SmithJane', 'Renée', 'Li', 'Example', 'Mary-Kate', 'Quentin Zbrowski', '  ']) {
-    assert.deepEqual(matchRoster(read, [...ROSTER, 'Jane Smith']), { match: null, score: 0 }, read)
-  }
-  // Not a name without its initial, on either side, nor one with a word more.
-  assert.deepEqual([matchRoster('Smith', ['J. Smith']).match, matchRoster('J. Smith', ['Smith']).match, matchRoster('Ada B Example', ['Ada Example']).match], [null, null, null])
-  // Nor a different name made of the same letters by parting them elsewhere.
-  assert.equal(matchRoster('Bell Anna', ['Ann Abell', 'Anna Ball']).match, null)
-  // Nor a name in another script whose letters differ by a mark: the voicing mark of kana makes another letter.
-  assert.deepEqual([matchRoster('ヤマクチ カスヒテ', ['ヤマグチ カズヒデ']).match, matchRoster('ヤマグチ カズヒデ', ['ヤマグチ カズヒデ', 'ヤマクチ カスヒテ']).match, matchRoster('ﾔﾏｸﾞﾁ ｶｽﾞﾋﾃﾞ', ['ヤマグチ カズヒデ']).match],
-    [null, 'ヤマグチ カズヒデ', 'ヤマグチ カズヒデ'])
-  assert.deepEqual(matchRoster('Ada Example', []), { match: null, score: 0 })
+test('any other reading is the student fewest letters away, with letters misread, words run together or words left out', () => {
+  const closest = (reads: Record<string, string | null>, roster = ROSTER) => { for (const [read, student] of Object.entries(reads)) assert.equal(matchRoster(read, roster), student, read) }
+  closest({ 'Ada Exampel': 'Ada Example', AdaExample: 'Ada Example', 'Josè Hernandes': 'José Hernández', 'MaryKate Smith-Jones': 'Mary-Kate Smith-Jones', 'Renée': "Renée O'Connor", 'Mary-Kate': 'Mary-Kate Smith-Jones' })
+  // Whichever of the words comes first, and whichever is left out, on the paper or in the reading.
+  closest({ 'Diaz Anna': 'Ana Maria Diaz', 'Ana Dias': 'Ana Maria Diaz', 'Bo Rios Q': 'Rios, Bo' }, ['Ana Maria Diaz', 'Rios, Bo', 'Cy Teller'])
+  // Two students as close as each other are nobody, and so is a reading more than two in five of whose letters are off.
+  closest({ 'Dan Sample': null, 'Bo Rios': null, Example: null, Sample: null, 'Quentin Zbrowski': null, 'Bo Ng': null, '  ': null })
+  closest({ 'Ada Example': null }, [])
+  // The student whose words were read is offered over one whose name merely holds them.
+  closest({ 'Bao Tran': 'Bao Tran' }, ['Bao Tran Le', 'Bao Tran'])
+  // A line that is no name, of very many words, takes no time to speak of.
+  closest({ 'Ada Exampel': 'Ada Example' }, ['a '.repeat(90), 'Ada Example'])
 })
 
 test('every line of the roster is a student, and when a reading\'s words are those of two, the line as written or the order read decides, or nobody is offered', () => {
   // The very same line twice is one student.
-  assert.equal(matchRoster('Bo Xu', [...ROSTER, 'Bo Xu']).match, 'Bo Xu')
+  assert.equal(matchRoster('Bo Xu', [...ROSTER, 'Bo Xu']), 'Bo Xu')
   // Two lines with the same words that differ at all are two students: by form, by an accent, by a space at the end.
-  assert.equal(matchRoster('Jose Hernandez', [...ROSTER, 'HERNANDEZ, JOSE']).match, null)
+  assert.equal(matchRoster('Jose Hernandez', [...ROSTER, 'HERNANDEZ, JOSE']), null)
   const alike = ['Ana Pena', 'Ana Peña']
-  assert.deepEqual([matchRoster('Ana Peña', alike).match, matchRoster('Ana Pena', alike).match, matchRoster('ana pena', alike).match], ['Ana Peña', 'Ana Pena', null])
-  assert.equal(matchRoster('ANA PEÑA', ['Ana Peña', 'Ana Peña ']).match, null)
+  assert.deepEqual([matchRoster('Ana Peña', alike), matchRoster('Ana Pena', alike), matchRoster('ana pena', alike)], ['Ana Peña', 'Ana Pena', null])
+  assert.equal(matchRoster('ANA PEÑA', ['Ana Peña', 'Ana Peña ']), null)
   // ß and ss are the same words, so a reading in capitals could be either of two such students.
-  assert.deepEqual([matchRoster('ANNA WEISS', ['Anna Weiß', 'Anna Weiss']).match, matchRoster('Anna Weiß', ['Anna Weiß', 'Anna Weiss']).match], [null, 'Anna Weiß'])
+  assert.deepEqual([matchRoster('ANNA WEISS', ['Anna Weiß', 'Anna Weiss']), matchRoster('Anna Weiß', ['Anna Weiß', 'Anna Weiss'])], [null, 'Anna Weiß'])
   // The same two words in the other order: the order read decides, a comma putting the family name first, in any form of comma.
-  assert.deepEqual(['Li Wei', 'Wei Li', 'Wei, Li', 'Wei，Li', 'LI WEI'].map(read => matchRoster(read, ROSTER).match), ['Li Wei', 'Wei Li', 'Li Wei', 'Li Wei', 'Li Wei'])
+  assert.deepEqual(['Li Wei', 'Wei Li', 'Wei, Li', 'Wei，Li', 'LI WEI'].map(read => matchRoster(read, ROSTER)), ['Li Wei', 'Wei Li', 'Li Wei', 'Li Wei', 'Li Wei'])
+})
+
+test('the list of students is roster.txt, a student on each line, saved whole and only over the list its screen read', async () => {
+  const data = await sampleData()
+  assert.deepEqual((await rosterView(data)).students, [])
+  await saveRoster(data, (await rosterView(data)).state, ['Abbott, Wren', '', '  Sol\tHartwell ', 'Ana Peña'])
+  assert.equal(await readFile(join(data, 'roster.txt'), 'utf8'), 'Abbott, Wren\nSol Hartwell\nAna Peña\n')
+  const { state } = await rosterView(data)
+  // A list written by hand meanwhile is not written over, and nor is one kept when what is sent is no list of names.
+  await writeFile(join(data, 'roster.txt'), 'Mina Okafor\r\n')
+  await assert.rejects(saveRoster(data, state, ['Sol Hartwell']), /changed elsewhere/)
+  for (const wrong of ['Sol Hartwell', [7], ['a'.repeat(201)], undefined]) await assert.rejects(saveRoster(data, (await rosterView(data)).state, wrong))
+  assert.deepEqual(await loadRoster(data), ['Mina Okafor'])
 })
 
 test('the model\'s character list and its output are read as the model publishes them', () => {
@@ -160,7 +173,7 @@ test('a name that was read is a suggestion matched to the roster, never the pape
   const outcome = await readNames(data, [printing.code], reads('EXAMPLE, ADA', '', new Error('the picture is damaged')))
   assert.deepEqual(outcome, { read: 1, empty: 1, waiting: 1, unscanned: [], problems: [`${printing.code}-003: the picture is damaged`] })
   // With no roster the text as read is all there is to offer; the empty box offers nothing and is counted.
-  assert.deepEqual(await nameSuggestions(data, printing.code), { names: { 1: { text: 'EXAMPLE, ADA', match: null, score: 0 } }, waiting: 1, empty: 1, unscanned: 0 })
+  assert.deepEqual(await nameSuggestions(data, printing.code), { names: { 1: { text: 'EXAMPLE, ADA', match: null } }, waiting: 1, empty: 1, unscanned: 0 })
   // Each reading is in the history, with the scan it was read from and when it was read, which is not after its line was written.
   const history = (await readFile(join(printingFolder(data, printing.code), 'history.jsonl'), 'utf8')).trim().split('\n').map(line => JSON.parse(line) as { at: string; event: string; paper?: number; scan?: string; readAt?: string; text?: string })
   const named = history.filter(entry => entry.event === 'name-read')
@@ -172,7 +185,7 @@ test('a name that was read is a suggestion matched to the roster, never the pape
   const roster = 'Ada Example\r\nAdam Example\r\n\r\n'
   await writeFile(join(data, 'roster.txt'), roster)
   const offered = await nameSuggestions(data, printing.code)
-  assert.deepEqual(offered.names, { 1: { text: 'EXAMPLE, ADA', match: 'Ada Example', score: 1 } })
+  assert.deepEqual(offered.names, { 1: { text: 'EXAMPLE, ADA', match: 'Ada Example' } })
   assert.equal(await readFile(join(data, 'roster.txt'), 'utf8'), roster)
   // Nothing has been confirmed, so no paper has a name, on the page or in the grades.
   const graded = (await gradePrinting(data, printing.code)).papers
@@ -187,7 +200,7 @@ test('a name that was read is a suggestion matched to the roster, never the pape
   assert.deepEqual(await readNames(data, [printing.code], reads('Ada Example', 'Dana Sample')), { read: 2, empty: 0, waiting: 0, unscanned: [], problems: [] })
   const after = await loadResults(data, printing.code)
   assert.deepEqual([after.papers['1']!.name, after.papers['2']!.name, after.papers['3']!.name], ['Adam Example', '', ''])
-  assert.deepEqual((await nameSuggestions(data, printing.code)).names['2'], { text: 'Ada Example', match: 'Ada Example', score: 1 })
+  assert.deepEqual((await nameSuggestions(data, printing.code)).names['2'], { text: 'Ada Example', match: 'Ada Example' })
 })
 
 test('the name is read from the kept scan the record names: a page scanned again meanwhile is read again, and each reading is in the history as its own scan\'s', async () => {

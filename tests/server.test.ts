@@ -183,10 +183,14 @@ test('a printing\'s papers are shown with their pictures, corrected and named th
     const before = (await shown()).state
     assert.deepEqual([typeof before, before.length, (await shown()).state === before], ['string', 64, true])
     // The state is the printing's: a name added to the list changes the list given, and not the state.
-    await writeFile(join(data, 'roster.txt'), 'Lovelace, Ada\nGrace Hopper\nAlan Turing\n')
+    const [, list] = await call('api/students')
+    assert.deepEqual([list.students, (await call('api/course'))[1].students], [['Lovelace, Ada', 'Grace Hopper'], 2])
+    const [saved, longer] = await call('api/students', 'POST', { state: list.state, students: [...list.students, 'Alan Turing'] })
     const listed = await shown()
-    assert.deepEqual([listed.roster.length, listed.state === before], [3, true])
-    await writeFile(join(data, 'roster.txt'), 'Lovelace, Ada\nGrace Hopper\n')
+    assert.deepEqual([saved, listed.roster, listed.state === before], [200, ['Lovelace, Ada', 'Grace Hopper', 'Alan Turing'], true])
+    // A screen that read the list before that change changes nothing.
+    assert.deepEqual([(await call('api/students', 'POST', { state: list.state, students: [] }))[0], (await call('api/students', 'POST', { state: longer.state }))[0], (await shown()).roster.length], [409, 400, 3])
+    await call('api/students', 'POST', { state: longer.state, students: list.students })
     // A picture is of a scan: it is given only when asked for by the scan its page was last read from, so one asked for by a screen
     // read before the page was scanned again is refused, not given as if it were the earlier scan's.
     const earlier = division.scan
@@ -256,7 +260,7 @@ test('a printing\'s papers are shown with their pictures, corrected and named th
     assert.deepEqual([names.view.state, names.view.papers[0].nameRead], [(await shown()).state, 'Ada  Lovelace'])
     assert.deepEqual([names.read, names.lines, (await call(`api/printings/${other}`))[1].names.waiting], [2, ['names: 2 read, as suggestions; a paper has a name once you set it'], 1])
     view = await shown()
-    assert.deepEqual([view.names.names['1'], view.names.waiting, view.papers[0].name, view.papers[0].nameRead], [{ text: 'Ada  Lovelace', match: 'Lovelace, Ada', score: 1 }, 0, '', 'Ada  Lovelace'])
+    assert.deepEqual([view.names.names['1'], view.names.waiting, view.papers[0].name, view.papers[0].nameRead], [{ text: 'Ada  Lovelace', match: 'Lovelace, Ada' }, 0, '', 'Ada  Lovelace'])
     assert.equal((await say(code, 1, { name: 'Lovelace, Ada' }))[0], 200)
     view = await shown()
     // What was read of a paper's name box stays to be seen once the paper has a name; the suggestion is for a paper that has none.

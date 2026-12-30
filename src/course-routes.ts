@@ -4,11 +4,12 @@ import { checkKept, quizForm, write, type QuizFiles } from './form'
 import { addQuizFiles, copyQuiz, newQuiz, quizFiles, quizList, quizView, quizzesIn, removeQuiz, saveQuiz } from './library'
 import { preview } from './preview'
 import { plainly } from './quiz'
+import { loadRoster, rosterView, saveRoster } from './roster'
 
 /** The whole course as its screens show it, with the state that stands for its outline. */
 async function courseView(data: string) {
   const { course, state } = await loadCourse(data)
-  return { data, course, state, contents: await contents(data, course), quizzes: await quizList(data) }
+  return { data, course, state, contents: await contents(data, course), quizzes: await quizList(data), students: (await loadRoster(data)).length }
 }
 
 const text = (value: unknown, what: string, most: number): string => typeof value === 'string' && value.length <= most ? value : refuse(`${what} is text of at most ${most} characters`)
@@ -23,7 +24,7 @@ async function sentFiles(data: string, slug: string, sent: Record<string, unknow
 
 const MOST = 400_000_000
 
-/** What the course's and the quizzes' screens ask for; null for what is none of theirs. */
+/** What the course's, the students' and the quizzes' screens ask for; null for what is none of theirs. */
 export async function courseRoute(data: string, path: string[], request: Asked, url: URL): Promise<Answer | null> {
   const { method } = request, [first, about, which, what] = path, post = method === 'POST'
   if (first === 'files' && about === 'course' && which && method === 'GET') return courseFile(data, which, path.slice(3))
@@ -56,6 +57,13 @@ export async function courseRoute(data: string, path: string[], request: Asked, 
       return json(await inTurn(async () => { await addInto(data, what, place, content); return {} }))
     }
     return null
+  }
+  if (about === 'students' && path.length === 2) {
+    if (method === 'GET') return json(await rosterView(data))
+    if (!post) return null
+    const sent = await input(request)
+    only(sent, 'state', 'students')
+    return json(await inTurn(async () => { await saveRoster(data, sent.state, sent.students); return rosterView(data) }))
   }
   if (about === 'quizzes') {
     // Adds a quiz: a new one, a copy, or one sent as its files; to a class too when one is named.
