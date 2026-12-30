@@ -2,10 +2,13 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
-import { checkKept, formOf, write, type QuizFiles, type QuizForm } from '../src/form'
-import { preview } from '../src/preview'
-import { parseQuiz } from '../src/quiz'
 import { sampleData } from './support'
+import { preview } from '../src/course/preview'
+import type { QuizForm } from '../src/quiz/editor/form'
+import { checkKept, formOf } from '../src/quiz/editor/same-quiz'
+import { write } from '../src/quiz/editor/to-files'
+import type { QuizFiles } from '../src/quiz/files'
+import { parseQuiz } from '../src/quiz/parse'
 
 const files = (lesson: string, values: unknown = null): QuizFiles => ({
   lesson,

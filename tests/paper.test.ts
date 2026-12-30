@@ -3,18 +3,20 @@ import { link, mkdir, mkdtemp, readFile, readdir, symlink, writeFile } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { paperBlocks } from '../src/blocks'
-import { claim, place } from '../src/folder'
-import { PAGE, checkFits, pdfPages, renderPapers } from '../src/pdf'
-import {
-  composePaper,
-  createPrinting,
-  listQuizSlugs,
-  loadPrinting,
-  loadQuiz,
-} from '../src/printing'
-import { drawValues, materialize, parseQuiz, type QuizSource } from '../src/quiz'
 import { printingFolder, sampleData } from './support'
+import { checkFits } from '../src/paper/answer-fits'
+import { PAGE } from '../src/paper/measurements'
+import { pdfPages } from '../src/paper/page-breaks'
+import { renderPapers } from '../src/paper/render'
+import { composePaper } from '../src/printing/compose'
+import { createPrinting } from '../src/printing/create'
+import { loadPrinting } from '../src/printing/record'
+import { paperBlocks } from '../src/quiz/blocks'
+import { listQuizSlugs, loadQuiz } from '../src/quiz/files'
+import { parseQuiz } from '../src/quiz/parse'
+import type { QuizSource } from '../src/quiz/quiz'
+import { drawValues, materialize } from '../src/quiz/values'
+import { claim, place } from '../src/storage/data-folder'
 
 const whole = [{ quiz: 'sample-quiz' }]
 

@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { zipSync } from 'fflate'
-import { createPrinting } from '../src/printing'
-import { serve } from '../src/server'
 import { sampleData } from './support'
+import { createPrinting } from '../src/printing/create'
+import { serve } from '../src/web/server'
 
 async function started() {
   const data = await sampleData()

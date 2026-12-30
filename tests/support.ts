@@ -1,7 +1,7 @@
 import { cp, mkdtemp } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { scanPages, type ScanPage } from '../src/scan'
+import { type ScanPage, scanPages } from '../src/scan/open-scan'
 
 /** A fresh data folder holding the made-up sample quiz. */
 export async function sampleData(): Promise<string> {

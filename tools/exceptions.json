@@ -12,18 +12,7 @@
       "count": 1
     }
   },
-  "src/blocks.ts": {
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 2
-    },
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
-  "src/cli.ts": {
+  "src/commands/read.ts": {
     "@typescript-eslint/no-shadow": {
       "count": 1
     },
@@ -31,18 +20,28 @@
       "count": 1
     }
   },
-  "src/commands.ts": {
+  "src/commands/regrade.ts": {
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "src/course/files.ts": {
+    "@typescript-eslint/no-shadow": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "src/course/outline.ts": {
     "@typescript-eslint/no-shadow": {
       "count": 1
     },
     "max-lines-per-function": {
       "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
     }
   },
-  "src/course-routes.ts": {
+  "src/course/preview.ts": {
     "max-lines-per-function": {
       "count": 1
     },
@@ -50,138 +49,55 @@
       "count": 1
     }
   },
-  "src/course.ts": {
-    "@typescript-eslint/no-shadow": {
-      "count": 2
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "src/digits.ts": {
+  "src/course/quizzes-in-zip.ts": {
     "max-lines-per-function": {
       "count": 1
     }
   },
-  "src/form.ts": {
-    "@typescript-eslint/no-shadow": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 3
-    },
-    "no-nested-ternary": {
-      "count": 4
-    }
-  },
-  "src/github.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "src/library.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/names.ts": {
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/pdf.ts": {
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 3
-    },
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
-  "src/preview.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "src/printing.ts": {
-    "@typescript-eslint/no-shadow": {
-      "count": 2
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 3
-    },
-    "no-nested-ternary": {
-      "count": 2
-    }
-  },
-  "src/quiz.ts": {
-    "max-lines": {
-      "count": 1
-    },
+  "src/grades/grade-paper.ts": {
     "max-lines-per-function": {
       "count": 2
-    },
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "src/read.ts": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 4
-    }
-  },
-  "src/results.ts": {
-    "@typescript-eslint/no-shadow": {
-      "count": 3
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 3
     },
     "no-nested-ternary": {
       "count": 7
     }
   },
-  "src/scan.ts": {
-    "@typescript-eslint/no-shadow": {
-      "count": 1
-    },
+  "src/names/name-boxes.ts": {
     "max-lines-per-function": {
       "count": 1
     }
   },
-  "src/server.ts": {
-    "max-lines": {
+  "src/names/read-names.ts": {
+    "max-lines-per-function": {
       "count": 1
-    },
+    }
+  },
+  "src/paper/answer-fits.ts": {
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "src/paper/drawing.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/paper/fonts.ts": {
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "src/paper/render.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/paper/steps.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/printing/change-grading.ts": {
     "max-lines-per-function": {
       "count": 2
     },
@@ -189,17 +105,151 @@
       "count": 1
     }
   },
-  "src/start.ts": {
+  "src/printing/create.ts": {
     "max-lines-per-function": {
       "count": 1
     }
   },
-  "src/update.ts": {
+  "src/program.ts": {
+    "@typescript-eslint/no-shadow": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/quiz/blocks.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "src/quiz/current-grading.ts": {
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "src/quiz/editor/from-files.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 2
+    }
+  },
+  "src/quiz/editor/problems.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/quiz/editor/to-files.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 2
+    }
+  },
+  "src/quiz/exam-choices.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "src/quiz/grading-change.ts": {
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/scan/cells.ts": {
+    "@typescript-eslint/no-unused-vars": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 2
+    }
+  },
+  "src/scan/digit-image.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/scan/digits.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/scan/find-page.ts": {
+    "@typescript-eslint/no-shadow": {
+      "count": 1
+    },
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/scan/ink.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/scan/read-scan.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/shared/errors.ts": {
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "src/storage/data-folder.ts": {
+    "@typescript-eslint/no-shadow": {
+      "count": 1
+    }
+  },
+  "src/update/github.ts": {
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "src/update/starter.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/update/updater.ts": {
     "@typescript-eslint/no-shadow": {
       "count": 1
     },
     "max-lines-per-function": {
       "count": 2
+    }
+  },
+  "src/web/course-routes.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    },
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "src/web/http.ts": {
+    "no-nested-ternary": {
+      "count": 1
+    }
+  },
+  "src/web/routes.ts": {
+    "max-lines-per-function": {
+      "count": 1
+    }
+  },
+  "src/web/server.ts": {
+    "max-lines-per-function": {
+      "count": 1
     }
   },
   "tests/course.test.ts": {

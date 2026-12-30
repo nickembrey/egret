@@ -6,24 +6,17 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { createCanvas, loadImage } from '@napi-rs/canvas'
 import PDFDocument from 'pdfkit'
-import { composePaper, createPrinting, loadPrinting } from '../src/printing'
-import {
-  MATCH,
-  NAME_CROP,
-  SURE,
-  changeResults,
-  cropName,
-  gradePrinting,
-  gradesCsv,
-  loadResults,
-  mayBeRight,
-  paperRecord,
-  readScan,
-  updatePaper,
-  validCorrection,
-} from '../src/results'
-import { pngOf } from '../src/scan'
 import { pagesOf, printingFolder, sampleData } from './support'
+import { updatePaper, validCorrection } from '../src/grades/corrections'
+import { gradePrinting, mayBeRight } from '../src/grades/grade-paper'
+import { gradesCsv } from '../src/grades/grades-file'
+import { changeResults, cropName, loadResults, NAME_CROP, paperRecord } from '../src/grades/results'
+import { composePaper } from '../src/printing/compose'
+import { createPrinting } from '../src/printing/create'
+import { loadPrinting } from '../src/printing/record'
+import { MATCH, SURE } from '../src/scan/digits'
+import { pngOf } from '../src/scan/open-scan'
+import { readScan } from '../src/scan/read-scan'
 
 // Grading is tested on Egret's own printed papers, which are unmarked, and on readings written into
 // the results by hand. No handwriting is drawn by program.

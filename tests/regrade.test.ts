@@ -2,18 +2,18 @@ import assert from 'node:assert/strict'
 import { appendFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
-import { gradingRequest, regradeSaid } from '../src/commands'
-import { claim } from '../src/folder'
-import {
-  addHistory,
-  composePaper,
-  createPrinting,
-  gradingOf,
-  loadPrinting,
-  regradePrinting,
-} from '../src/printing'
-import { changeResults, gradePrinting, paperRecord, readScan } from '../src/results'
 import { printingFolder, sampleData } from './support'
+import { gradingRequest, regradeSaid } from '../src/commands/regrade'
+import { gradePrinting } from '../src/grades/grade-paper'
+import { changeResults, paperRecord } from '../src/grades/results'
+import { regradePrinting } from '../src/printing/change-grading'
+import { composePaper } from '../src/printing/compose'
+import { createPrinting } from '../src/printing/create'
+import { addHistory } from '../src/printing/history'
+import { loadPrinting } from '../src/printing/record'
+import { gradingOf } from '../src/quiz/current-grading'
+import { readScan } from '../src/scan/read-scan'
+import { claim } from '../src/storage/data-folder'
 
 // As in the grading tests, papers are Egret's own unmarked prints, and a reading is written into
 // the results by hand.

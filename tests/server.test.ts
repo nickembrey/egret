@@ -5,11 +5,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { zipSync } from 'fflate'
-import { readFiles } from '../src/commands'
-import { changeResults, paperRecord } from '../src/results'
-import { hostsOn, serve } from '../src/server'
-import { pngOf } from '../src/scan'
 import { pagesOf, printingFolder, sampleData } from './support'
+import { readFiles } from '../src/commands/read'
+import { changeResults, paperRecord } from '../src/grades/results'
+import { pngOf } from '../src/scan/open-scan'
+import { hostsOn, serve } from '../src/web/server'
 
 // The page's server is tested over this computer's own loopback address, which is the only one it
 // listens on. Papers are Egret's own unmarked prints. The page itself is looked at in a browser,

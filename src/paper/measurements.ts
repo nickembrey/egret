@@ -1,0 +1,57 @@
+/** Where everything on a page is, in PDF points. */
+
+/** US Letter in PDF points. Everything a scan is read by is placed from these. */
+export const PAGE = { width: 612, height: 792 } as const
+
+/** Four solid squares, one per corner, that a scan is straightened by. */
+export const MARK_SIZE = 12
+
+export const MARKS: ReadonlyArray<readonly [number, number]> = [
+  [27, 27],
+  [573, 27],
+  [27, 753],
+  [573, 753],
+]
+
+/** The page's code, top right: which printing, which paper, which page. */
+export const QR = { x: 499, y: 27, size: 60, quietModules: 3 } as const
+
+export const NAME_BOX: Rect = [92, 56, 250, 34]
+
+/** Where a page's text lies, in points: between LEFT and RIGHT, down to BOTTOM. */
+export const LEFT = 54
+
+export const RIGHT = 558
+
+export const BOTTOM = 730
+
+export const WIDTH = RIGHT - LEFT
+
+export const TOP = 100
+
+export const BODY = 10.5
+
+export const CODE = 9
+
+export const CODE_LINE = 11.6
+
+export const CELL = [24, 34] as const
+
+export const CELL_GAP = 4
+
+export type Rect = [x: number, y: number, width: number, height: number]
+
+/** Where on a paper something is written by hand. `option` numbers a tick box, or a number's cell
+ * from the left. */
+export interface Box {
+  page: number
+  key: string
+  kind: 'name' | 'numeric' | 'choice'
+  rect: Rect
+  option?: number
+}
+
+export interface PaperLayout {
+  pages: number
+  boxes: Box[]
+}

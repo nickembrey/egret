@@ -1,0 +1,87 @@
+/** The course's quizzes: writing them, copying them and taking them away. What is done to a quiz
+ * here changes no papers made of it, which are graded by the copy kept with them. */
+import { unlink } from 'node:fs/promises'
+import { type QuizFiles, quizFiles, stateOf } from '../quiz/files'
+import { refuse } from '../shared/errors'
+import { claim, place, put } from '../storage/data-folder'
+import { QUIZ_FILES, quizPath } from '../storage/paths'
+import { setAside } from '../storage/removed'
+import { forgetQuiz } from './outline'
+import { quizList } from './quiz-list'
+
+async function writeQuiz(
+  data: string,
+  slug: string,
+  files: QuizFiles,
+  before?: QuizFiles,
+): Promise<void> {
+  for (const key of ['lesson', 'values', 'meta'] as const) {
+    const content = files[key]
+    if (content === before?.[key]) continue
+    if (content !== null) await put(data, content, ...quizPath(slug, QUIZ_FILES[key]))
+    else if (before) await unlink(await place(data, ...quizPath(slug, QUIZ_FILES[key])))
+  }
+}
+
+/** Saves a quiz as edited, if it is still in the state the editor read. It need not be finished:
+ * whether papers can be made of it is said when it is listed, shown or printed. */
+export async function saveQuiz(
+  data: string,
+  slug: string,
+  state: unknown,
+  files: QuizFiles,
+): Promise<void> {
+  const before = await quizFiles(data, slug)
+  if (state !== stateOf(before)) {
+    refuse('this quiz has changed since the editor was opened; nothing was saved', 409)
+  }
+  await writeQuiz(data, slug, files, before)
+}
+
+/** A folder's name for a quiz of this title: the title in small letters, digits and dashes. */
+const slugFor = (title: string) =>
+  title
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .slice(0, 60)
+    .replace(/^-+|-+$/g, '') || 'quiz'
+
+/** Adds a quiz in a folder of its own, never over one that is there, and says the folder's name. */
+export async function addQuizFiles(
+  data: string,
+  wanted: string,
+  files: QuizFiles,
+): Promise<string> {
+  const stem = slugFor(wanted)
+  let slug = stem
+  for (let count = 2; !(await claim(data, ...quizPath(slug))); count++) slug = `${stem}-${count}`
+  await writeQuiz(data, slug, files)
+  return slug
+}
+
+const titled = (title: string, meta: string | null = null) => {
+  let was: unknown = {}
+  try {
+    was = JSON.parse(meta ?? '{}')
+  } catch {
+    /* A copy's title stands in place of what cannot be read. */
+  }
+  return `${JSON.stringify({ ...(typeof was === 'object' && was ? was : {}), title }, null, 2)}\n`
+}
+
+export const newQuiz = (data: string, title: string) =>
+  addQuizFiles(data, title, { lesson: '', values: null, meta: titled(title) })
+
+export async function copyQuiz(data: string, slug: string): Promise<string> {
+  const files = await quizFiles(data, slug)
+  const listed = (await quizList(data)).find(one => one.slug === slug)!
+  const title = `${listed.title} (copy)`
+  return addQuizFiles(data, title, { ...files, meta: titled(title, files.meta) })
+}
+
+export async function removeQuiz(data: string, slug: string): Promise<void> {
+  await quizFiles(data, slug)
+  await setAside(data, slug, [quizPath(slug)], () => forgetQuiz(data, slug))
+}

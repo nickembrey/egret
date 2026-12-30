@@ -18,3 +18,15 @@ export const messageOf = (error: unknown): string =>
 /** Whether an error says that a file or folder is not there. */
 export const isNotThere = (error: unknown): boolean =>
   (error as NodeJS.ErrnoException).code === 'ENOENT'
+
+/** What Praxis's own checks say is wrong with a quiz's values, a line each, in place of the list
+ * they throw. */
+export function plainly(error: unknown): Error {
+  const issues = (error as { issues?: Array<{ path?: Array<string | number>; message: string }> })
+    .issues
+  return Array.isArray(issues)
+    ? new Error(issues.map(issue => issue.message).join('; '))
+    : error instanceof Error
+      ? error
+      : new Error(String(error))
+}

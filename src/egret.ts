@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url'
-import { start } from './start'
+import { start } from './update/starter'
 
 start(fileURLToPath(new URL('..', import.meta.url)).replace(/\/$/, ''), process.argv.slice(2)).then(
   code => {

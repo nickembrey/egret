@@ -1,9 +1,9 @@
 import type { Mark, Node } from 'prosemirror-model'
 import remarkStringify from 'remark-stringify'
-import type { QuizForm } from '../../src/form'
 import { markdown, saysItsAddress, type MarkdownNode as Piece } from '../../src/quiz/markdown'
 import { PLACEHOLDER } from '../../src/quiz/notation'
 import { isQuestion, QUESTIONS, schema } from './schema'
+import type { QuizForm } from '../../src/quiz/editor/form'
 
 export type Value = QuizForm['values'][number]
 type Question = QuizForm['questions'][number]
@@ -198,7 +198,7 @@ export function paperOf(form: QuizForm, sources: Sources): Node {
 }
 
 /** Words as they stand in a question or a listing: a value is named in brackets. */
-export const saying = (node: Node): string =>
+const saying = (node: Node): string =>
   node.textBetween(0, node.content.size, '\n', leaf => `[[${leaf.attrs.name}]]`)
 
 /** Words with their bold and italic as Markdown has them, one inside the other. Spaces at the ends

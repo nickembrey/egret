@@ -3,9 +3,10 @@
 import { Buffer } from 'buffer'
 import { fs } from 'memfs'
 import { GlobalWorkerOptions } from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { answered, route, tooLarge } from '../src/server'
 import { HERE, OURS, type Looking, type Question, type Reply } from './asked'
 import { PACKAGES } from './stand-ins'
+import { answered, tooLarge } from '../src/web/http'
+import { route } from '../src/web/routes'
 
 declare const FONTS: string[]
 const DATA = '/example'

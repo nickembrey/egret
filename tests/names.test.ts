@@ -4,29 +4,22 @@ import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import test from 'node:test'
 import { createCanvas, GlobalFonts } from '@napi-rs/canvas'
-import type { Gray } from '../src/image'
-import { readFiles } from '../src/commands'
-import {
-  characters,
-  nameReader,
-  namesReport,
-  nameSuggestions,
-  readNames,
-  spell,
-  writingOf,
-} from '../src/names'
-import { createPrinting } from '../src/printing'
-import {
-  NAME_CROP,
-  gradePrinting,
-  gradesCsv,
-  loadResults,
-  readScan,
-  updatePaper,
-} from '../src/results'
-import { loadRoster, matchRoster, rosterView, saveRoster } from '../src/roster'
-import { pngOf } from '../src/scan'
 import { pagesOf, printingFolder, sampleData } from './support'
+import { readFiles } from '../src/commands/read'
+import { updatePaper } from '../src/grades/corrections'
+import { gradePrinting } from '../src/grades/grade-paper'
+import { gradesCsv } from '../src/grades/grades-file'
+import { loadResults, NAME_CROP } from '../src/grades/results'
+import { matchRoster } from '../src/names/match-name'
+import { namesReport, readNames } from '../src/names/read-names'
+import { characters, nameReader, spell } from '../src/names/reader'
+import { loadRoster, rosterView, saveRoster } from '../src/names/roster'
+import { nameSuggestions } from '../src/names/suggestions'
+import { writingOf } from '../src/names/writing'
+import { createPrinting } from '../src/printing/create'
+import { pngOf } from '../src/scan/open-scan'
+import type { Gray } from '../src/scan/pixels'
+import { readScan } from '../src/scan/read-scan'
 
 // Made-up names, some of them easy to take for one another.
 const ROSTER = [

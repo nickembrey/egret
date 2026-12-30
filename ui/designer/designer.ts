@@ -23,8 +23,6 @@ import {
   type NodeView,
   type ViewMutationRecord,
 } from 'prosemirror-view'
-import type { QuizForm } from '../../src/form'
-import type { Preview } from '../../src/preview'
 import { CELLS, PLAIN_NUMBER, VALUE_NAME } from '../../src/quiz/notation'
 import {
   addQuestion,
@@ -45,6 +43,8 @@ import {
 } from './commands'
 import { formOfPaper, paperOf, printed, series, type Sources, type Value } from './convert'
 import { isQuestion, schema } from './schema'
+import type { Preview } from '../../src/course/preview'
+import type { QuizForm } from '../../src/quiz/editor/form'
 
 type Make = (
   tag: string,

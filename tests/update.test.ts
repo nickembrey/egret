@@ -6,12 +6,12 @@ import { dirname, join } from 'node:path'
 import test, { type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { zipSync } from 'fflate'
-import { readable } from '../src/folder'
-import { copyNamed } from '../src/github'
-import { serve } from '../src/server'
-import { updater } from '../src/update'
-import { chosen, FIRST } from '../src/versions'
 import { sampleData } from './support'
+import { readable } from '../src/storage/data-folder'
+import { copyNamed } from '../src/update/github'
+import { updater } from '../src/update/updater'
+import { chosen, FIRST } from '../src/update/versions'
+import { serve } from '../src/web/server'
 
 // Updating is tested against a stand-in for GitHub that answers in place of `fetch`, with small
 // programs that keep to what an update asks of a version: the package's name, its build, and what

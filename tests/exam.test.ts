@@ -2,20 +2,20 @@ import assert from 'node:assert/strict'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
-import { examParts } from '../src/blocks'
-import { examRequest, headingLines } from '../src/commands'
-import { renderPapers } from '../src/pdf'
-import {
-  composePaper,
-  createPrinting,
-  existingPrintings,
-  loadPrinting,
-  loadQuiz,
-  type PrintingPart,
-} from '../src/printing'
-import { drawValues, materialize, parseQuiz } from '../src/quiz'
-import { gradePrinting, gradesCsv, readScan } from '../src/results'
 import { printingFolder, sampleData } from './support'
+import { examRequest } from '../src/commands/exam'
+import { headingLines } from '../src/commands/headings'
+import { gradePrinting } from '../src/grades/grade-paper'
+import { gradesCsv } from '../src/grades/grades-file'
+import { renderPapers } from '../src/paper/render'
+import { composePaper } from '../src/printing/compose'
+import { createPrinting } from '../src/printing/create'
+import { existingPrintings, loadPrinting, type PrintingPart } from '../src/printing/record'
+import { examParts } from '../src/quiz/exam-choices'
+import { loadQuiz } from '../src/quiz/files'
+import { parseQuiz } from '../src/quiz/parse'
+import { drawValues, materialize } from '../src/quiz/values'
+import { readScan } from '../src/scan/read-scan'
 
 const numeric = (id: string, prompt = 'How many?') =>
   `:::numeric{id="${id}" prompt="${prompt}" answer="1"}\n:::`

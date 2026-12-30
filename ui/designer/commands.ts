@@ -22,7 +22,7 @@ const names = (state: EditorState) => new Set(valuesOf(state).map(value => value
 
 /** The blocks of the paper that the selection stands in, from the start of the first to the end of
  * the last. */
-export function span({ selection: { $from, $to } }: EditorState): { from: number; to: number } {
+function span({ selection: { $from, $to } }: EditorState): { from: number; to: number } {
   return { from: $from.depth ? $from.before(1) : $from.pos, to: $to.depth ? $to.after(1) : $to.pos }
 }
 /** The question the selection stands in, with its place. */

@@ -1,0 +1,12 @@
+{
+  "entry": [
+    "src/egret.ts",
+    "src/program.ts",
+    "ui/designer/designer.ts",
+    "example/*.ts",
+    "tests/*.test.ts",
+    "*.mjs"
+  ],
+  "project": ["src/**/*.ts", "ui/**/*.ts", "example/**/*.ts", "tests/**/*.ts"],
+  "ignore": ["src/praxis/**"]
+}

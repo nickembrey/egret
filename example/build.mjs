@@ -24,7 +24,7 @@ const common = {
 
 // Egret itself, with a browser's parts in place of Node's.
 const FONTS = [
-  ...(await readFile(join(egret, 'src/pdf.ts'), 'utf8')).matchAll(/'(DejaVu[\w-]+\.ttf)'/g),
+  ...(await readFile(join(egret, 'src/paper/fonts.ts'), 'utf8')).matchAll(/'(DejaVu[\w-]+\.ttf)'/g),
 ].map(found => found[1])
 const standIns = join(example, 'stand-ins.ts')
 const browser = { ...common, outdir: site, platform: 'browser', target: 'es2022', minify: true }

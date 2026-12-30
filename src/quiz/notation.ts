@@ -10,3 +10,7 @@ export const PLAIN_NUMBER = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/
 
 /** A number is written one character to a cell, in a row of this many cells whatever the answer. */
 export const CELLS = 6
+
+/** The names in a formula, of values and of functions. What stands in quotation marks is words. */
+export const namesIn = (formula: string): string[] =>
+  formula.replace(/"(?:[^"\\]|\\.)*"/g, ' ').match(/[A-Za-z][A-Za-z0-9_]*/g) ?? []

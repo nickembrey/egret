@@ -3,7 +3,8 @@ import { mkdir, mkdtemp, readFile, readdir, symlink, writeFile } from 'node:fs/p
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
-import { free, named, put, setAside } from '../src/folder'
+import { free, named, put } from '../src/storage/data-folder'
+import { setAside } from '../src/storage/removed'
 
 test('a name made from text can stand in any folder, and never takes the place of one that is there', async () => {
   assert.deepEqual(
