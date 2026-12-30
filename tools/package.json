@@ -1,0 +1,13 @@
+{
+  "name": "egret-tools",
+  "private": true,
+  "type": "module",
+  "description": "What is needed to change Egret and not to use it. An installed Egret has none of these packages.",
+  "scripts": {
+    "record": "node record/record.mjs",
+    "walk": "node walk/walk.mjs"
+  },
+  "dependencies": {
+    "playwright": "^1.57.0"
+  }
+}
