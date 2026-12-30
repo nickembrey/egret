@@ -140,41 +140,5 @@
     "max-lines-per-function": {
       "count": 1
     }
-  },
-  "ui/designer/commands.ts": {
-    "@typescript-eslint/no-shadow": {
-      "count": 5
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    },
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
-  "ui/designer/convert.ts": {
-    "@typescript-eslint/no-shadow": {
-      "count": 1
-    },
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 5
-    }
-  },
-  "ui/designer/designer.ts": {
-    "max-lines": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 4
-    },
-    "no-nested-ternary": {
-      "count": 6
-    }
   }
 }

@@ -105,7 +105,7 @@ class QuizEditor {
         this.#draft.written = { form }
         this.#changed()
       })
-      this.#settings.replaceChildren(this.#designer.panel)
+      this.#settings.replaceChildren(this.#designer.settings)
       this.#writing.replaceChildren(
         this.#designer.tools,
         this.#designer.paper,

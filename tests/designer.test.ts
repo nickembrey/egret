@@ -4,9 +4,14 @@ import { join } from 'node:path'
 import test from 'node:test'
 import type { Node } from 'prosemirror-model'
 import { EditorState, TextSelection, type Command } from 'prosemirror-state'
-import { addQuestion, fitted, insert, keys, lineAbove, move, whole } from '../ui/designer/commands'
-import { formOfPaper, paperOf, series, type Sources } from '../ui/designer/convert'
+import { addLineAbove, addQuestion, insert, move } from '../ui/designer/blocks'
+import { formFromPaper } from '../ui/designer/form-from-paper'
+import { keepWhole } from '../ui/designer/keep-whole'
+import { keys } from '../ui/designer/keys'
+import { paperFromForm, type Sources } from '../ui/designer/paper-from-form'
+import { fitPasted } from '../ui/designer/pasting'
 import { schema } from '../ui/designer/schema'
+import { numbersInWords } from '../ui/designer/values'
 import { sampleData } from './support'
 import { previewPaper } from '../src/course/preview'
 import { type Block, paperBlocks } from '../src/quiz/blocks'
@@ -71,8 +76,8 @@ function prints(form: QuizForm): unknown {
  * been changed. */
 const through = (form: QuizForm, anew = false): QuizForm => {
   const sources: Sources = new WeakMap()
-  const doc = paperOf(form, sources)
-  return formOfPaper(doc, anew ? new WeakMap() : sources)
+  const doc = paperFromForm(form, sources)
+  return formFromPaper(doc, anew ? new WeakMap() : sources)
 }
 
 test('a quiz opened on the paper and saved is the quiz it was, and prints the same when all of it is written anew', async () => {
@@ -126,7 +131,7 @@ test('a quiz opened on the paper and saved is the quiz it was, and prints the sa
   shown.questions[0]!.above.push({ kind: 'code', text: 'int a[[[n]]];\n\tb();', lang: 'cpp' })
   assert.deepEqual(prints(through(shown, true)), prints(shown))
   let places = 0
-  paperOf(shown, new WeakMap()).descendants(node => {
+  paperFromForm(shown, new WeakMap()).descendants(node => {
     if (node.type.name === 'value') places++
   })
   assert.equal(places, 7)
@@ -147,13 +152,13 @@ test('what Egret cannot print is kept as it was written, and a paper of anything
     '~~gone~~',
     '[https://a.b](https://c.d)',
   ]) {
-    const doc = paperOf(quiz(text), new WeakMap())
+    const doc = paperFromForm(quiz(text), new WeakMap())
     assert.deepEqual(
       [doc.firstChild!.type.name, doc.firstChild!.textContent],
       ['refused', text],
       text,
     )
-    assert.deepEqual(formOfPaper(doc, new WeakMap()), quiz(text), text)
+    assert.deepEqual(formFromPaper(doc, new WeakMap()), quiz(text), text)
   }
   // Words of every kind, in every style and every place they can stand in: the paper prints them as
   // they were written.
@@ -312,8 +317,8 @@ test('what Egret cannot print is kept as it was written, and a paper of anything
       node => node.type.name === 'rule' || node.type.name === 'table' || node.textContent.trim(),
     )
     if (!list.length) continue
-    const question = paperOf(quiz(''), new WeakMap()).firstChild!
-    const form = formOfPaper(
+    const question = paperFromForm(quiz(''), new WeakMap()).firstChild!
+    const form = formFromPaper(
       schema.node('doc', { title: 'T', values: [] }, [...list, question]),
       new WeakMap(),
     )
@@ -349,8 +354,8 @@ test('what Egret cannot print is kept as it was written, and a paper of anything
 })
 
 test('writing on the paper keeps it whole: every question has its own id and one right choice, and there is always a line to go on', async () => {
-  const doc = paperOf({ title: 'T', questions: [], end: [], values: n }, new WeakMap())
-  let state = EditorState.create({ doc, plugins: [...keys, whole] })
+  const doc = paperFromForm({ title: 'T', questions: [], end: [], values: n }, new WeakMap())
+  let state = EditorState.create({ doc, plugins: [...keys, keepWhole] })
   const run = (command: Command) => {
     const held = command(state, tr => {
       state = state.apply(tr)
@@ -414,7 +419,7 @@ test('writing on the paper keeps it whole: every question has its own id and one
   ])
   run(addQuestion('numeric'))
   type('How many?')
-  run(lineAbove)
+  run(addLineAbove)
   type('Before it.')
   assert.deepEqual(shape().slice(2), [
     'paragraph(After.)',
@@ -432,7 +437,7 @@ test('writing on the paper keeps it whole: every question has its own id and one
     [...new Set(shape().flatMap(said => said.match(/:(q\d+)/)?.[1] ?? []))].length,
     3,
   )
-  assert.equal(formOfPaper(state.doc, new WeakMap()).questions.length, 3)
+  assert.equal(formFromPaper(state.doc, new WeakMap()).questions.length, 3)
   // The start of a question's words runs into nothing above it, and one with nothing in it goes.
   run(addQuestion('true_false'))
   const before = shape().length
@@ -453,7 +458,7 @@ test('writing on the paper keeps it whole: every question has its own id and one
     ),
   )
   const into = (at: number) =>
-    fitted(
+    fitPasted(
       pasted.slice(1, pasted.content.size - 1),
       state.apply(state.tr.setSelection(TextSelection.create(state.doc, at))),
     ).content.toJSON() as Array<{ type: string; content?: Array<{ type: string; text?: string }> }>
@@ -526,7 +531,7 @@ test('what a changing number can be is said in numbers', () => {
       ['5', '2', '1'],
       ['', '2', '1'],
       ['1', '2', '0'],
-    ].map(([min, max, step]) => series(min!, max!, step!)),
+    ].map(([min, max, step]) => numbersInWords({ min: min!, max: max!, step: step! })),
     [
       'Each paper gets one of 9, 10, 11 … 15.',
       'Each paper gets one of 2, 3, 4.',
