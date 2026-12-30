@@ -567,7 +567,7 @@ test('a paper scanned without the page that has its name box is said, with the p
   )
   // A name asked for and not to be read fails the command.
   assert.deepEqual(
-    [said.out.at(-1), said.problems],
+    [said.lines.at(-1), said.problems],
     [`names: ${wanted[0]}`, ['1 name was not read; --no-names reads scans without them']],
   )
   // Once it is named by hand, or its first page is scanned, it is no longer said.
@@ -674,7 +674,7 @@ test('the read command reads the names of the printings it has just scanned, say
     },
   })
   assert.deepEqual(said, {
-    out: [...lines, 'names: 1 read, as suggestions; a paper has a name once you set it'],
+    lines: [...lines, 'names: 1 read, as suggestions; a paper has a name once you set it'],
     problems: [],
   })
   assert.equal((await loadResults(data, printing.code)).papers['1']!.nameGuess!.text, 'Ada Example')
@@ -684,12 +684,12 @@ test('the read command reads the names of the printings it has just scanned, say
     names: false,
     load: () => Promise.reject(new Error('the reader was asked for')),
   })
-  assert.deepEqual(without, { out: lines, problems: [] })
+  assert.deepEqual(without, { lines, problems: [] })
   // When the reader does not load the scans are still recorded and said, with the reason for the
   // names.
   const none = await readFiles(data, [file, join(data, 'gone.pdf')], { names: true, load: broken })
-  assert.deepEqual(none.out.slice(0, 2), lines)
-  assert.equal(none.out[3], 'names: NOT READ (1): the name reader did not load: bad wasm')
+  assert.deepEqual(none.lines.slice(0, 2), lines)
+  assert.equal(none.lines[3], 'names: NOT READ (1): the name reader did not load: bad wasm')
   assert.deepEqual(none.problems, [
     '1 name was not read; --no-names reads scans without them',
     '1 page or file was not read',
@@ -698,7 +698,7 @@ test('the read command reads the names of the printings it has just scanned, say
   // not read.
   const nameless = await readFiles(data, [file], { names: true, load: broken })
   assert.deepEqual(
-    [nameless.out.length, nameless.problems],
+    [nameless.lines.length, nameless.problems],
     [3, ['1 name was not read; --no-names reads scans without them']],
   )
   const unreadable = await readFiles(data, [file], {
@@ -706,7 +706,7 @@ test('the read command reads the names of the printings it has just scanned, say
     load: () => Promise.resolve(() => Promise.reject(new Error('the picture is damaged'))),
   })
   assert.deepEqual(
-    [unreadable.out[2], unreadable.problems],
+    [unreadable.lines[2], unreadable.problems],
     [
       `names: NOT READ: ${printing.code}-001: the picture is damaged`,
       ['1 name was not read; --no-names reads scans without them'],
@@ -723,7 +723,7 @@ test('the read command reads the names of the printings it has just scanned, say
       return () => Promise.resolve('Ada Example')
     },
   })
-  assert.deepEqual(failed.out, lines)
+  assert.deepEqual(failed.lines, lines)
   assert.match(failed.problems.join('\n'), /^the names were not read: .*unreadable results file$/)
   assert.equal(asked.length, 1)
 })

@@ -9,7 +9,7 @@ import { zipSync } from 'fflate'
 import { sampleData } from './support'
 import { refuseNewerFolder } from '../src/storage/data-folder'
 import { parseCopyName } from '../src/update/github'
-import { updater } from '../src/update/updater'
+import { createUpdater } from '../src/update/updater'
 import { readChosenVersion, FIRST } from '../src/update/versions'
 import { serve } from '../src/web/server'
 
@@ -142,7 +142,7 @@ test('a branch is fetched, built and checked beside the running version, and the
   const data = await sampleData()
   const before = await whole(data)
   const asked = github(context, { 'a/b': { commit: sha('a'), files: files(PROGRAM('next')) } })
-  const updates = updater(data, { first, running: FIRST, trouble: '' })
+  const updates = createUpdater({ data, first, running: FIRST })
   // No copy is taken for granted, and nothing is asked of GitHub before the instructor asks.
   await assert.rejects(updates.branches(), /which copy on GitHub/)
   assert.equal(await updates.useCopy(`https://github.com/${COPY}`), COPY)
@@ -216,7 +216,7 @@ test('a version that cannot be had, built or started leaves nothing behind and s
     },
   }
   github(context, branches)
-  const updates = updater(data, { first, running: FIRST, trouble: '' })
+  const updates = createUpdater({ data, first, running: FIRST })
   await updates.useCopy(COPY)
   const fails = async (branch: keyof typeof branches, why: RegExp) => {
     await assert.rejects(updates.prepare(COPY, branch, branches[branch].commit), why, branch)
@@ -244,7 +244,7 @@ test('a version that cannot be had, built or started leaves nothing behind and s
   await assert.rejects(updates.usable(sha('a')), /not on this computer/)
   // An Egret kept inside the data folder is not updated, since that would write there.
   await assert.rejects(
-    updater(dirname(first), { first, running: FIRST, trouble: '' }).prepare(COPY, 'main', sha('a')),
+    createUpdater({ data: dirname(first), first, running: FIRST }).prepare(COPY, 'main', sha('a')),
     /inside the data folder/,
   )
 })
@@ -256,7 +256,7 @@ test('one version is fetched at a time, and those no longer in use are cleared',
     one: { commit: sha('a'), files: files(PROGRAM('one')) },
     two: { commit: sha('b'), files: files(PROGRAM('two')) },
   })
-  const updates = updater(data, { first, running: FIRST, trouble: '' })
+  const updates = createUpdater({ data, first, running: FIRST })
   await updates.useCopy(COPY)
   const making = updates.prepare(COPY, 'one', sha('a'))
   await assert.rejects(updates.prepare(COPY, 'two', sha('b')), /being fetched already/)
@@ -269,10 +269,10 @@ test('one version is fetched at a time, and those no longer in use are cleared',
 })
 
 test('GitHub out of reach, or unwilling, is said as that', async context => {
-  const updates = updater(await sampleData(), {
+  const updates = createUpdater({
+    data: await sampleData(),
     first: await installed(),
     running: FIRST,
-    trouble: '',
   })
   await updates.useCopy(COPY)
   let answer: () => Promise<Response>
@@ -345,7 +345,7 @@ test('only the page of this run can ask for an update', async context => {
   const first = await installed()
   const left: string[] = []
   const { server, link } = await serve(await sampleData(), 0, undefined, {
-    updater: updater(await sampleData(), { first, running: FIRST, trouble: '' }),
+    updater: createUpdater({ data: await sampleData(), first, running: FIRST }),
     leave: id => left.push(id),
   })
   try {

@@ -12,19 +12,6 @@
       "count": 1
     }
   },
-  "src/commands/read.ts": {
-    "@typescript-eslint/no-shadow": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/commands/regrade.ts": {
-    "no-nested-ternary": {
-      "count": 1
-    }
-  },
   "src/course/files.ts": {
     "no-nested-ternary": {
       "count": 1
@@ -100,11 +87,6 @@
     }
   },
   "src/printing/create.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
-  "src/program.ts": {
     "max-lines-per-function": {
       "count": 1
     }
@@ -202,14 +184,9 @@
       "count": 1
     }
   },
-  "src/update/starter.ts": {
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/update/updater.ts": {
     "max-lines-per-function": {
-      "count": 2
+      "count": 1
     }
   },
   "src/web/course-routes.ts": {

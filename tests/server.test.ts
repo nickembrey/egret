@@ -334,14 +334,14 @@ test('papers of a quiz are made, scanned and their grades exported through the p
     const read = await readFiles(data, [join(data, 'class.zip')], { names: false })
     assert.deepEqual(
       [
-        read.out.filter(line => /pdf page \d: \w{4}-/.test(line)).length,
-        read.out.some(
+        read.lines.filter(line => /pdf page \d: \w{4}-/.test(line)).length,
+        read.lines.some(
           line => line === 'class.zip: 3 scanned files, and 1 of another kind passed over',
         ),
         read.problems.length,
       ],
       [8, true, 1],
-      read.out.join('\n'),
+      read.lines.join('\n'),
     )
     assert.match(
       (await call(`api/scans?name=${'x'.repeat(151)}.pdf`, 'POST', pdf))[1].error,

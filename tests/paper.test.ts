@@ -6,7 +6,7 @@ import test from 'node:test'
 import { printingFolder, sampleData } from './support'
 import { requireAnswerFits } from '../src/paper/answer-fits'
 import { PAGE } from '../src/paper/measurements'
-import { pdfPages } from '../src/paper/page-breaks'
+import { countPdfPages } from '../src/paper/page-breaks'
 import { renderPapers } from '../src/paper/render'
 import { composePaper } from '../src/printing/compose'
 import { createPrinting } from '../src/printing/create'
@@ -157,7 +157,10 @@ test('two-sided printing gives an odd paper a blank back, and the page count say
   })
   const pdf = await readFile(join(printingFolder(data, printing.code), 'papers.pdf'))
   assert.deepEqual(
-    printing.papers.map(paper => [paper.layout.pages, pdfPages(paper.layout, printing.duplex)]),
+    printing.papers.map(paper => [
+      paper.layout.pages,
+      countPdfPages(paper.layout, printing.duplex),
+    ]),
     [
       [1, 2],
       [1, 2],

@@ -10,5 +10,5 @@ export interface PageStart {
 
 /** The pages a paper takes in the PDF: its own, and a blank back when it is printed two-sided and
  * has an odd number. */
-export const pdfPages = (layout: PaperLayout, duplex: boolean) =>
+export const countPdfPages = (layout: PaperLayout, duplex: boolean) =>
   layout.pages + (duplex && layout.pages % 2 ? 1 : 0)

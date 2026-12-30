@@ -6,17 +6,19 @@ import { drawValues, materialize } from './values'
  * whose answer is a value of the quiz has `from`, that value's name, and no answer of its own: it
  * differs from paper to paper. */
 interface Grading {
-  questions: Array<{
-    id: string
-    kind: PaperQuestion['kind']
-    prompt: string
-    options: string[]
-    answer: number | boolean | null
-    from: string | null
-    tolerance: number | null
-    points: number
-  }>
+  questions: GradedQuestion[]
   formulas: Array<{ name: string; formula: string }>
+}
+
+export interface GradedQuestion {
+  id: string
+  kind: PaperQuestion['kind']
+  prompt: string
+  options: string[]
+  answer: number | boolean | null
+  from: string | null
+  tolerance: number | null
+  points: number
 }
 
 export function currentGrading(source: QuizSource): Grading {

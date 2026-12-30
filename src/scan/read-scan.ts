@@ -23,7 +23,7 @@ export const NAME_SCALE = 3
 
 /** One page of a scanned file: the paper it was read as and that paper's printing, or `blank` for
  * an empty page passed over, or why it was not read. */
-interface PageReport {
+export interface PageReport {
   page: number
   paper?: string
   printing?: string

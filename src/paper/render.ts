@@ -2,7 +2,7 @@
 import type { Block } from '../quiz/blocks'
 import { newDocument, drawPageFrame } from './drawing'
 import { BOTTOM, NAME_BOX, PAGE, type PaperLayout, TOP } from './measurements'
-import { pdfPages, type PageStart } from './page-breaks'
+import { countPdfPages, type PageStart } from './page-breaks'
 import { steps } from './steps'
 
 export interface PaperContent {
@@ -93,7 +93,7 @@ export async function renderPapers(
       drawPageFrame(doc, paper, page, layout.pages)
     }
     firstPage += layout.pages
-    if (pdfPages(layout, options.duplex === true) > layout.pages) {
+    if (countPdfPages(layout, options.duplex === true) > layout.pages) {
       doc.addPage()
       firstPage++
     }

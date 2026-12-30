@@ -1,201 +1,68 @@
-import { access, mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises'
-import { dirname, isAbsolute, join, normalize, relative } from 'node:path'
-import { unzipSync } from 'fflate'
-import { fetchBranches, type Commit, parseCopyName, fetchFiles, fetchNewestCommit } from './github'
-import { runCommand } from './run-command'
+import { mkdir } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { type Commit, fetchBranches, fetchNewestCommit, parseCopyName } from './github'
+import { checkVersion, makeVersion, type Place, requireApart } from './make-version'
+import { versionInfo } from './version-info'
 import {
-  readChosenVersion,
-  COMMIT,
   FIRST,
-  versionFolder,
   installedVersions,
-  type Origin,
-  ORIGIN,
+  readChosenVersion,
   readJson,
+  saveChosenVersion,
+  versionFolder,
   writeJson,
 } from './versions'
 
-/** A version as it is shown: where it came from, when that is known. */
-interface Version {
-  id: string
-  copy: string | null
-  branch: string | null
-  commit: string | null
-  title: string | null
-  committed: string | null
+export type Updater = ReturnType<typeof createUpdater>
+
+/** The updater of a version that the starter started, which tells it so in its environment. A
+ * version started by itself has none. */
+export function updaterUnderStarter(data: string): Updater | null {
+  const { EGRET_FIRST: first, EGRET_VERSION: running, EGRET_TROUBLE: trouble } = process.env
+  if (!first) return null
+  return createUpdater({ data, first, running: running ?? FIRST }, trouble ?? '')
 }
-
-/** What the starter told this version when it started it. */
-interface Started {
-  first: string
-  running: string
-  trouble: string
-}
-
-const short = (commit: string) => commit.slice(0, 7)
-
-/** In one line: the branch, the copy and the commit of a version. */
-export const describeVersion = (version: Version): string =>
-  version.branch === null
-    ? `the version first installed${version.commit ? `, commit ${short(version.commit)}` : ''}`
-    : `${version.branch} of github.com/${version.copy}, commit ${short(version.commit!)} of ${version.committed!.slice(0, 10)}: ${version.title}`
 
 /** Updating Egret from a copy of its code on GitHub. Nothing here happens unless the instructor
- * asks. A version is made whole in a folder of its own beside the others before anything else
- * changes; the data folder is only looked at. */
-export function updater(data: string, { first, running, trouble }: Started) {
-  const at = (...parts: string[]) => join(first, '.versions', ...parts)
-  const copyRecord = at('copy.json')
+ * asks. `trouble` is why another version was not started, when the starter just tried one. */
+export function createUpdater(place: Place, trouble = '') {
+  const { data, first, running } = place
   let step: string | null = null
 
-  /** An update writes only in Egret's own folder. One kept inside the data folder would have it
-   * write there. */
-  async function apart(): Promise<void> {
-    const within = relative(await realpath(data).catch(() => data), await realpath(first))
-    if (!within.startsWith('..') && !isAbsolute(within)) {
-      throw new Error(
-        "Egret's own folder is inside the data folder, which an update never changes; move it out",
-      )
-    }
-  }
-
-  async function version(id: string): Promise<Version> {
-    const origin = await readJson<Origin>(join(versionFolder(first, id), ORIGIN))
-    if (id !== FIRST && origin) return { id, ...origin }
-    // GitHub writes the commit into this file of the zip files it makes; in a working copy it is
-    // still to be filled in.
-    const commit = (
-      await readFile(join(versionFolder(first, id), 'commit.txt'), 'utf8').catch(() => '')
-    ).trim()
-    return {
-      id,
-      copy: null,
-      branch: null,
-      commit: COMMIT.test(commit) ? commit : null,
-      title: null,
-      committed: null,
-    }
-  }
-  /** The copy Egret is updated from: the one the instructor chose, or else the one named by the
-   * version first installed. */
-  async function copy(): Promise<string | null> {
-    const own = (await readJson<{ repository?: unknown }>(join(first, 'package.json')))?.repository
-    return (
-      (await readJson<{ copy: string }>(copyRecord))?.copy ??
-      (typeof own === 'string' ? parseCopyName(own.replace(/^github:/, '')) : null)
-    )
-  }
-  async function useCopy(said: string): Promise<string> {
-    const named = parseCopyName(said)
-    await apart()
-    await mkdir(at(), { recursive: true })
-    await writeJson(copyRecord, { copy: named })
-    return named
-  }
-  const from = async () =>
-    (await copy()) ??
-    (() => {
-      throw new Error('say first which copy on GitHub Egret is updated from')
-    })()
-
-  /** Whether a version starts and can read the data folder, as that version itself says. It is
-   * asked before it is used. */
-  const check = (folder: string) =>
-    runCommand(
-      process.execPath,
-      [join(folder, 'dist', 'program.mjs'), 'check', '--data', data],
-      folder,
-      2,
-    ).catch((error: Error) => {
-      throw new Error(`This version cannot be used here.\n${error.message}`)
-    })
-
-  async function make(wanted: Origin): Promise<void> {
-    const folder = at(wanted.commit)
-    const fresh = at(`${wanted.commit}.new`)
-    await apart()
-    await mkdir(at(), { recursive: true })
-    if (
-      await access(folder).then(
-        () => true,
-        () => false,
-      )
-    ) {
-      step = 'Checking that it starts'
-      await check(folder)
-      return writeJson(join(folder, ORIGIN), wanted)
-    }
-    // Versions that are neither running nor the one before go now, and so does what an update cut
-    // short left behind.
-    const { current, previous } = await readChosenVersion(first)
-    const stay = [current, previous, running]
-    for (const id of await installedVersions(first)) {
-      if (id !== FIRST && !stay.includes(id)) await rm(at(id), { recursive: true, force: true })
-    }
-    await rm(fresh, { recursive: true, force: true })
-    try {
-      step = 'Downloading it from GitHub'
-      const files = Object.entries(unzipSync(await fetchFiles(wanted.copy, wanted.commit)))
-        // GitHub puts everything in one folder named for the commit.
-        .map(([name, bytes]) => [name.slice(name.indexOf('/') + 1), bytes] as const)
-        .filter(([name]) => name && !name.endsWith('/'))
-      for (const [name] of files) {
-        if (isAbsolute(name) || normalize(name).startsWith('..') || name.includes('\\')) {
-          throw new Error(`the download names a file outside its folder: ${name}`)
-        }
-      }
-      const own = files.find(([name]) => name === 'package.json')
-      if (
-        !own ||
-        (JSON.parse(Buffer.from(own[1]).toString('utf8')) as { name?: unknown }).name !== 'egret'
-      ) {
-        throw new Error(`${wanted.branch} of ${wanted.copy} does not hold Egret`)
-      }
-      for (const [name, bytes] of files) {
-        await mkdir(dirname(join(fresh, name)), { recursive: true })
-        await writeFile(join(fresh, name), bytes)
-      }
-      step = 'Installing the packages it is made with'
-      await runCommand(
-        'npm',
-        ['ci', '--include=dev', '--engine-strict', '--no-audit', '--no-fund'],
-        fresh,
-        15,
-      ).catch((error: Error) => {
-        throw new Error(`The packages of this version could not be installed.\n${error.message}`)
-      })
-      step = 'Building it'
-      await runCommand('npm', ['run', 'build'], fresh, 5).catch((error: Error) => {
-        throw new Error(`This version could not be built.\n${error.message}`)
-      })
-      step = 'Checking that it starts'
-      await check(fresh)
-      await writeJson(join(fresh, ORIGIN), wanted)
-      await rename(fresh, folder)
-    } catch (error) {
-      await rm(fresh, { recursive: true, force: true })
-      throw error
-    }
+  const requireCopy = async (): Promise<string> => {
+    const copy = await copyUpdatedFrom(first)
+    if (copy === null) throw new Error('say first which copy on GitHub Egret is updated from')
+    return copy
   }
 
   return {
     async state() {
-      const own = await version(running)
+      const ids = await installedVersions(first)
       return {
-        running: own,
+        running: await versionInfo(first, running),
         others: await Promise.all(
-          (await installedVersions(first)).filter(id => id !== running).map(version),
+          ids.filter(id => id !== running).map(id => versionInfo(first, id)),
         ),
         previous: (await readChosenVersion(first)).previous,
-        copy: await copy(),
+        copy: await copyUpdatedFrom(first),
         step,
         trouble,
       }
     },
-    copy,
-    useCopy,
-    branches: async () => fetchBranches(await from()),
-    newest: async (branch: string): Promise<Commit> => fetchNewestCommit(await from(), branch),
+
+    async useCopy(said: string): Promise<string> {
+      const copy = parseCopyName(said)
+      await requireApart(place)
+      await mkdir(dirname(copyRecord(first)), { recursive: true })
+      await writeJson(copyRecord(first), { copy })
+      return copy
+    },
+
+    branches: async () => fetchBranches(await requireCopy()),
+
+    newest: async (branch: string): Promise<Commit> =>
+      fetchNewestCommit(await requireCopy(), branch),
+
     /** Makes the version shown to the instructor: that commit, and only while it is still the
      * newest of that branch of that copy. A commit alone would not do, since GitHub gives those of
      * other people's copies under the same address. */
@@ -203,27 +70,46 @@ export function updater(data: string, { first, running, trouble }: Started) {
       if (step !== null) throw new Error('another version is being fetched already')
       step = 'Asking GitHub for it'
       try {
-        if (copyShown !== (await from())) {
+        if (copyShown !== (await requireCopy())) {
           throw new Error('the copy on GitHub was changed since this was shown; look again')
         }
         const newest = await fetchNewestCommit(copyShown, branch)
         if (newest.commit !== commit) {
           throw new Error(`${branch} has changed on GitHub since this was shown; look again`)
         }
-        await make({ copy: copyShown, branch, ...newest })
+        await makeVersion(place, { copy: copyShown, branch, ...newest }, now => {
+          step = now
+        })
       } finally {
         step = null
       }
     },
+
     /** Makes sure of a version kept here before it takes this one's place. */
     async usable(id: string): Promise<void> {
       if (id === running) throw new Error('that version is running already')
       if (!(await installedVersions(first)).includes(id)) {
         throw new Error('that version is not on this computer')
       }
-      await check(versionFolder(first, id))
+      await checkVersion(versionFolder(first, id), data)
+    },
+
+    /** Chooses a version made here, for when Egret is started next. */
+    async useFromNowOn(id: string): Promise<void> {
+      const { current } = await readChosenVersion(first)
+      await saveChosenVersion(first, { current: id, previous: current })
     },
   }
 }
 
-export type Updater = ReturnType<typeof updater>
+const copyRecord = (first: string) => join(first, '.versions', 'copy.json')
+
+/** The copy Egret is updated from: the one the instructor chose, or else the one named by the
+ * version first installed. */
+async function copyUpdatedFrom(first: string): Promise<string | null> {
+  const chosen = await readJson<{ copy: string }>(copyRecord(first))
+  if (chosen) return chosen.copy
+  const about = await readJson<{ repository?: unknown }>(join(first, 'package.json'))
+  const named = about?.repository
+  return typeof named === 'string' ? parseCopyName(named.replace(/^github:/, '')) : null
+}
