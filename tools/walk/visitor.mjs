@@ -15,14 +15,17 @@ export class Visitor {
     const visitor = new Visitor()
     Object.assign(visitor, { name, address, pictures, context, page: await context.newPage() })
     visitor.page.setDefaultTimeout(15_000)
-    visitor.page.on('pageerror', error => visitor.check('the page has no error', false, error.message))
+    visitor.page.on('pageerror', error =>
+      visitor.check('the page has no error', false, error.message),
+    )
     visitor.page.on('console', message => {
       if (message.type() === 'error') visitor.said.push(`  the browser says: ${message.text()}`)
     })
     return visitor
   }
 
-  /** Does one part of the walk. When it cannot be finished that is said, with a picture, and the walk goes on. */
+  /** Does one part of the walk. When it cannot be finished that is said, with a picture, and the
+   * walk goes on. */
   async step(name, work) {
     this.said.push(name)
     try {
@@ -41,10 +44,13 @@ export class Visitor {
 
   async picture(name) {
     const number = String(++this.#pictures).padStart(2, '0')
-    await this.page.screenshot({ path: join(this.pictures, `${this.name}-${number}-${name.replace(/\W+/g, '-')}.png`) })
+    await this.page.screenshot({
+      path: join(this.pictures, `${this.name}-${number}-${name.replace(/\W+/g, '-')}.png`),
+    })
   }
 
-  /** Pictures of a screen in light and dark, on a desk and on a phone, where nothing may stick out sideways. */
+  /** Pictures of a screen in light and dark, on a desk and on a phone, where nothing may stick out
+   * sideways. */
   async looks(name) {
     await this.picture(name)
     await this.page.emulateMedia({ colorScheme: 'dark' })
@@ -84,7 +90,9 @@ export class Visitor {
 
   /** A section of a class, or a folder of quizzes, by its heading. */
   card(name) {
-    return this.page.locator('.card').filter({ has: this.page.getByRole('heading', { name, exact: true }) })
+    return this.page
+      .locator('.card')
+      .filter({ has: this.page.getByRole('heading', { name, exact: true }) })
   }
 
   /** A file, link or quiz in one of them. */
@@ -119,7 +127,9 @@ export class Visitor {
       for (const [name, text] of given) held.items.add(new File([text], name))
       return held
     }, files)
-    for (const type of ['dragenter', 'dragover', 'drop']) await target.dispatchEvent(type, { dataTransfer })
+    for (const type of ['dragenter', 'dragover', 'drop']) {
+      await target.dispatchEvent(type, { dataTransfer })
+    }
   }
 
   /** The same page in a second tab. */

@@ -36,7 +36,12 @@ export async function serveExample(folder) {
     const file = path.endsWith('/') ? `${path}index.html` : path
     try {
       const body = await readFile(join(folder, file))
-      response.writeHead(200, { ...RULES, 'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream' }).end(body)
+      response
+        .writeHead(200, {
+          ...RULES,
+          'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream',
+        })
+        .end(body)
     } catch {
       response.writeHead(404, RULES).end()
     }

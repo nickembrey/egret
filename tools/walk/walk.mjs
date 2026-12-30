@@ -1,9 +1,11 @@
-/** Walks through Egret's page in a real browser, as an instructor would, and says what does not hold:
+/** Walks through Egret's page in a real browser, as an instructor would, and says what does not
+ * hold:
  *
  *   node tools/walk/walk.mjs [<folder for pictures>]
  *
- * Egret has to be built first. Three walks go side by side, each with an Egret and a data folder of its own: a course from
- * its first unit to its grades, the quiz designer, and the public example. The pictures are for a person to look at. */
+ * Egret has to be built first. Three walks go side by side, each with an Egret and a data folder of
+ * its own: a course from its first unit to its grades, the quiz designer, and the public example.
+ * The pictures are for a person to look at. */
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -26,7 +28,14 @@ const running = []
 async function egretOn(name) {
   const data = join(folder, name)
   await mkdir(data)
-  const child = spawn(process.execPath, [join(EGRET, 'dist', 'egret.mjs'), 'serve', '--port', '0', '--data', data])
+  const child = spawn(process.execPath, [
+    join(EGRET, 'dist', 'egret.mjs'),
+    'serve',
+    '--port',
+    '0',
+    '--data',
+    data,
+  ])
   running.push(child)
   let said = ''
   const address = await new Promise((opened, failed) => {
@@ -44,7 +53,9 @@ async function egretOn(name) {
 
 async function exampleSite() {
   const site = join(folder, 'site')
-  const built = spawnSync(process.execPath, [join(EGRET, 'example', 'build.mjs'), site], { stdio: 'inherit' })
+  const built = spawnSync(process.execPath, [join(EGRET, 'example', 'build.mjs'), site], {
+    stdio: 'inherit',
+  })
   if (built.status !== 0) throw new Error('the example cannot be built')
   return serveExample(site)
 }
@@ -53,7 +64,9 @@ async function exampleSite() {
 async function walk(browser, name, place, work) {
   const visitor = await Visitor.arrive(browser, { name, address: place.address, pictures })
   await work(visitor, place)
-  console.log(`${name}: ${visitor.wrong ? `${visitor.wrong} WRONG` : 'all held'}\n${visitor.said.join('\n')}\n`)
+  console.log(
+    `${name}: ${visitor.wrong ? `${visitor.wrong} WRONG` : 'all held'}\n${visitor.said.join('\n')}\n`,
+  )
   return visitor.wrong
 }
 

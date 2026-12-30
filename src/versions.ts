@@ -1,20 +1,31 @@
 import { readFile, readdir, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
-/** Where Egret's versions are kept. The version first installed is Egret's own folder. Each one fetched since has a
- * folder of its own under `.versions` in there, named by its commit. None of this is in the data folder. */
+/** Where Egret's versions are kept. The version first installed is Egret's own folder. Each one
+ * fetched since has a folder of its own under `.versions` in there, named by its commit. None of
+ * this is in the data folder. */
 export const FIRST = 'first'
 export const COMMIT = /^[0-9a-f]{40}$/
-export const folderOf = (first: string, id: string) => id === FIRST ? first : join(first, '.versions', id)
+export const folderOf = (first: string, id: string) =>
+  id === FIRST ? first : join(first, '.versions', id)
 
 /** Where a fetched version came from, kept in its folder. */
-export interface Origin { copy: string; branch: string; commit: string; title: string; committed: string }
+export interface Origin {
+  copy: string
+  branch: string
+  commit: string
+  title: string
+  committed: string
+}
 export const ORIGIN = 'egret-origin.json'
 
-const absent = (error: NodeJS.ErrnoException) => { if (error.code === 'ENOENT') return null; throw error }
+const absent = (error: NodeJS.ErrnoException) => {
+  if (error.code === 'ENOENT') return null
+  throw error
+}
 export async function readJson<T>(path: string): Promise<T | null> {
   const text = await readFile(path, 'utf8').catch(absent)
-  return text === null ? null : JSON.parse(text) as T
+  return text === null ? null : (JSON.parse(text) as T)
 }
 /** Written beside its place and moved into it, so the file is always whole. */
 export async function writeJson(path: string, value: unknown): Promise<void> {
@@ -24,12 +35,22 @@ export async function writeJson(path: string, value: unknown): Promise<void> {
 }
 
 /** The version that runs, and the one that ran before it. */
-export interface Chosen { current: string; previous: string | null }
+export interface Chosen {
+  current: string
+  previous: string | null
+}
 const record = (first: string) => join(first, '.versions', 'chosen.json')
-export const chosen = async (first: string): Promise<Chosen> => await readJson<Chosen>(record(first)) ?? { current: FIRST, previous: null }
+export const chosen = async (first: string): Promise<Chosen> =>
+  (await readJson<Chosen>(record(first))) ?? { current: FIRST, previous: null }
 export const choose = (first: string, now: Chosen) => writeJson(record(first), now)
 
-/** Every version on this computer that is whole: a version gets its commit's name only once it is built. */
+/** Every version on this computer that is whole: a version gets its commit's name only once it is
+ * built. */
 export async function kept(first: string): Promise<string[]> {
-  return [FIRST, ...(await readdir(join(first, '.versions')).catch(absent) ?? []).filter(name => COMMIT.test(name))]
+  return [
+    FIRST,
+    ...((await readdir(join(first, '.versions')).catch(absent)) ?? []).filter(name =>
+      COMMIT.test(name),
+    ),
+  ]
 }

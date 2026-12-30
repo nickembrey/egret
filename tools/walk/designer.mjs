@@ -1,4 +1,5 @@
-/** The quiz designer by itself: tables, typing fast, pasting, moving, undoing, pages, and what must not be lost. */
+/** The quiz designer by itself: tables, typing fast, pasting, moving, undoing, pages, and what must
+ * not be lost. */
 import { existsSync } from 'node:fs'
 import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -75,9 +76,17 @@ async function tables(visitor, lesson) {
     await visitor.saved()
     await page.waitForTimeout(600)
     await visitor.picture('table')
-    const rows = [/\| Name\s*\| Value on your paper\s*\|/, /\| `LIMIT`\s*\| \[\[limit\]\]\s*\|/, /\| last row, made by Tab\s*\| \[\[limit\]\]\s*\|/]
+    const rows = [
+      /\| Name\s*\| Value on your paper\s*\|/,
+      /\| `LIMIT`\s*\| \[\[limit\]\]\s*\|/,
+      /\| last row, made by Tab\s*\| \[\[limit\]\]\s*\|/,
+    ]
     const text = await table()
-    visitor.check('the file has the table', rows.every(row => row.test(text)), text)
+    visitor.check(
+      'the file has the table',
+      rows.every(row => row.test(text)),
+      text,
+    )
   })
   await visitor.step('a row is removed, and brought back', async () => {
     await tool(visitor, 'Remove this row').click()
@@ -102,14 +111,15 @@ async function tables(visitor, lesson) {
     await visitor.picture('table printed')
     await visitor.button('Write').click()
   })
-  await visitor.step('the table\'s tools do not move the paper', async () => {
+  await visitor.step("the table's tools do not move the paper", async () => {
     await sheet.locator('p').first().click()
     await page.evaluate(() => scrollTo(0, 0))
-    const top = () => sheet.locator('table').evaluate(element => Math.round(element.getBoundingClientRect().top))
+    const top = () =>
+      sheet.locator('table').evaluate(element => Math.round(element.getBoundingClientRect().top))
     const before = await top()
     await sheet.locator('td').nth(1).click()
     await page.waitForTimeout(100)
-    visitor.check('it stays', await top() === before, `${before}, then ${await top()}`)
+    visitor.check('it stays', (await top()) === before, `${before}, then ${await top()}`)
     await visitor.picture('table tools')
   })
 }
@@ -118,7 +128,11 @@ async function typing(visitor, lesson) {
   const sheet = sheetOf(visitor)
   await visitor.step('what is typed while papers are drawn is all kept', async () => {
     await newQuiz(visitor, 'Fast')
-    const text = Array(2).fill('The quick brown fox jumps over the lazy dog and then it does so again, because one sentence is too short to meet a preview.').join(' ')
+    const text = Array(2)
+      .fill(
+        'The quick brown fox jumps over the lazy dog and then it does so again, because one sentence is too short to meet a preview.',
+      )
+      .join(' ')
     await visitor.type(text, 12)
     await visitor.press('Enter')
     await visitor.type('- one', 60)
@@ -128,20 +142,32 @@ async function typing(visitor, lesson) {
     await visitor.type('End.')
     await visitor.saved()
     const kept = await lesson('fast')
-    visitor.check('all of it is there', kept.includes(`${text}\n\n- one\n- two\n\nEnd.`), JSON.stringify(kept))
+    visitor.check(
+      'all of it is there',
+      kept.includes(`${text}\n\n- one\n- two\n\nEnd.`),
+      JSON.stringify(kept),
+    )
   })
   await visitor.step('quotation marks', async () => {
     await newQuiz(visitor, 'Quotes')
     await askNumber(visitor, 'What does cout << "hi" print?', '2')
     await visitor.saved()
     const kept = await lesson('quotes')
-    visitor.check('they are curly where a straight one cannot be kept', kept.includes('\u201chi\u201d'), kept)
+    visitor.check(
+      'they are curly where a straight one cannot be kept',
+      kept.includes('\u201chi\u201d'),
+      kept,
+    )
     await reopen(visitor)
     const prompt = sheet.locator('[data-prompt]')
     const shown = await prompt.innerText()
-    visitor.check('the question is the same when opened again', shown === 'What does cout << \u201chi\u201d print?', shown)
+    visitor.check(
+      'the question is the same when opened again',
+      shown === 'What does cout << \u201chi\u201d print?',
+      shown,
+    )
     await prompt.click()
-    visitor.check('and its answer', await visitor.field('Right answer').inputValue() === '2')
+    visitor.check('and its answer', (await visitor.field('Right answer').inputValue()) === '2')
   })
 }
 
@@ -151,12 +177,17 @@ words with <a href="https://example.com">a link</a> and an <img src="x.png"> ima
 <ul><li>x<ul><li>y</li></ul></li></ul><script>alert(1)</script>`
 
 async function paste(visitor, html, plain) {
-  await sheetOf(visitor).evaluate((node, [rich, text]) => {
-    const clipboardData = new DataTransfer()
-    if (rich) clipboardData.setData('text/html', rich)
-    clipboardData.setData('text/plain', text)
-    node.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
-  }, [html, plain])
+  await sheetOf(visitor).evaluate(
+    (node, [rich, text]) => {
+      const clipboardData = new DataTransfer()
+      if (rich) clipboardData.setData('text/html', rich)
+      clipboardData.setData('text/plain', text)
+      node.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }),
+      )
+    },
+    [html, plain],
+  )
   await visitor.page.waitForTimeout(100)
 }
 
@@ -204,7 +235,10 @@ async function order(visitor, lesson) {
     await visitor.type('Above the second.')
     await visitor.saved()
     const written = await lesson('order')
-    visitor.check('the text is above it', written.indexOf('Above the second.') < written.indexOf('Second?'))
+    visitor.check(
+      'the text is above it',
+      written.indexOf('Above the second.') < written.indexOf('Second?'),
+    )
     await sheet.getByText('First?').click()
     await visitor.button('Remove this question').click()
     await visitor.saved()
@@ -229,7 +263,11 @@ async function changingWords(visitor, data) {
     await page.waitForTimeout(1200)
     await visitor.type('!')
     const typed = await words.inputValue()
-    visitor.check('a new line stays while it is typed', typed === '&&\n||\n!', JSON.stringify(typed))
+    visitor.check(
+      'a new line stays while it is typed',
+      typed === '&&\n||\n!',
+      JSON.stringify(typed),
+    )
     await sheetOf(visitor).click()
     await askNumber(visitor, 'How long is "[[op]]" here', '2')
     await visitor.saved()
@@ -237,7 +275,11 @@ async function changingWords(visitor, data) {
     const values = JSON.parse(await readData(data, 'quizzes', 'bars', 'written-quiz-values.json'))
     visitor.check('all are kept', values.variables[0].choices.join() === '&&,||,!')
     const { prompt } = values.questions.q1
-    visitor.check('straight marks stay beside a changing word', prompt === 'How long is "[[op]]" here', prompt)
+    visitor.check(
+      'straight marks stay beside a changing word',
+      prompt === 'How long is "[[op]]" here',
+      prompt,
+    )
   })
 }
 

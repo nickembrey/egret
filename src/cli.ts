@@ -5,7 +5,14 @@ import { parseArgs } from 'node:util'
 import { pdfPages } from './pdf'
 import { examRequest, headingLines, readFiles, regradeSaid } from './commands'
 import { readable } from './folder'
-import { createPrinting, existingPrintings, listQuizSlugs, loadQuiz, printingFolder, type Printing } from './printing'
+import {
+  createPrinting,
+  existingPrintings,
+  listQuizSlugs,
+  loadQuiz,
+  printingFolder,
+  type Printing,
+} from './printing'
 import { gradePrinting, gradesCsv } from './results'
 import { serve } from './server'
 import type { Told } from './start'
@@ -53,85 +60,180 @@ Names are read by a model that comes with Egret and runs on this computer, as su
 `
 
 /** Tells the starter, which runs this program under it. */
-const tell = (told: Told) => new Promise<void>(done => { if (process.send) process.send(told, () => done()); else done() })
+const tell = (told: Told) =>
+  new Promise<void>(done => {
+    if (process.send) process.send(told, () => done())
+    else done()
+  })
 
 async function main() {
   const made = (printing: Printing) => {
-    // The count is of the PDF's own pages, blank backs included, so it can be checked against what the printer is sent.
-    console.log(`Printing ${printing.code}: ${printing.papers.length} papers, ${printing.papers.reduce((sum, paper) => sum + pdfPages(paper.layout, printing.duplex), 0)} pages in the PDF`)
+    // The count is of the PDF's own pages, blank backs included, so it can be checked against what
+    // the printer is sent.
+    console.log(
+      `Printing ${printing.code}: ${printing.papers.length} papers, ${printing.papers.reduce((sum, paper) => sum + pdfPages(paper.layout, printing.duplex), 0)} pages in the PDF`,
+    )
     console.log(resolve(printingFolder(data, printing.code), 'papers.pdf'))
   }
 
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: {
-    data: { type: 'string', default: join(homedir(), 'egret-data') }, copies: { type: 'string' },
-    title: { type: 'string' }, copy: { type: 'string' }, port: { type: 'string', default: '4725' },
-    duplex: { type: 'boolean', default: false }, 'no-names': { type: 'boolean', default: false }, help: { type: 'boolean', short: 'h', default: false },
-  } })
-  const data = resolve(values.data!), [command, ...rest] = positionals
-  if (values.help || !command) { process.stdout.write(HELP); return }
-  const first = process.env.EGRET_FIRST, running = process.env.EGRET_VERSION ?? FIRST
-  const updates = first ? updater(data, { first, running, trouble: process.env.EGRET_TROUBLE ?? '' }) : null
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: {
+      data: { type: 'string', default: join(homedir(), 'egret-data') },
+      copies: { type: 'string' },
+      title: { type: 'string' },
+      copy: { type: 'string' },
+      port: { type: 'string', default: '4725' },
+      duplex: { type: 'boolean', default: false },
+      'no-names': { type: 'boolean', default: false },
+      help: { type: 'boolean', short: 'h', default: false },
+    },
+  })
+  const data = resolve(values.data!)
+  const [command, ...rest] = positionals
+  if (values.help || !command) {
+    process.stdout.write(HELP)
+    return
+  }
+  const first = process.env.EGRET_FIRST
+  const running = process.env.EGRET_VERSION ?? FIRST
+  const updates = first
+    ? updater(data, { first, running, trouble: process.env.EGRET_TROUBLE ?? '' })
+    : null
   if (command === 'update') {
     if (!updates) throw new Error('start Egret with node dist/egret.mjs to update it')
-    if (rest.length > 1 || (rest.length && values.copy !== undefined)) throw new Error('usage: node dist/egret.mjs update [<branch>] or update --copy <owner/name>')
-    if (values.copy !== undefined) { console.log(`Egret is updated from github.com/${await updates.useCopy(values.copy)} from now on.`); return }
+    if (rest.length > 1 || (rest.length && values.copy !== undefined)) {
+      throw new Error('usage: node dist/egret.mjs update [<branch>] or update --copy <owner/name>')
+    }
+    if (values.copy !== undefined) {
+      console.log(
+        `Egret is updated from github.com/${await updates.useCopy(values.copy)} from now on.`,
+      )
+      return
+    }
     const state = await updates.state()
     if (!rest.length) {
       console.log(`Running: ${said(state.running)}`)
-      if (!state.copy) { console.log('No copy on GitHub is chosen to update from. Name one with update --copy <owner/name>.'); return }
+      if (!state.copy) {
+        console.log(
+          'No copy on GitHub is chosen to update from. Name one with update --copy <owner/name>.',
+        )
+        return
+      }
       console.log(`Updates come from: github.com/${state.copy}`)
-      for (const branch of await updates.branches()) console.log(`${branch.name}\t${branch.commit.slice(0, 7)}${branch.commit === state.running.commit ? '\t(running)' : ''}`)
+      for (const branch of await updates.branches()) {
+        console.log(
+          `${branch.name}\t${branch.commit.slice(0, 7)}${branch.commit === state.running.commit ? '\t(running)' : ''}`,
+        )
+      }
       return
     }
-    const newest = await updates.newest(rest[0]!), wanted = { id: newest.commit, copy: state.copy, branch: rest[0]!, ...newest }
-    if (newest.commit === running) { console.log(`This version runs already: ${said(state.running)}`); return }
+    const newest = await updates.newest(rest[0]!)
+    const wanted = { id: newest.commit, copy: state.copy, branch: rest[0]!, ...newest }
+    if (newest.commit === running) {
+      console.log(`This version runs already: ${said(state.running)}`)
+      return
+    }
     console.log(`Fetching and building ${said(wanted)}`)
     await updates.prepare(state.copy!, rest[0]!, newest.commit)
     await choose(first!, { current: newest.commit, previous: (await chosen(first!)).current })
-    console.log('Egret uses this version from now on. If it is open, stop it and start it again. To go back: node dist/egret.mjs back')
+    console.log(
+      'Egret uses this version from now on. If it is open, stop it and start it again. To go back: node dist/egret.mjs back',
+    )
     return
   }
   await readable(data)
-  // What an update asks of a version before using it: that it starts, on an empty folder, and can read this data folder. It changes nothing there.
+  // What an update asks of a version before using it: that it starts, on an empty folder, and can
+  // read this data folder. It changes nothing there.
   if (command === 'check') {
     const empty = await mkdtemp(join(tmpdir(), 'egret-check-'))
     try {
       const { server, link } = await serve(empty, 0)
       try {
         const run = ((await (await fetch(`${link}api/run`)).json()) as { run: string }).run
-        for (const path of ['', 'api/course', 'api/printings']) if (!(await fetch(`${link}${path}`, { headers: { 'x-egret': run } })).ok) throw new Error('its page does not open')
+        for (const path of ['', 'api/course', 'api/printings']) {
+          if (!(await fetch(`${link}${path}`, { headers: { 'x-egret': run } })).ok) {
+            throw new Error('its page does not open')
+          }
+        }
       } finally {
         server.close()
         server.closeAllConnections()
       }
-    } finally { await rm(empty, { recursive: true, force: true }) }
+    } finally {
+      await rm(empty, { recursive: true, force: true })
+    }
     return
   }
   if (command === 'serve') {
-    if (rest.length || !/^\d{1,5}$/.test(values.port!) || Number(values.port) > 65535) throw new Error('usage: node dist/egret.mjs serve [--port N]')
-    const { link } = await serve(data, Number(values.port), undefined, updates && process.send ? { updater: updates, leave: id => { void tell({ switch: id }).then(() => process.exit()) } } : undefined)
+    if (rest.length || !/^\d{1,5}$/.test(values.port!) || Number(values.port) > 65535) {
+      throw new Error('usage: node dist/egret.mjs serve [--port N]')
+    }
+    const { link } = await serve(
+      data,
+      Number(values.port),
+      undefined,
+      updates && process.send
+        ? {
+            updater: updates,
+            leave: id => {
+              void tell({ switch: id }).then(() => process.exit())
+            },
+          }
+        : undefined,
+    )
     // Without its starter this program could neither be stopped from there nor replaced.
     if (process.send) process.once('disconnect', () => process.exit())
     await tell({ open: Number(new URL(link).port || 80) })
-    console.log(`Egret is open at ${link}\nAnyone using this computer can open that page while Egret runs; no other computer can.\nData folder: ${data}\nPress Ctrl+C to stop.`)
+    console.log(
+      `Egret is open at ${link}\nAnyone using this computer can open that page while Egret runs; no other computer can.\nData folder: ${data}\nPress Ctrl+C to stop.`,
+    )
   } else if (command === 'quizzes') {
     // A quiz that cannot be read is listed with the reason; the others still are.
     for (const slug of await listQuizSlugs(data)) {
-      const quiz = await loadQuiz(resolve(data, 'quizzes', slug), slug).catch((error: unknown) => error instanceof Error ? error : new Error(String(error)))
-      console.log(quiz instanceof Error ? `${slug}\tNOT READ: ${quiz.message}` : `${slug}\t${quiz.title}${quiz.values ? '\t(randomized)' : ''}`)
+      const quiz = await loadQuiz(resolve(data, 'quizzes', slug), slug).catch((error: unknown) =>
+        error instanceof Error ? error : new Error(String(error)),
+      )
+      console.log(
+        quiz instanceof Error
+          ? `${slug}\tNOT READ: ${quiz.message}`
+          : `${slug}\t${quiz.title}${quiz.values ? '\t(randomized)' : ''}`,
+      )
     }
     console.log(`printings: ${(await existingPrintings(data)).join(' ') || 'none'}`)
   } else if (command === 'print') {
     // A quiz's papers are headed with the quiz's own title; only an exam is given one.
-    if (rest.length !== 1 || !values.copies || values.title !== undefined) throw new Error('usage: node dist/egret.mjs print <quiz> --copies N')
+    if (rest.length !== 1 || !values.copies || values.title !== undefined) {
+      throw new Error('usage: node dist/egret.mjs print <quiz> --copies N')
+    }
     const quiz = await loadQuiz(resolve(data, 'quizzes', rest[0]!), rest[0]!)
-    made(await createPrinting(data, { title: quiz.title, parts: [{ quiz: quiz.slug }], copies: Number(values.copies), duplex: values.duplex! }))
+    made(
+      await createPrinting(data, {
+        title: quiz.title,
+        parts: [{ quiz: quiz.slug }],
+        copies: Number(values.copies),
+        duplex: values.duplex!,
+      }),
+    )
   } else if (command === 'headings') {
     if (rest.length !== 1) throw new Error('usage: node dist/egret.mjs headings <quiz>')
-    for (const line of headingLines(await loadQuiz(resolve(data, 'quizzes', rest[0]!), rest[0]!))) console.log(line)
+    for (const line of headingLines(await loadQuiz(resolve(data, 'quizzes', rest[0]!), rest[0]!))) {
+      console.log(line)
+    }
   } else if (command === 'exam') {
-    if (!rest.length || !values.copies || values.title === undefined) throw new Error('usage: node dist/egret.mjs exam <quiz>:<numbers>... --title "..." --copies N')
-    made(await createPrinting(data, { title: values.title, parts: examRequest(rest), copies: Number(values.copies), duplex: values.duplex! }))
+    if (!rest.length || !values.copies || values.title === undefined) {
+      throw new Error(
+        'usage: node dist/egret.mjs exam <quiz>:<numbers>... --title "..." --copies N',
+      )
+    }
+    made(
+      await createPrinting(data, {
+        title: values.title,
+        parts: examRequest(rest),
+        copies: Number(values.copies),
+        duplex: values.duplex!,
+      }),
+    )
   } else if (command === 'read') {
     if (!rest.length) throw new Error('usage: node dist/egret.mjs read <scan file>...')
     const said = await readFiles(data, rest, { names: !values['no-names'] })
@@ -141,16 +243,26 @@ async function main() {
   } else if (command === 'grades') {
     if (rest.length !== 1) throw new Error('usage: node dist/egret.mjs grades <printing>')
     const graded = await gradePrinting(data, rest[0]!).catch((error: NodeJS.ErrnoException) => {
-      throw error.code === 'ENOENT' ? new Error(`there is no printing ${rest[0]} in ${data}`) : error
+      throw error.code === 'ENOENT'
+        ? new Error(`there is no printing ${rest[0]} in ${data}`)
+        : error
     })
     process.stdout.write(gradesCsv(graded.papers))
     // The file has a row for each scanned paper only; how many have none is said beside it.
     const unscanned = graded.papers.filter(paper => !paper.scanned).length
-    if (unscanned) console.error(`egret: ${unscanned} of ${graded.papers.length} papers ${unscanned === 1 ? 'has' : 'have'} not been scanned and ${unscanned === 1 ? 'has' : 'have'} no row`)
+    if (unscanned) {
+      console.error(
+        `egret: ${unscanned} of ${graded.papers.length} papers ${unscanned === 1 ? 'has' : 'have'} not been scanned and ${unscanned === 1 ? 'has' : 'have'} no row`,
+      )
+    }
   } else if (command === 'regrade') {
-    if (rest.length < 2) throw new Error('usage: node dist/egret.mjs regrade <printing> <quiz> [<change>...]')
+    if (rest.length < 2) {
+      throw new Error('usage: node dist/egret.mjs regrade <printing> <quiz> [<change>...]')
+    }
     for (const line of await regradeSaid(data, rest[0]!, rest[1]!, rest.slice(2))) console.log(line)
-  } else throw new Error(`unknown command: ${command}\n\n${HELP}`)
+  } else {
+    throw new Error(`unknown command: ${command}\n\n${HELP}`)
+  }
 }
 
 main().catch(async (error: unknown) => {

@@ -20,11 +20,14 @@ export async function makeUploads(folder) {
   await put('Dotted/.vscode/settings.json', '{}')
   await put('Dotted/a.txt', 'a')
   await put('For loops.pdf', await threePages())
-  await put('week3.zip', zipSync({
-    'week-3/lesson.md': await readFile(join(SAMPLE, 'lesson.md')),
-    'week-3/written-quiz-values.json': await readFile(join(SAMPLE, 'written-quiz-values.json')),
-    'week-3/meta.json': Buffer.from('{"title":"Week three"}'),
-  }))
+  await put(
+    'week3.zip',
+    zipSync({
+      'week-3/lesson.md': await readFile(join(SAMPLE, 'lesson.md')),
+      'week-3/written-quiz-values.json': await readFile(join(SAMPLE, 'written-quiz-values.json')),
+      'week-3/meta.json': Buffer.from('{"title":"Week three"}'),
+    }),
+  )
 }
 
 async function threePages() {

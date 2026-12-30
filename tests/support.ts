@@ -6,7 +6,11 @@ import { scanPages, type ScanPage } from '../src/scan'
 /** A fresh data folder holding the made-up sample quiz. */
 export async function sampleData(): Promise<string> {
   const data = await mkdtemp(join(tmpdir(), 'egret-test-'))
-  await cp(new URL('../tests/fixtures/sample-quiz', import.meta.url), join(data, 'quizzes', 'sample-quiz'), { recursive: true })
+  await cp(
+    new URL('../tests/fixtures/sample-quiz', import.meta.url),
+    join(data, 'quizzes', 'sample-quiz'),
+    { recursive: true },
+  )
   return data
 }
 

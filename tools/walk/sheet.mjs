@@ -2,7 +2,8 @@
 export const NUMBER = 'Add a question answered with a number'
 export const CHOICES = 'Add a question with choices'
 export const TRUE_OR_FALSE = 'Add a true or false question'
-export const VARY = 'Makes the selected number or words different on every paper, or puts a new number at the cursor'
+export const VARY =
+  'Makes the selected number or words different on every paper, or puts a new number at the cursor'
 export const TITLE = 'Title, printed at the head of every page'
 
 export const sheetOf = visitor => visitor.page.locator('.quiz-paper .ProseMirror')

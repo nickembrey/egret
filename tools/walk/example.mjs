@@ -3,7 +3,10 @@ export async function walkExample(visitor) {
   const { page } = visitor
   await page.goto(visitor.address)
   await visitor.step('a class of the made-up course', async () => {
-    await visitor.link(/For loops/).first().click()
+    await visitor
+      .link(/For loops/)
+      .first()
+      .click()
     await page.getByText('even-numbers').waitFor()
     await visitor.picture('class')
   })
@@ -28,7 +31,11 @@ export async function walkExample(visitor) {
     await visitor.link('Course').click()
     await visitor.link(/While loops/).click()
     await visitor.button('Add to Slides').click()
-    await visitor.choose(page.getByText('Choose files'), { name: 'mine.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') })
+    await visitor.choose(page.getByText('Choose files'), {
+      name: 'mine.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('hello'),
+    })
     await page.getByText('mine', { exact: true }).waitFor()
     await visitor.picture('added')
   })

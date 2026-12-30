@@ -1,10 +1,20 @@
-/** A course from its first unit to its grades: classes, files, a quiz, its papers, and the scans of them. */
+/** A course from its first unit to its grades: classes, files, a quiz, its papers, and the scans of
+ * them. */
 import { existsSync } from 'node:fs'
 import { readdir, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { zipSync } from 'fflate'
 import { answer, printedPages } from '../record/handed-in.mjs'
-import { askNumber, CHOICES, renameValue, sheetOf, TITLE, tool, TRUE_OR_FALSE, VARY } from './sheet.mjs'
+import {
+  askNumber,
+  CHOICES,
+  renameValue,
+  sheetOf,
+  TITLE,
+  tool,
+  TRUE_OR_FALSE,
+  VARY,
+} from './sheet.mjs'
 import { readData } from './visitor.mjs'
 
 const NAMES = ['Wren Abbott', 'Sol Hartwell', 'Mina Okafor']
@@ -65,7 +75,11 @@ async function sections(visitor, course) {
     await visitor.looks('sections')
     await visitor.button('Done').click()
     const names = (await course()).sections.map(section => section.name).join()
-    visitor.check('the sections are kept', names === 'Slides,Reading,Worksheets,Labs,Quizzes,Homework', names)
+    visitor.check(
+      'the sections are kept',
+      names === 'Slides,Reading,Worksheets,Labs,Quizzes,Homework',
+      names,
+    )
   })
 }
 
@@ -73,19 +87,31 @@ async function things(visitor, uploads) {
   const { page } = visitor
   await visitor.step('a file is chosen', async () => {
     await visitor.button('Add to Slides').click()
-    await visitor.choose(visitor.card('Slides').getByText('Choose files'), [join(uploads, 'For loops.pdf')])
+    await visitor.choose(visitor.card('Slides').getByText('Choose files'), [
+      join(uploads, 'For loops.pdf'),
+    ])
     await visitor.thing('For loops').waitFor()
-    visitor.check('its pages are counted', /3 pages/.test(await visitor.thing('For loops').innerText()))
+    visitor.check(
+      'its pages are counted',
+      /3 pages/.test(await visitor.thing('For loops').innerText()),
+    )
   })
   await visitor.step('files are dropped', async () => {
     const script = '<script>document.title="x"</script>'
     const picture = '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>'
-    await visitor.drop(visitor.card('Worksheets'), [['Counting.txt', 'count'], ['evil.html', script], ['pic.svg', picture]])
+    await visitor.drop(visitor.card('Worksheets'), [
+      ['Counting.txt', 'count'],
+      ['evil.html', script],
+      ['pic.svg', picture],
+    ])
     await visitor.thing('evil').waitFor()
   })
   await visitor.step('a folder is chosen', async () => {
     await visitor.button('Add to Labs').click()
-    await visitor.choose(visitor.card('Labs').getByText('Choose a folder'), join(uploads, 'Lab one'))
+    await visitor.choose(
+      visitor.card('Labs').getByText('Choose a folder'),
+      join(uploads, 'Lab one'),
+    )
     await visitor.thing('Lab one').waitFor()
     await page.getByText('Lab one', { exact: true }).click()
     await page.getByText('src/main.cpp').waitFor()
@@ -109,7 +135,9 @@ async function downloaded(visitor, name) {
   const link = visitor.thing(name).locator('a').first()
   const address = new URL(await link.getAttribute('href'), visitor.address).href
   const headers = (await visitor.page.request.get(address)).headers()
-  const safe = headers['content-type'] === 'application/octet-stream' && headers['x-content-type-options'] === 'nosniff'
+  const safe =
+    headers['content-type'] === 'application/octet-stream' &&
+    headers['x-content-type-options'] === 'nosniff'
   visitor.check(`${name} is a download`, safe, JSON.stringify(headers))
   const [download] = await Promise.all([visitor.page.waitForEvent('download'), link.click()])
   const saved = download.suggestedFilename()
@@ -134,9 +162,15 @@ async function firstQuiz(visitor, data) {
     await visitor.press('Shift+ArrowLeft')
     await tool(visitor, VARY).click()
     const smallest = page.getByLabel('n: smallest')
-    const range = [await smallest.inputValue(), await page.getByLabel('n: largest').inputValue()].join()
+    const range = [
+      await smallest.inputValue(),
+      await page.getByLabel('n: largest').inputValue(),
+    ].join()
     visitor.check('the number changes from paper to paper', range === '2,8', range)
-    visitor.check('the box of its smallest has the cursor', await smallest.evaluate(box => box === document.activeElement))
+    visitor.check(
+      'the box of its smallest has the cursor',
+      await smallest.evaluate(box => box === document.activeElement),
+    )
     await renameValue(visitor, 'n', 'limit')
     await page.getByLabel('limit: smallest').waitFor()
     await sheet.locator('pre').click()
@@ -163,7 +197,12 @@ async function firstQuiz(visitor, data) {
     await visitor.saved()
     await page.waitForTimeout(700)
     const lesson = await readData(data, 'quizzes', 'loop-warm-up', 'lesson.md')
-    visitor.check('the quiz is on disk', /\[\[limit\]\]; i\+\+\)\n {4}cout << i;/.test(lesson) && lesson.match(/^:::[a-z]/gm).length === 3, lesson)
+    visitor.check(
+      'the quiz is on disk',
+      /\[\[limit\]\]; i\+\+\)\n {4}cout << i;/.test(lesson) &&
+        lesson.match(/^:::[a-z]/gm).length === 3,
+      lesson,
+    )
     await visitor.looks('designer')
   })
   await visitor.step('it shows one paper after another', async () => {
@@ -172,13 +211,16 @@ async function firstQuiz(visitor, data) {
     const drawn = () => sheet.locator('.value').first().innerText()
     const before = await drawn()
     // Two papers can draw the same number, so a few are tried.
-    for (let paper = 0; paper < 6 && await drawn() === before; paper++) {
-      await Promise.all([page.waitForResponse(/preview/), visitor.button('Try other numbers').click()])
+    for (let paper = 0; paper < 6 && (await drawn()) === before; paper++) {
+      await Promise.all([
+        page.waitForResponse(/preview/),
+        visitor.button('Try other numbers').click(),
+      ])
       await page.waitForTimeout(100)
     }
-    visitor.check('another paper has another number', await drawn() !== before, before)
+    visitor.check('another paper has another number', (await drawn()) !== before, before)
     const answered = (await sheet.locator('.cells').first().innerText()).replace(/\s/g, '')
-    visitor.check('the box holds this paper\'s right answer', answered === await drawn(), answered)
+    visitor.check("the box holds this paper's right answer", answered === (await drawn()), answered)
     await visitor.button('As printed').click()
     await page.getByAltText('Page 1 of a paper of this quiz as it is printed').waitFor()
     await visitor.picture('as printed')
@@ -186,7 +228,10 @@ async function firstQuiz(visitor, data) {
   })
   await visitor.step('a mistake in an answer is said', async () => {
     await visitor.field('Right answer').fill('limt')
-    await page.getByText('there is no changing number called limt', { exact: false }).first().waitFor()
+    await page
+      .getByText('there is no changing number called limt', { exact: false })
+      .first()
+      .waitFor()
     await visitor.picture('mistake')
     await visitor.field('Right answer').fill('limit')
     await visitor.saved()
@@ -222,7 +267,7 @@ async function papers(visitor, data) {
     const before = await stamps(printings)
     await page.getByLabel(TITLE).fill('Loop warm-up, second')
     await visitor.saved()
-    visitor.check('the printing is as it was', await stamps(printings) === before)
+    visitor.check('the printing is as it was', (await stamps(printings)) === before)
   })
   return code
 }
@@ -273,7 +318,10 @@ async function quizList(visitor, data, uploads) {
     await visitor.button('Make the folder').click()
     await visitor.card('Loops').waitFor()
     await openMenu(visitor, 'Week three')
-    await page.locator('label', { hasText: /^Folder/ }).locator('select').selectOption({ label: 'Loops' })
+    await page
+      .locator('label', { hasText: /^Folder/ })
+      .locator('select')
+      .selectOption({ label: 'Loops' })
     await visitor.card('Loops').getByText('Week three').waitFor()
     await visitor.press('Escape')
     await visitor.thing('Counting Loops').dragTo(visitor.card('Loops'))
@@ -281,7 +329,7 @@ async function quizList(visitor, data, uploads) {
     await visitor.looks('quizzes')
   })
   await visitor.step('a quiz is copied, and the copy removed', async () => {
-    if (!await visitor.button('Make a copy').count()) await openMenu(visitor, 'Week three')
+    if (!(await visitor.button('Make a copy').count())) await openMenu(visitor, 'Week three')
     await visitor.button('Make a copy').first().click()
     const copies = page.locator('.thing').filter({ hasText: /Week three.*(copy|2)/i })
     await copies.first().waitFor()
@@ -294,26 +342,37 @@ async function quizList(visitor, data, uploads) {
   })
 }
 
-const openMenu = (visitor, thing) => visitor.button('Move, rename or remove', visitor.thing(thing)).click()
+const openMenu = (visitor, thing) =>
+  visitor.button('Move, rename or remove', visitor.thing(thing)).click()
 
 async function movingAndRemoving(visitor, data, course) {
   const { page } = visitor
   await visitor.step('things are moved by dragging', async () => {
-    await visitor.link(/For loops/).first().click()
+    await visitor
+      .link(/For loops/)
+      .first()
+      .click()
     await visitor.thing('Counting').first().waitFor()
     await visitor.withHeight(1700, async () => {
       await visitor.thing('Counting').dragTo(visitor.card('Homework'))
       await visitor.card('Homework').getByText('Counting').waitFor()
-      await visitor.thing('evil').dragTo(page.locator('aside a.class').filter({ hasText: 'Variables' }))
+      await visitor
+        .thing('evil')
+        .dragTo(page.locator('aside a.class').filter({ hasText: 'Variables' }))
       await page.waitForTimeout(500)
       const { items } = (await course()).units[0].classes[1]
-      visitor.check('one is in the other class', items.some(item => item.name === 'evil'))
+      visitor.check(
+        'one is in the other class',
+        items.some(item => item.name === 'evil'),
+      )
     })
     await visitor.looks('class')
   })
   await visitor.step('a section that holds something stays', async () => {
     await visitor.button('Choose the sections').click()
-    const slides = page.locator('.thing').filter({ has: page.getByLabel('Name of the section Slides') })
+    const slides = page
+      .locator('.thing')
+      .filter({ has: page.getByLabel('Name of the section Slides') })
     visitor.check('it cannot be removed', await visitor.button('Remove', slides).isDisabled())
     await visitor.button('Done').click()
   })
@@ -324,8 +383,15 @@ async function movingAndRemoving(visitor, data, course) {
     await visitor.button('Remove').last().click()
     await page.waitForTimeout(600)
     const removed = await readdir(join(data, 'Removed'), { recursive: true })
-    visitor.check('it is in Removed', removed.some(path => path.endsWith('pic.svg')), removed.join())
-    visitor.check('it is gone from the class', !existsSync(join(data, 'course', 'For loops', 'pic.svg')))
+    visitor.check(
+      'it is in Removed',
+      removed.some(path => path.endsWith('pic.svg')),
+      removed.join(),
+    )
+    visitor.check(
+      'it is gone from the class',
+      !existsSync(join(data, 'course', 'For loops', 'pic.svg')),
+    )
   })
 }
 
@@ -338,7 +404,7 @@ async function aroundTheCourse(visitor, course, uploads) {
     await find.fill('loop')
     await page.waitForTimeout(200)
     await visitor.picture('found')
-    visitor.check('more than one thing is found', await page.locator('.hit').count() > 1)
+    visitor.check('more than one thing is found', (await page.locator('.hit').count()) > 1)
     await find.fill('')
   })
   await visitor.step('a change made in another tab is not lost', async () => {
@@ -380,7 +446,7 @@ async function aroundTheCourse(visitor, course, uploads) {
     await visitor.button('Add to Labs').click()
     await visitor.choose(visitor.card('Labs').getByText('Choose a folder'), join(uploads, 'Dotted'))
     await page.getByText('Dotted/.vscode/settings.json').waitFor()
-    visitor.check('the Mac\'s own files are not', !await page.getByText('.DS_Store').count())
+    visitor.check("the Mac's own files are not", !(await page.getByText('.DS_Store').count()))
     await visitor.thing('Dotted').waitFor()
   })
 }
@@ -390,7 +456,9 @@ async function students(visitor, data) {
   await visitor.step('the list of students', async () => {
     await visitor.link(/^Students \(/).click()
     await visitor.heading('Nobody yet').waitFor()
-    await page.getByLabel('Students, one on each line').fill('Wren Abbott\nHartwell, Sol\n\nMina Okafor')
+    await page
+      .getByLabel('Students, one on each line')
+      .fill('Wren Abbott\nHartwell, Sol\n\nMina Okafor')
     await visitor.button('Save the list').click()
     await visitor.heading('3 students').waitFor()
     await visitor.looks('students')
@@ -399,10 +467,15 @@ async function students(visitor, data) {
   })
 }
 
-/** Fills in the three papers with right answers, but 77 for the second's first number, and zips the scans. */
+/** Fills in the three papers with right answers, but 77 for the second's first number, and zips the
+ * scans. */
 async function handIn(visitor, data, code) {
   const { run } = await (await visitor.page.request.get(`${visitor.address}api/run`)).json()
-  const view = await (await visitor.page.request.get(`${visitor.address}api/printings/${code}`, { headers: { 'x-egret': run } })).json()
+  const view = await (
+    await visitor.page.request.get(`${visitor.address}api/printings/${code}`, {
+      headers: { 'x-egret': run },
+    })
+  ).json()
   const files = {}
   for (const [at, side] of (await printedPages(data, code)).entries()) {
     const { answers } = view.papers[side.paper - 1]
@@ -431,7 +504,11 @@ async function scansAndGrades(visitor, data, code) {
     await visitor.looks('printing')
     const link = await visitor.link(/Download the grades/).getAttribute('href')
     const grades = await (await page.request.get(new URL(link, visitor.address).href)).text()
-    visitor.check('each paper has a row of grades', grades.trim().split('\n').length === 1 + NAMES.length, grades)
+    visitor.check(
+      'each paper has a row of grades',
+      grades.trim().split('\n').length === 1 + NAMES.length,
+      grades,
+    )
   })
 }
 
